@@ -1,0 +1,37 @@
+# Windows; starts only a fresh uniquely named PostgreSQL cluster below the new git root.
+param([Parameter(Mandatory=$true)][string]$Maven)
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+if ((Split-Path -Leaf $root) -ne 'Vocational-school-independent') {throw 'Not the independent checkout'}
+$base=Join-Path $root ('.local/pg-'+[guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $base | Out-Null
+$port=19583
+if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw 'Test port occupied; no service changed'}
+$password=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$pwfile=Join-Path $base 'pwfile'
+[IO.File]::WriteAllText($pwfile,$password)
+$data=Join-Path $base 'data'
+& initdb -D $data -U voc_test --auth=scram-sha-256 --pwfile=$pwfile --encoding=UTF8 --locale=C
+if($LASTEXITCODE -ne 0){throw 'initdb failed'}
+Remove-Item -LiteralPath $pwfile
+$log=Join-Path $base 'postgres.log'
+& pg_ctl -D $data -l $log -o "-p $port -h 127.0.0.1" -w start
+if($LASTEXITCODE -ne 0){throw 'Could not start new isolated test cluster'}
+try {
+  $env:PGPASSWORD=$password
+  & createdb -h 127.0.0.1 -p $port -U voc_test voc_test
+  if($LASTEXITCODE -ne 0){throw 'createdb failed'}
+  $env:DATABASE_URL="jdbc:postgresql://127.0.0.1:$port/voc_test"
+  $env:DATABASE_USER='voc_test'
+  $env:DATABASE_PASSWORD=$password
+  $env:VOC_INTEGRATION_DATABASE='true'
+  Push-Location $root
+  try {
+    & $Maven -B -ntp "-Dmaven.repo.local=$root/.local/m2" verify
+    $result=$LASTEXITCODE
+  } finally {Pop-Location}
+  if($result -ne 0){throw "Integration verify failed with exit $result"}
+} finally {
+  Remove-Item Env:PGPASSWORD,Env:DATABASE_PASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:VOC_INTEGRATION_DATABASE -ErrorAction SilentlyContinue
+  & pg_ctl -D $data -m fast -w stop
+}

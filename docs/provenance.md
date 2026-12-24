@@ -1,0 +1,10 @@
+# Source ledger
+Original project code authored in clean room, with synthetic data only; no legacy source or materials used. The sole product input is the SHA identified in engineering-plan.md. No third-party copied application code.
+Official technical references:
+- https://docs.spring.io/spring-boot/system-requirements.html
+- https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html
+- https://www.postgresql.org/docs/current/explicit-locking.html
+- https://vuejs.org/guide/quick-start.html
+- https://playwright.dev/docs/browser-contexts
+- https://maven.apache.org/download.cgi
+Declared dependencies are resolved from official package registries. Full resolved dependency inventories, applicable license/NOTICE and source correspondence must be verified before public distribution. This ledger is provisional; no licensing or security gate claimed passed.

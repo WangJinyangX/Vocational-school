@@ -1,0 +1,181 @@
+package dev.vocschool.catalog;
+
+import dev.vocschool.identity.Accounts;
+import dev.vocschool.identity.Accounts.Account;
+import dev.vocschool.identity.Accounts.Role;
+import org.springframework.jdbc.core.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.*;
+
+@Service
+public class CatalogService {
+    public record Category(UUID id,UUID parentId,String name){}
+    public record Course(UUID id,UUID ownerId,long version,String title,String description,UUID categoryId,String difficulty,
+                         int durationMinutes,long minorPrice,String publicState,String draftState){}
+    public record PublicCourse(UUID id,UUID instructorId,String instructor,String title,String description,UUID categoryId,
+                              String difficulty,int durationMinutes,long minorPrice,long revision,boolean preview){}
+    public record Lesson(UUID id,int ordinal,String title,String studyText,boolean preview){}
+    public record Outline(UUID id,int ordinal,String title,boolean preview){}
+    private final JdbcClient db;
+    private final Accounts accounts;
+    public CatalogService(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private static ResponseStatusException fail(HttpStatus status,String message){return new ResponseStatusException(status,message);}
+    private static void check(boolean condition,HttpStatus status,String message){if(!condition)throw fail(status,message);}
+    public List<Category> categories(){
+        return db.sql("SELECT id,parent_id,name FROM category ORDER BY name,id")
+            .query((r,n)->new Category(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3))).list();
+    }
+    @Transactional
+    public UUID createCategory(String actor,UUID parent,String name){
+        accounts.require(actor,Role.ADMIN);
+        check(name!=null&&!name.isBlank()&&name.length()<=100,HttpStatus.BAD_REQUEST,"Invalid category");
+        if(parent!=null) check(db.sql("SELECT EXISTS(SELECT 1 FROM category WHERE id=:p)").param("p",parent).query(Boolean.class).single(),
+            HttpStatus.NOT_FOUND,"Category not found");
+        UUID id=UUID.randomUUID();
+        db.sql("INSERT INTO category(id,parent_id,name) VALUES(:id,:parent,:name)")
+            .param("id",id).param("parent",parent).param("name",name.strip()).update();
+        return id;
+    }
+    private void validCategory(UUID id){
+        check(db.sql("SELECT EXISTS(SELECT 1 FROM category WHERE id=:id)").param("id",id).query(Boolean.class).single(),
+            HttpStatus.BAD_REQUEST,"Unknown category");
+    }
+    @Transactional
+    public UUID create(String actor,CourseInput input){
+        Account a=accounts.require(actor,Role.TEACHER,Role.ADMIN);
+        validCategory(input.categoryId());
+        UUID id=UUID.randomUUID();
+        db.sql("""
+            INSERT INTO course(id,owner_id,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price)
+            VALUES(:id,:owner,:title,:description,:category,:difficulty,:minutes,:price)
+            """).param("id",id).param("owner",a.id()).param("title",input.title()).param("description",input.description())
+            .param("category",input.categoryId()).param("difficulty",input.difficulty().name())
+            .param("minutes",input.durationMinutes()).param("price",input.minorPrice()).update();
+        return id;
+    }
+    private Course load(UUID id,boolean locked){
+        return db.sql("SELECT id,owner_id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,public_state,draft_state FROM course WHERE id=:id"+(locked?" FOR UPDATE":""))
+            .param("id",id).query((r,n)->new Course(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),
+                r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getString(10),r.getString(11)))
+            .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course not found"));
+    }
+    private Course owned(String actor,UUID id,boolean locked){
+        Account a=accounts.require(actor,Role.TEACHER,Role.ADMIN); Course c=load(id,locked);
+        check(a.role()==Role.ADMIN || a.id().equals(c.ownerId()),HttpStatus.FORBIDDEN,"Course not assigned to actor");
+        return c;
+    }
+    private void editable(Course c,long expected){
+        check(c.version()==expected,HttpStatus.CONFLICT,"Course version changed");
+        check(!c.draftState().equals("REVIEW"),HttpStatus.CONFLICT,"Course awaiting review");
+    }
+    @Transactional(readOnly=true)
+    public Course draft(String actor,UUID id){return owned(actor,id,false);}
+    @Transactional(readOnly=true)
+    public List<Lesson> draftLessons(String actor,UUID id){
+        owned(actor,id,false);
+        return db.sql("SELECT id,ordinal,title,study_text,preview FROM draft_lesson WHERE course_id=:id ORDER BY ordinal")
+          .param("id",id).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5))).list();
+    }
+    @Transactional
+    public void update(String actor,UUID id,long version,CourseInput input){
+        Course c=owned(actor,id,true);editable(c,version);validCategory(input.categoryId());
+        db.sql("""
+            UPDATE course SET draft_title=:title,draft_description=:description,category_id=:category,
+            difficulty=:difficulty,duration_minutes=:minutes,minor_price=:price,version=version+1,draft_state='EDITING' WHERE id=:id
+            """).param("id",id).param("title",input.title()).param("description",input.description()).param("category",input.categoryId())
+            .param("difficulty",input.difficulty().name()).param("minutes",input.durationMinutes()).param("price",input.minorPrice()).update();
+    }
+    @Transactional
+    public UUID addLesson(String actor,UUID courseId,long version,int ordinal,String title,String text,boolean preview){
+        Course c=owned(actor,courseId,true);editable(c,version);
+        check(ordinal>0&&ordinal<=1000&&title!=null&&!title.isBlank()&&title.length()<=160&&text!=null&&text.length()<=100000,
+            HttpStatus.BAD_REQUEST,"Invalid lesson");
+        UUID id=UUID.randomUUID();
+        db.sql("INSERT INTO draft_lesson(id,course_id,ordinal,title,study_text,preview) VALUES(:id,:c,:o,:t,:s,:p)")
+            .param("id",id).param("c",courseId).param("o",ordinal).param("t",title.strip()).param("s",text.strip()).param("p",preview).update();
+        db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:c").param("c",courseId).update();
+        return id;
+    }
+    @Transactional
+    public void submit(String actor,UUID id,long version){
+        Course c=owned(actor,id,true);editable(c,version);
+        check(!c.description().isBlank(),HttpStatus.BAD_REQUEST,"Course requires a description");
+        check(db.sql("SELECT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c AND length(trim(study_text))>0)")
+            .param("c",id).query(Boolean.class).single(),HttpStatus.BAD_REQUEST,"Course requires substantive lessons");
+        db.sql("UPDATE course SET draft_state='REVIEW',version=version+1 WHERE id=:c").param("c",id).update();
+    }
+    @Transactional
+    public void decide(String actor,UUID id,long version,boolean publish){
+        accounts.require(actor,Role.ADMIN); Course c=load(id,true);
+        check(c.version()==version&&c.draftState().equals("REVIEW"),HttpStatus.CONFLICT,"Course not awaiting this review");
+        if(!publish){
+            db.sql("UPDATE course SET draft_state='EDITING',version=version+1 WHERE id=:id").param("id",id).update();return;
+        }
+        db.sql("""
+            INSERT INTO course_release(course_id,revision,title,description,category_id,difficulty,duration_minutes,minor_price)
+            SELECT id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price FROM course WHERE id=:id
+            ON CONFLICT(course_id) DO UPDATE SET revision=EXCLUDED.revision,title=EXCLUDED.title,
+            description=EXCLUDED.description,category_id=EXCLUDED.category_id,difficulty=EXCLUDED.difficulty,
+            duration_minutes=EXCLUDED.duration_minutes,minor_price=EXCLUDED.minor_price,released_at=CURRENT_TIMESTAMP
+            """).param("id",id).update();
+        db.sql("DELETE FROM released_lesson WHERE course_id=:id").param("id",id).update();
+        db.sql("""
+            INSERT INTO released_lesson(course_id,lesson_id,ordinal,title,study_text,preview)
+            SELECT course_id,id,ordinal,title,study_text,preview FROM draft_lesson WHERE course_id=:id
+            """).param("id",id).update();
+        db.sql("UPDATE course SET draft_state='APPROVED',public_state='PUBLISHED',version=version+1 WHERE id=:id").param("id",id).update();
+    }
+    @Transactional
+    public void withdraw(String actor,UUID id,long version){
+        accounts.require(actor,Role.ADMIN); Course c=load(id,true);
+        check(c.version()==version&&c.publicState().equals("PUBLISHED"),HttpStatus.CONFLICT,"Course state changed");
+        db.sql("UPDATE course SET public_state='WITHDRAWN',version=version+1 WHERE id=:id").param("id",id).update();
+    }
+    private static final String PUBLIC_QUERY="""
+        SELECT c.id,c.owner_id,a.username,r.title,r.description,r.category_id,r.difficulty,r.duration_minutes,r.minor_price,r.revision,
+        EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview) AS preview
+        FROM course_release r JOIN course c ON r.course_id=c.id JOIN account a ON a.id=c.owner_id
+        WHERE c.public_state='PUBLISHED'
+        """;
+    private static PublicCourse mapPublic(java.sql.ResultSet r,int n)throws java.sql.SQLException{
+        return new PublicCourse(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),
+            r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getLong(10),r.getBoolean(11));
+    }
+    public List<PublicCourse> search(String q,UUID category,CourseInput.Difficulty difficulty,Integer maxMinutes,Boolean preview,int page,int size){
+        check(page>=0&&page<=10000&&size>=1&&size<=100&&q!=null&&q.length()<=160&&(maxMinutes==null||maxMinutes>0),
+            HttpStatus.BAD_REQUEST,"Invalid search");
+        var stmt=db.sql(PUBLIC_QUERY+"""
+            AND (:q='' OR strpos(lower(r.title||' '||r.description),lower(:q))>0)
+            AND (CAST(:cat AS uuid) IS NULL OR r.category_id IN (
+              WITH RECURSIVE subtree(id) AS (SELECT id FROM category WHERE id=:cat UNION SELECT t.id FROM category t JOIN subtree s ON t.parent_id=s.id)
+              SELECT id FROM subtree))
+            AND (CAST(:difficulty AS varchar) IS NULL OR r.difficulty=:difficulty)
+            AND (CAST(:minutes AS integer) IS NULL OR r.duration_minutes<=:minutes)
+            AND (CAST(:preview AS boolean) IS NULL OR :preview=EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview))
+            ORDER BY r.released_at DESC,c.id LIMIT :size OFFSET :offset
+            """).param("q",q.strip()).param("cat",category).param("difficulty",difficulty==null?null:difficulty.name())
+            .param("minutes",maxMinutes).param("preview",preview).param("size",size).param("offset",page*size);
+        return stmt.query(CatalogService::mapPublic).list();
+    }
+    public PublicCourse detail(UUID id){
+        return db.sql(PUBLIC_QUERY+" AND c.id=:id").param("id",id).query(CatalogService::mapPublic).optional()
+            .orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course not found"));
+    }
+    public List<Outline> outline(UUID course){
+        detail(course);
+        return db.sql("""
+            SELECT l.lesson_id,l.ordinal,l.title,l.preview FROM released_lesson l JOIN course c ON c.id=l.course_id
+            WHERE c.id=:c AND c.public_state='PUBLISHED' ORDER BY l.ordinal
+            """).param("c",course).query((r,n)->new Outline(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getBoolean(4))).list();
+    }
+    public Lesson preview(UUID course,UUID lesson){
+        return db.sql("""
+            SELECT l.lesson_id,l.ordinal,l.title,l.study_text,l.preview FROM released_lesson l JOIN course c ON c.id=l.course_id
+            WHERE c.id=:c AND l.lesson_id=:l AND c.public_state='PUBLISHED' AND l.preview
+            """).param("c",course).param("l",lesson).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5)))
+            .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Preview unavailable"));
+    }
+}
