@@ -66,7 +66,7 @@ jobs:
           for p in reports:
               r=ET.parse(p).getroot()
               tests+=int(r.get("tests",0)); skips+=int(r.get("skipped",0)); failures+=int(r.get("failures",0)); errors+=int(r.get("errors",0))
-          if tests<20 or skips or failures or errors: raise SystemExit(f"Incomplete test gate: {tests}/{skips}/{failures}/{errors}")
+          if tests<23 or skips or failures or errors: raise SystemExit(f"Incomplete test gate: {tests}/{skips}/{failures}/{errors}")
           print(f"Actual backend tests passed: {tests}")
           PY
       - name: Locked web build and registry audit

@@ -12,7 +12,7 @@ type Reply={id:string;body:string;author:string|null;own:boolean;hidden:boolean;
 type Detail={question:Discussion;replies:Reply[];canReply:boolean;canAccept:boolean}
 type ArchiveQuestion={id:string;prompt:string;sourceKind:string;options:string[];answer:string|null;analysis:string|null;maxScore:number|null}
 type HistoricalGrader={id:string;username:string}
-type CourseChoice={id?:string;course?:string;title:string}
+type CourseChoice={id?:string;course?:string;title:string;canStudy?:boolean}
 const props=defineProps<{user:Account}>(),student=computed(()=>props.user.role==='STUDENT')
 const error=ref(''),busy=ref(false),courses=ref<CourseChoice[]>([]),course=ref(''),papers=ref<Paper[]>([]),attempts=ref<Attempt[]>([]),view=ref<View|null>(null)
 const archive=ref<ArchiveQuestion[]>([]),graders=ref<HistoricalGrader[]>([])
@@ -20,7 +20,7 @@ const responses=ref<Record<string,Answer>>({}),grades=ref<Record<string,{questio
 const threads=ref<Discussion[]>([]),detail=ref<Detail|null>(null),title=ref(''),body=ref(''),replyBody=ref(''),anonymous=ref(false)
 const paperTitle=ref(''),pass=ref(60),newQuestions=ref<{prompt:string;kind:string;maxScore:number;optionsText:string;keyText:string}[]>([])
 async function run(f:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';try{await f()}catch(e){error.value=e instanceof Error?e.message:'操作失败'}finally{busy.value=false}}
-async function load(){courses.value=await api(student.value?'/study':'/teaching/courses');if(student.value){attempts.value=await api('/course-assessments/mine');threads.value=await api('/course-discussions/mine')}}
+async function load(){courses.value=(await api<CourseChoice[]>(student.value?'/study':'/teaching/courses')).filter(x=>x.canStudy!==false);if(student.value){attempts.value=await api('/course-assessments/mine');threads.value=await api('/course-discussions/mine')}}
 async function selectCourse(){await run(async()=>{view.value=null;detail.value=null;papers.value=[];archive.value=[];graders.value=[];if(course.value){papers.value=await api('/course-assessments/course/'+course.value);threads.value=await api('/course-discussions/course/'+course.value);if(!student.value)archive.value=await api('/course-assessments/course/'+course.value+'/archive')}else await load()})}
 function apply(v:View){view.value=v;responses.value={};grades.value={};for(const q of v.questions){const r=v.responses.find(x=>x.question===q.id);responses.value[q.id]={question:q.id,text:r?.draft??r?.submitted??(q.kind==='TEXT'?'':null),selected:r?.selected??[]};grades.value[q.id]={question:q.id,score:0,feedback:''}}}
 async function readAttempt(id:string){await run(async()=>apply(await api('/course-assessments/attempt/'+id)))}

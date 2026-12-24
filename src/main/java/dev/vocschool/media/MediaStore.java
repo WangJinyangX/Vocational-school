@@ -177,7 +177,8 @@ public class MediaStore {
             ((:preview AND l.preview AND a.preview_sha256 IS NOT NULL AND a.preview_bytes IS NOT NULL)
               OR (NOT :preview AND EXISTS(
               SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=c.id AND e.revoked_at IS NULL
-                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP))))
+                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
+                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')))))
             """).param("preview",preview).param("c",course).param("l",lesson).param("u",learner)
             .query((r,n)->new StoredMedia(r.getObject(1,UUID.class),new FileInfo(r.getLong(2),r.getString(3)),
                 FullFormat.valueOf(r.getString(4)))).optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Media unavailable"));

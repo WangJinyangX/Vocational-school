@@ -47,13 +47,14 @@ public class Orders {
             SELECT EXISTS(SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=:c
               AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP)
               AND (e.source_kind='MIGRATION' OR (e.source_kind='ORDER' AND EXISTS(
-                SELECT 1 FROM learning_order o WHERE o.id=e.source_id AND o.historical AND o.learner_id=e.learner_id AND o.course_id=e.course_id))))
+                SELECT 1 FROM learning_order o WHERE o.id=e.source_id AND o.historical AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID'))))
             """).param("u",learner).param("c",course).query(Boolean.class).single())
             throw fail(HttpStatus.CONFLICT,"Existing current historical learning entitlement");
         long price=db.sql("""
             SELECT r.minor_price FROM course_release r JOIN course c ON c.id=r.course_id
             WHERE c.id=:id AND c.public_state='PUBLISHED' FOR SHARE OF c
             """).param("id",course).query(Long.class).optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course unavailable"));
+        requireSaleWindow(course);
         long discount=0;
         if(code!=null){
             discount=Math.min(price,db.sql("SELECT minor_discount FROM discount_offer WHERE code=:code AND course_id=:c AND active AND expires_at>CURRENT_TIMESTAMP FOR SHARE")
@@ -64,6 +65,13 @@ public class Orders {
             INSERT INTO learning_order(id,learner_id,course_id,request_key,state,quoted_minor,list_minor,discount_minor,discount_code) VALUES (:id,:u,:c,:k,'PENDING',:p,:list,:discount,:code)
             """).param("id",id).param("u",learner).param("c",course).param("k",key).param("p",price-discount).param("list",price).param("discount",discount).param("code",code).update();
         return lock(id);
+    }
+    private void requireSaleWindow(UUID course){
+        if(db.sql("""
+            SELECT EXISTS(SELECT 1 FROM course_import_context i WHERE i.course_id=:c AND
+              (i.availability<>'READY' OR (i.purchase_available_from IS NOT NULL AND i.purchase_available_from>CURRENT_TIMESTAMP)
+                OR (i.purchase_available_until IS NOT NULL AND i.purchase_available_until<=CURRENT_TIMESTAMP)))
+            """).param("c",course).query(Boolean.class).single())throw fail(HttpStatus.CONFLICT,"Course sale not currently available");
     }
     private void record(UUID event,UUID order,String kind){
         if(event==null)throw fail(HttpStatus.BAD_REQUEST,"Event id required");
@@ -95,6 +103,7 @@ public class Orders {
         if(kind.equals("PAY")){
             db.sql("SELECT id FROM course WHERE id=:id AND public_state='PUBLISHED' FOR SHARE").param("id",o.course())
                 .query(UUID.class).optional().orElseThrow(()->fail(HttpStatus.CONFLICT,"Course no longer available"));
+            requireSaleWindow(o.course());
         }
         record(event,id,kind);
         db.sql("""

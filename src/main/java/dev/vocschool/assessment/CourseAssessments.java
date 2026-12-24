@@ -34,7 +34,8 @@ public class CourseAssessments {
         return db.sql("""
           SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
             WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND
-              (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND c.public_state='PUBLISHED')
+              (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
+                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')) AND c.public_state='PUBLISHED')
           """).param("u",learner).param("c",course).query(Boolean.class).single();
     }
     void teacher(Account actor,UUID course){

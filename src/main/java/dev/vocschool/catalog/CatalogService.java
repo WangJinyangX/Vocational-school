@@ -16,11 +16,11 @@ public class CatalogService {
     public record Course(UUID id,UUID ownerId,long version,String title,String description,UUID categoryId,String difficulty,
                          int durationMinutes,long minorPrice,String publicState,String draftState,boolean hasCover){}
     public record PublicCourse(UUID id,UUID instructorId,String instructor,String title,String description,UUID categoryId,
-                              String difficulty,int durationMinutes,long minorPrice,long revision,boolean preview,boolean hasCover){}
+                              String difficulty,int durationMinutes,long minorPrice,long revision,boolean preview,boolean hasCover,boolean saleOpen){}
     public record Lesson(UUID id,int ordinal,String title,String studyText,boolean preview,String chapter,String kind){}
     public record Outline(UUID id,int ordinal,String title,boolean preview,String chapter,String kind){}
     public record Supplement(String kind,String body){}
-    public record ImportContext(String originalState,String availability,boolean ownerMissing,boolean descriptionMissing,Integer validityDays){}
+    public record ImportContext(String originalState,String availability,boolean ownerMissing,boolean descriptionMissing,Integer validityDays,String availabilityReason,java.time.OffsetDateTime purchaseAvailableFrom,java.time.OffsetDateTime purchaseAvailableUntil){}
     private final JdbcClient db;
     private final Accounts accounts;
     public CatalogService(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
@@ -141,7 +141,7 @@ public class CatalogService {
         db.sql("DELETE FROM course_supplement WHERE course_id=:id AND phase='RELEASED'").param("id",id).update();
         db.sql("INSERT INTO course_supplement(course_id,phase,kind,body,visibility) SELECT course_id,'RELEASED',kind,body,visibility FROM course_supplement WHERE course_id=:id AND phase='DRAFT'").param("id",id).update();
         db.sql("UPDATE course SET draft_state='APPROVED',public_state='PUBLISHED',version=version+1 WHERE id=:id").param("id",id).update();
-        db.sql("UPDATE course_import_context SET availability='READY' WHERE course_id=:id").param("id",id).update();
+        db.sql("UPDATE course_import_context SET availability='READY',availability_reason=NULL WHERE course_id=:id").param("id",id).update();
     }
     @Transactional
     public void withdraw(String actor,UUID id,long version){
@@ -151,13 +151,17 @@ public class CatalogService {
     }
     private static final String PUBLIC_QUERY="""
         SELECT c.id,c.owner_id,a.username,r.title,r.description,r.category_id,r.difficulty,r.duration_minutes,r.minor_price,r.revision,
-        EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview) AS preview,r.cover_id IS NOT NULL AS has_cover
+        EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview) AS preview,r.cover_id IS NOT NULL AS has_cover,
+        (i.course_id IS NULL OR (i.availability='READY'
+          AND (i.purchase_available_from IS NULL OR i.purchase_available_from<=CURRENT_TIMESTAMP)
+          AND (i.purchase_available_until IS NULL OR i.purchase_available_until>CURRENT_TIMESTAMP))) AS sale_open
         FROM course_release r JOIN course c ON r.course_id=c.id JOIN account a ON a.id=c.owner_id
+        LEFT JOIN course_import_context i ON i.course_id=c.id
         WHERE c.public_state='PUBLISHED'
         """;
     private static PublicCourse mapPublic(java.sql.ResultSet r,int n)throws java.sql.SQLException{
         return new PublicCourse(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),
-            r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getLong(10),r.getBoolean(11),r.getBoolean(12));
+            r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getLong(10),r.getBoolean(11),r.getBoolean(12),r.getBoolean(13));
     }
     public List<PublicCourse> search(String q,UUID category,CourseInput.Difficulty difficulty,Integer maxMinutes,Boolean preview,int page,int size){
         check(page>=0&&page<=10000&&size>=1&&size<=100&&q!=null&&q.length()<=160&&(maxMinutes==null||maxMinutes>0),
@@ -203,7 +207,8 @@ public class CatalogService {
         check(db.sql("""
             SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
               WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL
-                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND c.public_state='PUBLISHED')
+                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
+                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')) AND c.public_state='PUBLISHED')
             """).param("u",learner).param("c",course).query(Boolean.class).single(),HttpStatus.FORBIDDEN,"Current learning entitlement required");
         return db.sql("SELECT kind,body FROM course_supplement WHERE course_id=:c AND phase='RELEASED' ORDER BY kind")
             .param("c",course).query((r,n)->new Supplement(r.getString(1),r.getString(2))).list();
@@ -215,8 +220,8 @@ public class CatalogService {
     }
     public ImportContext importContext(String actor,UUID course){
         owned(actor,course,false);
-        return db.sql("SELECT source_state,availability,owner_missing,description_missing,validity_days FROM course_import_context WHERE course_id=:c")
-            .param("c",course).query((r,n)->new ImportContext(r.getString(1),r.getString(2),r.getBoolean(3),r.getBoolean(4),r.getObject(5,Integer.class))).optional().orElse(null);
+        return db.sql("SELECT source_state,availability,owner_missing,description_missing,validity_days,availability_reason,purchase_available_from,purchase_available_until FROM course_import_context WHERE course_id=:c")
+            .param("c",course).query((r,n)->new ImportContext(r.getString(1),r.getString(2),r.getBoolean(3),r.getBoolean(4),r.getObject(5,Integer.class),r.getString(6),r.getObject(7,java.time.OffsetDateTime.class),r.getObject(8,java.time.OffsetDateTime.class))).optional().orElse(null);
     }
     public List<Course> drafts(String actor){
         var a=accounts.require(actor,Role.TEACHER,Role.ADMIN);
@@ -240,7 +245,8 @@ public class CatalogService {
         db.sql("UPDATE course SET owner_id=:t,version=version+1,draft_state='EDITING' WHERE id=:id").param("id",id).param("t",teacher).update();
         db.sql("""
             UPDATE course_import_context SET owner_missing=FALSE,availability=CASE
-              WHEN availability='MISSING_BOTH' THEN 'MISSING_CONTENT' WHEN availability='MISSING_OWNER' THEN 'DRAFT' ELSE availability END
+              WHEN availability='MISSING_BOTH' THEN 'MISSING_CONTENT' WHEN availability='MISSING_OWNER' THEN 'DRAFT' ELSE availability END,
+                availability_reason=CASE WHEN availability_reason='NO_INSTRUCTOR_OR_CURRICULUM' THEN 'NO_CURRICULUM' WHEN availability_reason='NO_ACTIVE_INSTRUCTOR' THEN 'ORIGINAL_DRAFT' ELSE availability_reason END
               WHERE course_id=:id
             """).param("id",id).update();
     }

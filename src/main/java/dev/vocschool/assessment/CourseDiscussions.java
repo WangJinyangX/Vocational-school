@@ -54,7 +54,9 @@ public class CourseDiscussions {
           AND (:current OR r.author_id=:u OR r.source_reference IS NOT NULL OR EXISTS(
             SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=:c
               AND LEAST(e.expires_at,e.revoked_at)<=CURRENT_TIMESTAMP
-              AND e.granted_at<=r.created_at AND r.created_at<LEAST(e.expires_at,e.revoked_at)))
+              AND e.granted_at<=r.created_at AND r.created_at<LEAST(e.expires_at,e.revoked_at)
+              AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o WHERE o.id=e.source_id
+                    AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state IN ('PAID','REFUNDED')))))
           ORDER BY r.created_at,r.id LIMIT 1000
           """).param("u",a.id()).param("id",id).param("staff",staff).param("current",current).param("c",q.course())
           .query((r,n)->new Reply(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getBoolean(5),
