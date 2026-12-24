@@ -56,12 +56,12 @@ function CheckReceipt([string]$name,[int]$status){
  "$name status=$status vulnerabilities=$v secrets=$s failedMisconfigurations=$m reportSHA256=$((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash)"
  if($status -ne 0 -or $v+$s+$m -gt 0){$script:failed=$true}
 }
-& docker @common --mount "type=bind,source=$sourceMount,target=/source,readonly" $tool fs @flags --skip-check-update --scanners vuln,secret,misconfig --output /receipts/source.json /source
+& docker @common --mount "type=bind,source=$sourceMount,target=/source,readonly" $tool fs @flags --include-dev-deps --skip-check-update --scanners vuln,secret,misconfig --output /receipts/source.json /source
 CheckReceipt 'source' $LASTEXITCODE
 $images=@(
  @{name='api';image="$Project-api";own=$true},
  @{name='web';image="$Project-web";own=$true},
- @{name='db';image='postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084';own=$false})
+ @{name='db';image="$Project-db";own=$true})
 foreach($item in $images){
  $inspect=(docker image inspect $item.image|ConvertFrom-Json)[0]
  if(!$inspect -or $LASTEXITCODE -ne 0){throw "Candidate image unavailable: $($item.name)"}
