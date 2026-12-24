@@ -13,7 +13,7 @@ Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` to the fresh dedicated 
 
 ## Full verification
 
-To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full run must have at least the expected 10 tests and zero failures/errors/skips. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
+To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full v1.0.0 run must have at least the expected 23 tests and zero failures/errors/skips, matching the actual CI gate. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
 
 Windows [verify-isolated-postgres.ps1](../scripts/verify-isolated-postgres.ps1) requires local initialized PostgreSQL tooling and the media-tool variables, accepts `-Maven <absolute-maven-cmd>` and optional `-RestoreDrill`, creates a unique ignored test cluster on the isolated local test port and stops it in finally. It is a host test route, not proof of production image acceptance.
 
