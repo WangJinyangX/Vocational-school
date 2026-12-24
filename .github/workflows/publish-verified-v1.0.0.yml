@@ -1,0 +1,295 @@
+name: Publish reviewed Vocational-school v1.0.0 OCI (fixed)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vocational-school-v1.0.0-reviewed-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: ${{ github.repository_id == '1510230919' && github.repository == 'WangJinyangX/Vocational-school' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'WangJinyangX' && github.triggering_actor == 'WangJinyangX' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Verify public source and fixed actual images, publish only absent v1.0.0 tags
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          """Fixed, source-first promotion of an already tested independent OCI candidate.
+          No arbitrary version, repository, ref, package name, URL or build inputs.
+          """
+          from __future__ import annotations
+          import base64, datetime as dt, hashlib, json, os, pathlib, re, subprocess, sys, tarfile, tempfile
+          import urllib.error, urllib.parse, urllib.request
+
+          REPO="WangJinyangX/Vocational-school"
+          REPO_ID=1510230919
+          S="2dd614b45a53dc866bb975cf1fb1e2c3ba2da707"
+          TREE="a75e4258c59f1dc6d4eb439b886a7e412fc7f876"
+          TAG="v1.0.0"
+          RELEASE_NAME="职学堂 v1.0.0 正式首版"
+          RELEASE_ID=496243460
+          SERVICES=("api","web","db")
+          PREFIX="Vocational-school-v1.0.0-"
+          SOURCE_ASSETS={
+              PREFIX+"source.zip":(203031,"426c042783410646a7aff0944420a9b3feb545b2d01f0a6aaee165d8bd4cf0bc"),
+              PREFIX+"third-party-sources.zip":(473221123,"3b0fa50922b22e6c0cd03b8dcce72dcaaf0e635b8552408906fd35fbb48b741d"),
+              PREFIX+"release-manifest-candidate.json":(8594,"5f6e46f43e88aa949f638b203f6f18665da7b51b5c5c81e985e8a569ac554204"),
+              "SHA256SUMS-source-first":(340,"97dac7991f32d66be4e8ddf27ad4f24742b7357ea63a4d4bac7cc5637d365413"),
+          }
+          OCI_ASSETS={
+              "api":(112284160,"52c79450d432d179200b76099689974836608fea0202fa8baa6a345c1df2ac13"),
+              "web":(8906240,"13bbf719ca3c8b2d3d9a09ad82b98e7b9c09e1ce651a63b7ff83ae6f6cfc68b5"),
+              "db":(32613888,"5da2e73f09463f144421cddfc025f98a6d8a66d60a5b0d387ac0e86c2e2d64d2"),
+          }
+          CI_RUNS={51606023395:("Independent source verification","push"),51606189469:("CodeQL Setup","dynamic")}
+          SRC_BASE="https://api.github.com/repos/"+REPO
+          DOWNLOAD_BASE="https://github.com/"+REPO+"/releases/download/"+TAG+"/"
+          SHA=re.compile(r"^[0-9a-f]{64}$")
+          DIGEST=re.compile(r"^sha256:[0-9a-f]{64}$")
+          ACCEPT="application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+          API_HEADERS={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+          ALLOWED={"api.github.com","github.com","release-assets.githubusercontent.com","objects.githubusercontent.com","github-releases.githubusercontent.com","pkg-containers.githubusercontent.com","ghcr.io"}
+
+          class Blocked(RuntimeError):pass
+          def req(ok,msg):
+              if not ok:raise Blocked(msg)
+          def asset_name(svc):return PREFIX+svc+".oci.tar"
+          def package(svc):return "wangjinyangx/vocational-school-"+svc
+          def exact_ref(svc):return "ghcr.io/"+package(svc)+":"+TAG
+          def loaded_tag(svc):return "vocschool-independent-candidate-202612241350-"+svc+":latest"
+          def is_allowed(url):
+              u=urllib.parse.urlparse(url)
+              return u.scheme=="https" and u.hostname in ALLOWED and u.username is None and u.password is None and u.port in (None,443)
+          class OfficialRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,request,fp,code,msg,headers,newurl):
+                  req(is_allowed(newurl),"redirect left official HTTPS endpoints")
+                  result=super().redirect_request(request,fp,code,msg,headers,newurl)
+                  if result is not None and urllib.parse.urlparse(request.full_url).hostname!=urllib.parse.urlparse(newurl).hostname:
+                      # Do not forward registry credentials to a signed storage URL.
+                      result.remove_header("Authorization")
+                      result.unredirected_hdrs.pop("Authorization",None)
+                  return result
+          OPENER=urllib.request.build_opener(OfficialRedirect())
+          def opened(url,headers=None):
+              req(is_allowed(url),"unapproved request endpoint")
+              h={"User-Agent":"Vocational-school-v1.0.0-fixed-promotion","Accept-Encoding":"identity"}
+              if headers:h.update(headers)
+              return OPENER.open(urllib.request.Request(url,headers=h),timeout=120)
+          def http_bytes(url,headers=None,limit=4*1024*1024):
+              try:r=opened(url,headers)
+              except urllib.error.HTTPError as e:r=e
+              except Exception:raise Blocked("ordinary HTTPS request failed; no auth/transport fallback") from None
+              with r:
+                  b=r.read(limit+1);req(len(b)<=limit,"unexpected response payload size")
+                  return r.status,b,dict(r.headers.items())
+          def json_body(b):
+              try:return json.loads(b)
+              except Exception:raise Blocked("unexpected structured response") from None
+          def github_json(path):
+              status,b,_=http_bytes(SRC_BASE+path,API_HEADERS)
+              req(status==200,"public GitHub metadata unavailable; no publish")
+              return json_body(b)
+          def public_gate():
+              repo=github_json("")
+              req(repo.get("id")==REPO_ID and repo.get("full_name")==REPO and repo.get("private") is False and repo.get("default_branch")=="main","wrong public repository identity")
+              for id,(name,event) in CI_RUNS.items():
+                  r=github_json("/actions/runs/"+str(id))
+                  req(r.get("id")==id and r.get("name")==name and r.get("head_sha")==S and r.get("event")==event and r.get("status")=="completed" and r.get("conclusion")=="success" and r.get("repository",{}).get("id")==REPO_ID,"required exact successful CI missing")
+              ref=github_json("/git/ref/tags/"+TAG)
+              req(ref.get("ref")=="refs/tags/"+TAG,"fixed tag not found")
+              obj=ref.get("object",{})
+              if obj.get("type")=="tag":
+                  sha=obj.get("sha","");req(re.fullmatch(r"[0-9a-f]{40}",sha),"unexpected annotated tag identity")
+                  obj=github_json("/git/tags/"+sha).get("object",{})
+              req(obj.get("type")=="commit" and obj.get("sha")==S,"fixed official tag does not point to checked source")
+              c=github_json("/git/commits/"+S)
+              req(c.get("sha")==S and c.get("tree",{}).get("sha")==TREE,"public exact source tree mismatch")
+              release=github_json("/releases/tags/"+TAG)
+              return validate_release(release)
+          def instant(text):
+              try:return dt.datetime.fromisoformat(text.replace("Z","+00:00"))
+              except Exception:raise Blocked("invalid release timing metadata") from None
+          def validate_release(release):
+              req(release.get("id")==RELEASE_ID and release.get("tag_name")==TAG and release.get("name")==RELEASE_NAME and release.get("draft") is False and release.get("prerelease") is False and release.get("immutable") is False and release.get("published_at"),"not the exact mutable formal source-first public release; never lower immutable settings")
+              when=instant(release["published_at"])
+              expected={**SOURCE_ASSETS,**{asset_name(k):v for k,v in OCI_ASSETS.items()}}
+              assets=release.get("assets",[]);req(isinstance(assets,list) and len(assets)==len(expected),"unexpected release asset inventory")
+              mapped={}
+              for a in assets:
+                  n=a.get("name");req(n in expected and n not in mapped,"unexpected/duplicate release asset")
+                  size,sha=expected[n]
+                  req(a.get("state")=="uploaded" and a.get("size")==size and a.get("browser_download_url")==DOWNLOAD_BASE+n,"release asset name/size/URL changed")
+                  advertised=a.get("digest")
+                  req(advertised in (None,"sha256:"+sha),"GitHub asset digest mismatch")
+                  time=instant(a.get("created_at",""))
+                  if n in SOURCE_ASSETS:req(time<=when,"source-first corresponding source asset not present at release publication")
+                  else:req(time>when,"runtime asset not uploaded after source-first publication")
+                  mapped[n]=(size,sha)
+              req(set(mapped)==set(expected),"missing fixed release assets")
+              return mapped
+          def hash_stream(stream):
+              h=hashlib.sha256();n=0
+              for b in iter(lambda:stream.read(1024*1024),b""):
+                  h.update(b);n+=len(b)
+              return h.hexdigest(),n
+          def download_checked(directory,n,entry):
+              size,sha=entry;req(n in SOURCE_ASSETS or n in {asset_name(s) for s in SERVICES},"unapproved asset name")
+              p=directory/n
+              try:
+                  with opened(DOWNLOAD_BASE+n) as r,p.open("xb") as f:
+                      req(r.status==200,"public release asset unavailable")
+                      a=r.headers.get("Content-Length");req(a is None or a==str(size),"public release asset Content-Length differs")
+                      h=hashlib.sha256();total=0
+                      for chunk in iter(lambda:r.read(1024*1024),b""):
+                          total+=len(chunk);req(total<=size,"public release asset exceeds approved size")
+                          h.update(chunk);f.write(chunk)
+                      req(total==size and h.hexdigest()==sha,"public release asset SHA/bytes mismatch")
+                  with p.open("rb") as f:req(hash_stream(f)==(sha,size),"downloaded artifact readback mismatch")
+              except Blocked:raise
+              except Exception:raise Blocked("public asset download failed; stop before package write") from None
+              return p
+          def verify_public_source_first(directory,assets):
+              for n in SOURCE_ASSETS:download_checked(directory,n,assets[n])
+              expected_sums="".join(f"{SOURCE_ASSETS[n][1]}  {n}\n" for n in (PREFIX+"source.zip",PREFIX+"third-party-sources.zip",PREFIX+"release-manifest-candidate.json"))
+              req((directory/"SHA256SUMS-source-first").read_text(encoding="utf8")==expected_sums,"fixed source-first checksum attachment differs")
+              m=json.loads((directory/(PREFIX+"release-manifest-candidate.json")).read_text(encoding="utf8"))
+              req(m.get("sourceCommit")==S and m.get("sourceTree")==TREE and m.get("version")==TAG and m.get("platform")=="linux/amd64","reviewed manifest source identity differs")
+              for n in (PREFIX+"source.zip",PREFIX+"third-party-sources.zip"):
+                  f=m.get("files",{}).get(n,{})
+                  req(f.get("bytes")==SOURCE_ASSETS[n][0] and f.get("sha256")==SOURCE_ASSETS[n][1],"reviewed manifest source asset mismatch")
+              req(set(m.get("images",{}))==set(SERVICES),"reviewed manifest image set differs")
+              for svc in SERVICES:
+                  e=m["images"][svc]
+                  req(e.get("dockerArchiveBytes")==OCI_ASSETS[svc][0] and e.get("dockerArchiveSHA256")==OCI_ASSETS[svc][1] and DIGEST.fullmatch(e.get("localOCIIndex","")) and DIGEST.fullmatch(e.get("platformManifest","")) and DIGEST.fullmatch(e.get("configDigest","")) and all(DIGEST.fullmatch(x) for x in e["uncompressedLayerDiffIDs"]) and all(DIGEST.fullmatch(x) for x in e["compressedLayerDigests"]) and len(e["uncompressedLayerDiffIDs"])==len(e["compressedLayerDigests"]) and e.get("scanVulnerabilities")==0 and e.get("scanSecrets")==0,"reviewed scanned image identity mismatch")
+              return m
+          def read_blob(t,digest):
+              req(DIGEST.fullmatch(digest),"invalid OCI blob identity")
+              name="blobs/sha256/"+digest[7:]
+              obj=t.getmember(name);req(obj.isfile() and obj.size<=4*1024*1024,"unexpected OCI metadata blob")
+              b=t.extractfile(obj).read();req(hashlib.sha256(b).hexdigest()==digest[7:],"OCI metadata digest mismatch")
+              return json_body(b)
+          def validate_oci_tar(path,svc,e):
+              try:
+                  with tarfile.open(path,"r:") as t:
+                      idx=json_body(t.extractfile("index.json").read())
+                      req(len(idx["manifests"])==1 and idx["manifests"][0]["digest"]==e["localOCIIndex"],"actual OCI index identity differs")
+                      inner=read_blob(t,e["localOCIIndex"]);p=[x for x in inner["manifests"] if x.get("platform",{}).get("os")=="linux" and x.get("platform",{}).get("architecture")=="amd64"]
+                      req(len(p)==1 and p[0]["digest"]==e["platformManifest"],"OCI linux/amd64 manifest differs")
+                      im=read_blob(t,e["platformManifest"])
+                      req(im["config"]["digest"]==e["configDigest"] and [l["digest"] for l in im["layers"]]==e["compressedLayerDigests"],"OCI config or ordered compressed layers differ")
+                      cfg=read_blob(t,e["configDigest"])
+                      req(cfg["rootfs"]["diff_ids"]==e["uncompressedLayerDiffIDs"] and cfg["config"]["Labels"]["org.opencontainers.image.revision"]==S and cfg["config"]["Labels"]["org.opencontainers.image.version"]=="1.0.0" and cfg["config"]["User"]==e["runtimeUser"],"OCI source, runtime or layers differ")
+                      for l in im["layers"]:
+                          obj=t.getmember("blobs/sha256/"+l["digest"][7:])
+                          req(obj.isfile() and obj.size==l["size"] and hash_stream(t.extractfile(obj))==(l["digest"][7:],l["size"]),"OCI compressed layer readback differs")
+                      docker_manifest=json_body(t.extractfile("manifest.json").read())
+                      req(len(docker_manifest)==1 and docker_manifest[0]["RepoTags"]==[loaded_tag(svc)],"unexpected archive load tags")
+              except Blocked:raise
+              except Exception:raise Blocked("invalid OCI archive; no package write") from None
+          def docker(args,env,input=None):
+              p=subprocess.run(["docker",*args],input=input,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=False)
+              req(p.returncode==0,"normal Docker operation failed; no fallback or blind retry")
+              return p.stdout
+          def loaded_image_matches(info,e):
+              # Different Docker stores may expose OCI index or platform config as Id.
+              return info.get("Id") in (e["localOCIIndex"],e["configDigest"]) and info.get("RootFS",{}).get("Layers")==e["uncompressedLayerDiffIDs"] and info.get("Config",{}).get("Labels",{}).get("org.opencontainers.image.revision")==S and info.get("Config",{}).get("Labels",{}).get("org.opencontainers.image.version")=="1.0.0" and info.get("Config",{}).get("User")==e["runtimeUser"]
+          def load_exact(path,svc,e,env):
+              prior=subprocess.run(["docker","image","inspect",loaded_tag(svc)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+              req(prior.returncode!=0,"preexisting local load tag; use a new runner")
+              docker(["load","--input",str(path)],env)
+              info=json_body(docker(["image","inspect",loaded_tag(svc)],env))
+              req(len(info)==1 and loaded_image_matches(info[0],e),"loaded tested platform image identity differs")
+          def registry_token(svc,actor,token):
+              user=base64.b64encode((actor+":"+token).encode()).decode()
+              url="https://ghcr.io/token?"+urllib.parse.urlencode({"service":"ghcr.io","scope":"repository:"+package(svc)+":pull,push"})
+              code,b,_=http_bytes(url,{"Authorization":"Basic "+user})
+              req(code==200,"registry standard authenticated token grant failed; no publishing")
+              obj=json_body(b);value=obj.get("token") or obj.get("access_token")
+              req(isinstance(value,str) and 20<=len(value)<=16384,"registry token response invalid")
+              return value
+          def registry_get(svc,kind,ref,bearer):
+              req(kind in ("manifests","blobs") and (ref==TAG or DIGEST.fullmatch(ref)),"invalid fixed registry object")
+              return http_bytes("https://ghcr.io/v2/"+package(svc)+"/"+kind+"/"+ref,{"Authorization":"Bearer "+bearer,"Accept":ACCEPT})
+          def require_absent_response(code,b):
+              # A denied/hidden/private, timeout, rate-limit, existing or unreadable
+              # result is NOT absence. Root independently checks fresh owner package
+              # names before dispatch; verified authenticated 404 is additional gate.
+              req(code==404,"authenticated fixed tag was not confirmed absent; stop")
+              obj=json_body(b);errs=obj.get("errors",[])
+              req(isinstance(errs,list) and len(errs)>0 and all(e.get("code") in ("MANIFEST_UNKNOWN","NAME_UNKNOWN") for e in errs),"registry 404 is not an explicit missing manifest/name")
+          def require_absent(svc,bearer):
+              code,b,_=registry_get(svc,"manifests",TAG,bearer)
+              require_absent_response(code,b)
+          def response_digest(b,headers):
+              value=next((v for k,v in headers.items() if k.lower()=="docker-content-digest"),None)
+              req(DIGEST.fullmatch(value or "") and value=="sha256:"+hashlib.sha256(b).hexdigest(),"registry response digest mismatch")
+              return value
+          def verify_pushed(svc,e,bearer):
+              code,b,hdr=registry_get(svc,"manifests",TAG,bearer);req(code==200,"pushed manifest unavailable; stop")
+              published=response_digest(b,hdr);m=json_body(b);platform=published
+              if "manifests" in m:
+                  p=[x for x in m["manifests"] if x.get("platform",{}).get("os")=="linux" and x.get("platform",{}).get("architecture")=="amd64"]
+                  req(len(p)==1,"pushed platform identity ambiguous")
+                  platform=p[0]["digest"];code,b,hdr=registry_get(svc,"manifests",platform,bearer)
+                  req(code==200 and response_digest(b,hdr)==platform,"pushed platform manifest mismatch")
+                  m=json_body(b)
+              req(m.get("config",{}).get("digest")==e["configDigest"],"published OCI config digest differs from tested image")
+              code,config,_=registry_get(svc,"blobs",e["configDigest"],bearer)
+              req(code==200 and "sha256:"+hashlib.sha256(config).hexdigest()==e["configDigest"],"published config blob digest differs")
+              c=json_body(config)
+              req(c["rootfs"]["diff_ids"]==e["uncompressedLayerDiffIDs"] and c["config"]["Labels"]["org.opencontainers.image.revision"]==S and c["config"]["Labels"]["org.opencontainers.image.version"]=="1.0.0" and c["config"]["User"]==e["runtimeUser"],"published source/runtime/uncompressed layers differ")
+              return {"package":package(svc),"tag":TAG,"registryDigest":published,"platformManifest":platform,"platformConfig":e["configDigest"]}
+          def context_guard(env):
+              req(env.get("GITHUB_REPOSITORY")==REPO and env.get("GITHUB_REPOSITORY_ID")==str(REPO_ID) and env.get("GITHUB_EVENT_NAME")=="workflow_dispatch" and env.get("GITHUB_REF")=="refs/heads/main","fixed manual authorized repository context required")
+              req(env.get("GITHUB_ACTOR")=="WangJinyangX" and env.get("GITHUB_TRIGGERING_ACTOR")=="WangJinyangX","owner must manually dispatch or rerun the fixed publication")
+          def main():
+              context_guard(os.environ)
+              token=os.environ.get("GITHUB_TOKEN","");req(token,"normal workflow packages token not available")
+              # Never enable shell trace or print token; scoped public source gates first.
+              assets=public_gate();done=[]
+              with tempfile.TemporaryDirectory(prefix="voc-reviewed-promotion-") as temp:
+                  directory=pathlib.Path(temp)
+                  manifest=verify_public_source_first(directory,assets)
+                  for svc in SERVICES:
+                      p=download_checked(directory,asset_name(svc),assets[asset_name(svc)])
+                      validate_oci_tar(p,svc,manifest["images"][svc])
+                  env=dict(os.environ);config=directory/"docker-config";config.mkdir(mode=0o700);env["DOCKER_CONFIG"]=str(config)
+                  # All actual tar and source checks are complete before any registry login.
+                  for svc in SERVICES:load_exact(directory/asset_name(svc),svc,manifest["images"][svc],env)
+                  actor=os.environ["GITHUB_ACTOR"]
+                  bearers={s:registry_token(s,actor,token) for s in SERVICES}
+                  for svc in SERVICES:require_absent(svc,bearers[svc])
+                  docker(["login","ghcr.io","--username",actor,"--password-stdin"],env,input=(token+"\n").encode())
+                  try:
+                      for svc in SERVICES:
+                          # Recheck absence immediately before normal push. Owner must
+                          # not concurrently publish these known fresh package names.
+                          bearer=registry_token(svc,actor,token);require_absent(svc,bearer)
+                          docker(["tag",loaded_tag(svc),exact_ref(svc)],env)
+                          req(loaded_image_matches(json_body(docker(["image","inspect",exact_ref(svc)],env))[0],manifest["images"][svc]),"tagged image differs")
+                          docker(["push",exact_ref(svc)],env)
+                          result=verify_pushed(svc,manifest["images"][svc],registry_token(svc,actor,token));done.append(result)
+                          print("AUTHENTICATED_PROMOTION_VERIFIED",json.dumps(result,sort_keys=True))
+                  finally:
+                      # Cleanup only this runner-private Docker auth config; no shared
+                      # credential store or package deletion, no automatic retry.
+                      subprocess.run(["docker","logout","ghcr.io"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+                      if os.environ.get("GITHUB_STEP_SUMMARY"):
+                          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf8") as f:
+                              f.write("## Fixed actual OCI publication (authenticated verification only)\n\n")
+                              for r in done:f.write("- "+r["package"]+":"+r["tag"]+" registry digest "+r["registryDigest"]+"\n")
+                              f.write("\nAnonymous public acquisition, Package visibility/repository association and actual installation are independent later owner gates. Partial results must not be blindly retried.\n")
+          if __name__=="__main__":
+              try:main()
+              except Blocked as e:print("PROMOTION_BLOCKED",str(e));sys.exit(1)
+              except Exception:print("PROMOTION_BLOCKED unexpected local/remote condition; do not retry blindly");sys.exit(1)
+
+          PY
