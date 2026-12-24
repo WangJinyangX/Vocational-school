@@ -3,8 +3,18 @@ const password='Synthetic-pass-123'
 const admin=process.env.VOC_E2E_ADMIN_USERNAME??''
 const adminPassword=process.env.VOC_E2E_ADMIN_PASSWORD??''
 test.skip(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword,'Requires a newly provisioned independent synthetic database and bootstrap admin')
+type HeldRead={entered:()=>void;held:Promise<void>}
+const pendingRead=new WeakMap<BrowserContext,HeldRead>()
 async function isolate(context:BrowserContext){
-  await context.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'&&u.port==='18174')await route.continue();else await route.abort()})
+  await context.route('**/*',async route=>{
+    const u=new URL(route.request().url())
+    if(u.hostname!=='127.0.0.1'||u.port!=='18174'){await route.abort();return}
+    const gate=pendingRead.get(context)
+    if(gate&&u.protocol==='http:'&&/^\/api\/teaching\/courses\/[^/]+\/import-context$/.test(u.pathname)){
+      pendingRead.delete(context);gate.entered();await gate.held
+    }
+    await route.continue()
+  })
 }
 async function signIn(page:Page,name:string,pw:string,register=false){
   await page.goto('/')
@@ -64,15 +74,14 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     let releaseRead!:()=>void, enteredRead!:()=>void
     const heldRead=new Promise<void>(resolve=>releaseRead=resolve)
     const readEntered=new Promise<void>(resolve=>enteredRead=resolve)
-    const contextRoute=/^http:\/\/127\.0\.0\.1:18174\/api\/teaching\/courses\/[^/]+\/import-context$/
-    await a.route(contextRoute,async route=>{enteredRead();await heldRead;await route.continue()})
+    pendingRead.set(ac,{entered:enteredRead,held:heldRead})
     try{
       await a.getByRole('button',{name:new RegExp(title)}).click()
       await readEntered
       await expect(a.getByRole('button',{name:'审核发布'})).toBeDisabled()
       await expect(a.getByRole('button',{name:'送审'})).toBeDisabled()
       await expect(a.getByLabel('课程标题')).toBeDisabled()
-    }finally{releaseRead();await a.unroute(contextRoute)}
+    }finally{releaseRead();pendingRead.delete(ac)}
     await a.getByRole('button',{name:'审核发布'}).click()
     await expect(a.getByText('状态已更新')).toBeVisible()
     await s.getByRole('button',{name:'查询'}).click()
