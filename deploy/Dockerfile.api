@@ -3,14 +3,21 @@ WORKDIR /work
 COPY pom.xml .
 COPY src ./src
 RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked mvn -B -ntp -U package
-FROM eclipse-temurin:21-jre-resolute@sha256:894c3a4a5504a844f6b51d2c6c4b15cff27b5a87641cb8d2d89c810a82782be2
-# Local source build only. System package provenance/license/security must be reviewed on exact resulting image.
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+# Only maintained Alpine 3.25 repositories; signed APK index/package validation is enabled.
+# The resulting exact resolved package inventory, source/licenses and security scan remain gates.
 ARG SOURCE_REVISION=development
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=0.1.0-SNAPSHOT org.opencontainers.image.title=Vocational-school-independent-api
-ARG FFMPEG_VERSION=7:8.0.1-3ubuntu2
-ARG CURL_VERSION=8.18.0-1ubuntu2.9
-RUN --mount=type=cache,id=vocschool-independent-apt-list,target=/var/lib/apt/lists,sharing=locked --mount=type=cache,id=vocschool-independent-apt-archive,target=/var/cache/apt/archives,sharing=locked apt-get -o Acquire::Retries=3 update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends "ffmpeg=${FFMPEG_VERSION}" "curl=${CURL_VERSION}" \
-    && groupadd -g 10001 voc && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin voc \
+ARG JAVA_VERSION=21.0.13.1_p2-r0
+ARG FFMPEG_VERSION=9.1-r0
+ARG X264_VERSION=0.164.3108-r1
+ARG CURL_VERSION=8.24.0-r0
+ARG BUSYBOX_VERSION=1.38.0-r13
+ARG ZLIB_VERSION=1.4-r0
+RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/community' > /etc/apk/repositories \
+    && apk add --no-cache --upgrade "openjdk21-jre-headless=${JAVA_VERSION}" "ffmpeg=${FFMPEG_VERSION}" "x264-libs=${X264_VERSION}" "curl=${CURL_VERSION}" \
+        "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}" \
+    && addgroup -S -g 10001 voc && adduser -S -D -H -u 10001 -G voc -s /sbin/nologin voc \
     && mkdir -p /app /var/lib/vocschool/media && chown -R 10001:10001 /app /var/lib/vocschool
 COPY --from=build --chown=10001:10001 /work/target/vocschool-0.1.0-SNAPSHOT.jar /app/vocschool.jar
 WORKDIR /app
