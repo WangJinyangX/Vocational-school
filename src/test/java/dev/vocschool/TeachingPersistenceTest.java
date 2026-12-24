@@ -19,6 +19,7 @@ class TeachingPersistenceTest {
     @Autowired CatalogService catalog;
     @Autowired Classroom classroom;
     @Autowired Studies studies;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
     @Test void transferPreservesHistoricalFeedbackAndExamDraftRequiresMembership(){
         String s=UUID.randomUUID().toString().substring(0,8);
         String admin="admin-"+s,teacher="teacher-"+s,otherTeacher="other-"+s,student="student-"+s,outsider="outsider-"+s;
@@ -66,5 +67,17 @@ class TeachingPersistenceTest {
         assertTrue(classroom.examReview(student,exam).getFirst().correctAnswer());
         assertThrows(ResponseStatusException.class,()->classroom.save(student,exam,"",result.revision(),true,List.of(new Classroom.Answer(question,"A"))));
         assertThrows(ResponseStatusException.class,()->classroom.answers(outsider,exam));
+        String invalidTitle="Rollback " +s;
+        assertThrows(ResponseStatusException.class,()->classroom.createTask(teacher,second,invalidTitle,"Synthetic invalid exam",OffsetDateTime.now().plusHours(1),false,
+            List.of(new Classroom.QuestionInput("Valid","A","B","C","D","A"),new Classroom.QuestionInput("Invalid","","B","C","D","A"))));
+        assertFalse(db.sql("SELECT EXISTS(SELECT 1 FROM teaching_task WHERE cohort_id=:c AND title=:t)").param("c",second).param("t",invalidTitle).query(Boolean.class).single());
+        UUID expiring=classroom.createTask(teacher,second,"Expiring task","Synthetic deadline",OffsetDateTime.now().plusHours(1),true,List.of());
+        db.sql("UPDATE teaching_task SET due_at=CURRENT_TIMESTAMP-INTERVAL '1 minute' WHERE id=:id").param("id",expiring).update();
+        assertThrows(ResponseStatusException.class,()->classroom.save(student,expiring,"Late",-1,true,List.of()));
+        classroom.extendTask(teacher,expiring,OffsetDateTime.now().plusHours(2));
+        var late=classroom.save(student,expiring,"Allowed late submission",-1,true,List.of());
+        classroom.withdrawTask(teacher,expiring);
+        assertThrows(ResponseStatusException.class,()->classroom.save(student,expiring,"No longer allowed",late.revision(),true,List.of()));
+        assertEquals("Allowed late submission",classroom.own(student,expiring).body());
     }
 }

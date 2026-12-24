@@ -76,5 +76,13 @@ class CommercePersistenceTest {
             .param("u",studentId).update();
         assertThrows(ResponseStatusException.class,()->studies.lesson(student,c,lesson));
         assertThrows(ResponseStatusException.class,()->studies.note(student,c,lesson));
+        UUID otherId=accounts.find(other).id(),conflictingGrant=UUID.randomUUID(),failedEvent=UUID.randomUUID();
+        // Deliberately introduce a synthetic inconsistent preexisting grant to force failure after event/state writes.
+        db.sql("INSERT INTO entitlement(id,learner_id,course_id,source_kind,source_id) VALUES(:id,:u,:c,'ORDER',:o)")
+            .param("id",conflictingGrant).param("u",otherId).param("c",c).param("o",discounted.id()).update();
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->orders.transition(other,discounted.id(),failedEvent,"PAY"));
+        assertEquals("PENDING",orders.mine(other).getFirst().state());
+        assertEquals(0L,db.sql("SELECT count(*) FROM simulation_event WHERE id=:id").param("id",failedEvent).query(Long.class).single());
+        db.sql("DELETE FROM entitlement WHERE id=:id").param("id",conflictingGrant).update();
     }
 }

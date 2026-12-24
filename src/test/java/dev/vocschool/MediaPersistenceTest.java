@@ -45,6 +45,11 @@ class MediaPersistenceTest {
             assertTrue(asset.fullBytes()>0);assertTrue(asset.previewBytes()>0);
             catalog.submit(teacher,c,2);catalog.decide(admin,c,3,true);
             var preview=media.resource(null,c,l,true);assertTrue(preview.exists());assertTrue(preview.contentLength()>0);
+            Path previewPath=preview.getFile().toPath(),held=previewPath.resolveSibling("preview-test-hold.mp4");
+            Files.move(previewPath,held);
+            try{assertThrows(ResponseStatusException.class,()->media.resource(null,c,l,true));}
+            finally{Files.move(held,previewPath);}
+            assertTrue(media.resource(null,c,l,true).exists());
             assertThrows(ResponseStatusException.class,()->media.resource(student,c,l,false));
             var order=orders.quote(student,c,"media-"+suffix);
             orders.transition(student,order.id(),UUID.randomUUID(),"PAY");
