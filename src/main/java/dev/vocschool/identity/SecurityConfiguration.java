@@ -19,13 +19,23 @@ import java.util.UUID;
 
 @Configuration
 class SecurityConfiguration {
-    record Identity(UUID id,String username,String password,String role,boolean enabled,long version) implements UserDetails {
+    static final class Identity implements UserDetails,org.springframework.security.core.CredentialsContainer {
+        private final UUID id;
+        private final String username,role;
+        private final boolean enabled;
+        private final long version;
+        private String password;
+        Identity(UUID id,String username,String password,String role,boolean enabled,long version){
+            this.id=id;this.username=username;this.password=password;this.role=role;this.enabled=enabled;this.version=version;
+        }
+        UUID id(){return id;} String username(){return username;} String role(){return role;} long version(){return version;}
         public java.util.Collection<? extends org.springframework.security.core.GrantedAuthority> getAuthorities(){
             return java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_"+role));
         }
         public String getPassword(){return password;}
         public String getUsername(){return username;}
         public boolean isEnabled(){return enabled;}
+        public void eraseCredentials(){password=null;}
     }
     @Bean PasswordEncoder passwordEncoder(){return new BCryptPasswordEncoder(12);}
     @Bean UserDetailsService userDetails(JdbcClient db){
@@ -35,7 +45,8 @@ class SecurityConfiguration {
             .orElseThrow(()->new UsernameNotFoundException("Invalid credentials"));
     }
     @Bean SecurityFilterChain filterChain(HttpSecurity http,Accounts accounts) throws Exception{
-        http.authorizeHttpRequests(a->a.requestMatchers("/api/csrf","/api/register","/api/session","/api/catalog","/api/catalog/**","/").permitAll()
+        http.authorizeHttpRequests(a->a.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/csrf","/api/catalog","/api/catalog/**","/").permitAll()
+            .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/register","/api/session").permitAll()
             .requestMatchers("/api/**").authenticated().anyRequest().denyAll());
         http.csrf(c->c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
             .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));

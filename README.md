@@ -5,6 +5,6 @@
 - Vue / TypeScript：独立学生门户和教师、管理员工作区，响应式浏览器布局。
 - 媒体：受控私有文件与独立试看衍生片，需要自行安装和核实许可的 FFmpeg/FFprobe；本仓不包含教学视频或媒体二进制。
 
-**本地安装和验收：** [独立运行指南](docs/local-development.md)。必须使用全新专属 PostgreSQL 实例、独立端口与媒体目录，禁止指向原项目。
+**本地安装和验收：** [独立运行指南](docs/local-development.md) · [容器源码交付指南](docs/container-delivery.md)。必须使用全新专属 PostgreSQL 实例、独立端口与媒体目录，禁止指向原项目。
 
 **工程边界：** [架构和阶段验收](docs/engineering-plan.md)、[来源记录](docs/provenance.md)、[验证进展和未完成项](docs/verification-progress.md)。无真实支付、退款、短信或邮件。没有连接旧仓远端，也没有发布。

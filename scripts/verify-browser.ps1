@@ -1,10 +1,13 @@
 # Only launch isolated synthetic services from this independent checkout.
-param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Chromium)
+param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Chromium,[Parameter(Mandatory=$true)][string]$FFmpeg,[Parameter(Mandatory=$true)][string]$FFprobe)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if((Split-Path -Leaf $root) -ne 'Vocational-school-independent'){throw 'Wrong checkout'}
 $resolved=(Resolve-Path -LiteralPath $Jar).Path
 $binary=(Resolve-Path -LiteralPath $Chromium).Path
+$mediaTool=(Resolve-Path -LiteralPath $FFmpeg).Path
+$mediaProbe=(Resolve-Path -LiteralPath $FFprobe).Path
+foreach($exe in @($mediaTool,$mediaProbe)){if(!$exe.StartsWith(($root+'\.local\tools\'),[StringComparison]::OrdinalIgnoreCase)){throw 'Media executable must be separately verified in isolated tools directory'}}
 if(!$binary.StartsWith(($root+'\.local\pw-browsers\'),[StringComparison]::OrdinalIgnoreCase)){throw 'Browser must be the verified isolated executable'}
 if(!$resolved.StartsWith(($root+'\target\'),[StringComparison]::OrdinalIgnoreCase)){throw 'JAR must be from the independent target directory'}
 foreach($port in @(19583,18173,18174)){if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw "Port $port occupied; no services changed"}}
@@ -25,6 +28,11 @@ try{
  if($LASTEXITCODE -ne 0){throw 'createdb failed'}
  $env:DATABASE_URL='jdbc:postgresql://127.0.0.1:19583/voc_test';$env:DATABASE_USER='voc_test';$env:DATABASE_PASSWORD=$password
  $env:COOKIE_SECURE='false';$env:MEDIA_ROOT=Join-Path $base 'media'
+ $env:FFMPEG_PATH=$mediaTool;$env:FFPROBE_PATH=$mediaProbe
+ $fixture=Join-Path $base 'original-silent-fixture.mp4'
+ & $mediaTool -nostdin -v error -f lavfi -i 'color=c=green:s=320x240:r=10:d=28' -an -c:v libx264 -threads 1 -pix_fmt yuv420p $fixture
+ if($LASTEXITCODE -ne 0){throw 'Could not generate synthetic silent visual fixture'}
+ $env:VOC_E2E_MEDIA_FIXTURE=$fixture
  $env:BOOTSTRAP_ADMIN_USERNAME='synthetic-admin'
  $env:BOOTSTRAP_ADMIN_PASSWORD=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
  $env:VOC_E2E_ADMIN_USERNAME=$env:BOOTSTRAP_ADMIN_USERNAME;$env:VOC_E2E_ADMIN_PASSWORD=$env:BOOTSTRAP_ADMIN_PASSWORD
@@ -41,5 +49,5 @@ try{
  if($front -and !$front.HasExited){Stop-Process -Id $front.Id -ErrorAction SilentlyContinue}
  if($backend -and !$backend.HasExited){Stop-Process -Id $backend.Id -ErrorAction SilentlyContinue}
  & pg_ctl -D $data -m fast -w stop
- Remove-Item Env:PGPASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:DATABASE_PASSWORD,Env:BOOTSTRAP_ADMIN_USERNAME,Env:BOOTSTRAP_ADMIN_PASSWORD,Env:VOC_E2E_ADMIN_USERNAME,Env:VOC_E2E_ADMIN_PASSWORD,Env:VOC_E2E_ISOLATED,Env:MEDIA_ROOT,Env:COOKIE_SECURE,Env:PLAYWRIGHT_BROWSERS_PATH,Env:VOC_CHROMIUM_PATH -ErrorAction SilentlyContinue
+ Remove-Item Env:PGPASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:DATABASE_PASSWORD,Env:BOOTSTRAP_ADMIN_USERNAME,Env:BOOTSTRAP_ADMIN_PASSWORD,Env:VOC_E2E_ADMIN_USERNAME,Env:VOC_E2E_ADMIN_PASSWORD,Env:VOC_E2E_ISOLATED,Env:MEDIA_ROOT,Env:COOKIE_SECURE,Env:PLAYWRIGHT_BROWSERS_PATH,Env:VOC_CHROMIUM_PATH,Env:VOC_E2E_MEDIA_FIXTURE,Env:FFMPEG_PATH,Env:FFPROBE_PATH -ErrorAction SilentlyContinue
 }
