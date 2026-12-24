@@ -1,0 +1,104 @@
+package dev.vocschool.learning;
+import dev.vocschool.identity.Accounts;
+import dev.vocschool.identity.Accounts.Role;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import java.util.*;
+
+@Service
+public class Studies {
+    public record Entry(UUID course,String title){}
+    public record Lesson(UUID id,String title,String text){}
+    public record Note(String body,long revision){}
+    public record Progress(int resumeSecond,long observedSeconds){}
+    private final JdbcClient db;
+    private final Accounts accounts;
+    public Studies(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private static ResponseStatusException denied(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"Current learning entitlement required");}
+    private UUID learner(String actor){return accounts.require(actor,Role.STUDENT).id();}
+    private void access(UUID learner,UUID course){
+        if(!db.sql("""
+            SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
+            WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND c.public_state='PUBLISHED')
+            """).param("u",learner).param("c",course).query(Boolean.class).single())throw denied();
+    }
+    private Lesson verifyLesson(UUID course,UUID lesson){
+        return db.sql("SELECT lesson_id,title,study_text FROM released_lesson WHERE course_id=:c AND lesson_id=:l")
+            .param("c",course).param("l",lesson).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getString(2),r.getString(3)))
+            .optional().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Lesson unavailable"));
+    }
+    public List<Entry> center(String actor){
+        UUID u=learner(actor);
+        return db.sql("""
+            SELECT DISTINCT r.course_id,r.title FROM entitlement e JOIN course c ON c.id=e.course_id
+            JOIN course_release r ON c.id=r.course_id WHERE e.learner_id=:u AND e.revoked_at IS NULL AND c.public_state='PUBLISHED'
+            ORDER BY r.title,r.course_id
+            """).param("u",u).query((r,n)->new Entry(r.getObject(1,UUID.class),r.getString(2))).list();
+    }
+    @Transactional(readOnly=true)
+    public Lesson lesson(String actor,UUID course,UUID lesson){
+        UUID u=learner(actor);access(u,course);return verifyLesson(course,lesson);
+    }
+    @Transactional(readOnly=true)
+    public Note note(String actor,UUID course,UUID lesson){
+        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);
+        return db.sql("SELECT body,revision FROM learning_note WHERE learner_id=:u AND course_id=:c AND lesson_id=:l")
+            .param("u",u).param("c",course).param("l",lesson).query((r,n)->new Note(r.getString(1),r.getLong(2))).optional().orElse(new Note("",-1));
+    }
+    @Transactional
+    public Note saveNote(String actor,UUID course,UUID lesson,String body,long revision){
+        UUID u=learner(actor);
+        if(body==null||body.length()>20000||revision< -1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid note");
+        access(u,course);verifyLesson(course,lesson);
+        int updated;
+        if(revision==-1){
+            updated=db.sql("""
+                INSERT INTO learning_note(learner_id,course_id,lesson_id,body) VALUES(:u,:c,:l,:b)
+                ON CONFLICT DO NOTHING
+                """).param("u",u).param("c",course).param("l",lesson).param("b",body).update();
+        }else{
+            updated=db.sql("""
+                UPDATE learning_note SET body=:b,revision=revision+1,edited_at=CURRENT_TIMESTAMP
+                WHERE learner_id=:u AND course_id=:c AND lesson_id=:l AND revision=:r
+                """).param("u",u).param("c",course).param("l",lesson).param("b",body).param("r",revision).update();
+        }
+        if(updated!=1)throw new ResponseStatusException(HttpStatus.CONFLICT,"Note version changed");
+        return new Note(body,revision+1);
+    }
+    private Progress progressRow(UUID u,UUID c,UUID l){
+        return db.sql("SELECT resume_second,observed_seconds FROM study_progress WHERE learner_id=:u AND course_id=:c AND lesson_id=:l")
+            .param("u",u).param("c",c).param("l",l).query((r,n)->new Progress(r.getInt(1),r.getLong(2))).optional().orElse(new Progress(0,0));
+    }
+    @Transactional(readOnly=true)
+    public Progress progress(String actor,UUID course,UUID lesson){
+        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);return progressRow(u,course,lesson);
+    }
+    @Transactional
+    public Progress heartbeat(String actor,UUID course,UUID lesson,UUID event,int position,boolean active){
+        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);
+        if(event==null||position<0||position>86400)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid progress event");
+        db.sql("SELECT id FROM account WHERE id=:u FOR UPDATE").param("u",u).query(UUID.class).single();
+        int inserted=db.sql("INSERT INTO study_heartbeat(learner_id,event_id,course_id,lesson_id) VALUES(:u,:e,:c,:l) ON CONFLICT DO NOTHING")
+            .param("u",u).param("e",event).param("c",course).param("l",lesson).update();
+        if(inserted==0){
+            boolean same=db.sql("SELECT EXISTS(SELECT 1 FROM study_heartbeat WHERE learner_id=:u AND event_id=:e AND course_id=:c AND lesson_id=:l)")
+                .param("u",u).param("e",event).param("c",course).param("l",lesson).query(Boolean.class).single();
+            if(!same)throw new ResponseStatusException(HttpStatus.CONFLICT,"Progress event reused");
+            return progressRow(u,course,lesson);
+        }
+        // Resume position is not itself evidence of study. Only short server-observed intervals count.
+        db.sql("""
+            INSERT INTO study_progress(learner_id,course_id,lesson_id,resume_second) VALUES(:u,:c,:l,:p)
+            ON CONFLICT(learner_id,course_id,lesson_id) DO UPDATE SET
+              observed_seconds=study_progress.observed_seconds+CASE WHEN :active AND :p>=study_progress.resume_second
+                AND :p-study_progress.resume_second<=20
+                THEN LEAST(:p-study_progress.resume_second, GREATEST(0,LEAST(20,FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-study_progress.last_observed_at)))::integer)))
+                ELSE 0 END,
+              resume_second=:p,last_observed_at=CURRENT_TIMESTAMP
+            """).param("u",u).param("c",course).param("l",lesson).param("p",position).param("active",active).update();
+        return progressRow(u,course,lesson);
+    }
+}

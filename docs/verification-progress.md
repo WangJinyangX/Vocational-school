@@ -1,0 +1,3 @@
+# Development verification (not final acceptance)
+2026-12-24: isolated PostgreSQL 16.14, new data directory and 127.0.0.1:19583, synthetic data only, stopped in finally. Flyway versions 1–4 applied successfully. Actual Maven verify: 6 tests, 0 failures, 0 errors, 0 skipped (3 course input, 2 identity/catalog persistent integration, 1 commerce/learning concurrency and entitlement integration). Spring Boot fat JAR SHA256 E4972C5B65F15F6FCB6C542000001EC0479BDE826BCACFDD99018AD69BBC4083.
+TeachingPersistenceTest was added after that run began and is not counted. No browser, media, final security/license/supply-chain scan, restore drill or final release completed. No old project resources inspected or modified.

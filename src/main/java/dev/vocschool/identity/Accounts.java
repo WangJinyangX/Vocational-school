@@ -1,6 +1,6 @@
 package dev.vocschool.identity;
 import java.util.UUID;
-import org.springframework.jdbc.core.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;

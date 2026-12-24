@@ -3,7 +3,7 @@ package dev.vocschool.catalog;
 import dev.vocschool.identity.Accounts;
 import dev.vocschool.identity.Accounts.Account;
 import dev.vocschool.identity.Accounts.Role;
-import org.springframework.jdbc.core.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;

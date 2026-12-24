@@ -1,6 +1,6 @@
 package dev.vocschool.identity;
 import org.springframework.context.annotation.*;
-import org.springframework.jdbc.core.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;

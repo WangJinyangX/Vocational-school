@@ -1,0 +1,64 @@
+package dev.vocschool;
+import dev.vocschool.catalog.*;
+import dev.vocschool.identity.Accounts;
+import dev.vocschool.teaching.Classroom;
+import dev.vocschool.learning.Studies;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.OffsetDateTime;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+@EnabledIfEnvironmentVariable(named="VOC_INTEGRATION_DATABASE",matches="true")
+class TeachingPersistenceTest {
+    @Autowired Accounts accounts;
+    @Autowired CatalogService catalog;
+    @Autowired Classroom classroom;
+    @Autowired Studies studies;
+    @Test void transferPreservesHistoricalFeedbackAndExamDraftRequiresMembership(){
+        String s=UUID.randomUUID().toString().substring(0,8);
+        String admin="admin-"+s,teacher="teacher-"+s,otherTeacher="other-"+s,student="student-"+s,outsider="outsider-"+s;
+        accounts.create(admin,"Synthetic-pass-123",Accounts.Role.ADMIN);
+        accounts.create(teacher,"Synthetic-pass-123",Accounts.Role.TEACHER);
+        accounts.create(otherTeacher,"Synthetic-pass-123",Accounts.Role.TEACHER);
+        accounts.create(student,"Synthetic-pass-123",Accounts.Role.STUDENT);
+        accounts.create(outsider,"Synthetic-pass-123",Accounts.Role.STUDENT);
+        UUID category=catalog.createCategory(admin,null,"Teaching "+s);
+        UUID course=catalog.create(teacher,new CourseInput("Course "+s,"Synthetic",category,CourseInput.Difficulty.FOUNDATION,30,0));
+        UUID lesson=catalog.addLesson(teacher,course,0,1,"Study","Synthetic lesson",false);
+        catalog.submit(teacher,course,1);catalog.decide(admin,course,2,true);
+        UUID first=classroom.createClass(admin,course,teacher,"Morning");
+        UUID second=classroom.createClass(admin,course,teacher,"Evening");
+        var member=classroom.place(admin,first,student);
+        assertEquals(member.id(),classroom.place(admin,first,student).id());
+        assertEquals(lesson,studies.lesson(student,course,lesson).id());
+        assertThrows(ResponseStatusException.class,()->classroom.members(otherTeacher,first));
+        UUID assignment=classroom.createTask(teacher,first,"Practice","Original assignment",OffsetDateTime.now().plusHours(1),true,List.of());
+        assertThrows(ResponseStatusException.class,()->classroom.save(outsider,assignment,"work",-1,true,List.of()));
+        var sub=classroom.save(student,assignment,"my work",-1,true,List.of());
+        assertEquals(sub.id(),classroom.save(student,assignment,"my work",-1,true,List.of()).id());
+        classroom.grade(teacher,assignment,sub.id(),90,"feedback",false);
+        assertNull(classroom.own(student,assignment).score());
+        classroom.grade(teacher,assignment,sub.id(),90,"feedback",true);
+        assertEquals(90,classroom.own(student,assignment).score());
+        classroom.place(admin,second,student);
+        assertThrows(ResponseStatusException.class,()->classroom.tasks(student,first));
+        assertEquals(90,classroom.own(student,assignment).score());
+        assertEquals(lesson,studies.lesson(student,course,lesson).id());
+        UUID exam=classroom.createTask(teacher,second,"Quiz","Pick one",OffsetDateTime.now().plusHours(1),false,
+            List.of(new Classroom.QuestionInput("Two plus two?","Three","Four","Five","Six","B")));
+        UUID question=classroom.questions(student,exam).getFirst().id();
+        var draft=classroom.save(student,exam,"",-1,false,List.of(new Classroom.Answer(question,"A")));
+        assertEquals("A",classroom.answers(student,exam).getFirst().chosen());
+        var result=classroom.save(student,exam,"",draft.revision(),true,List.of(new Classroom.Answer(question,"B")));
+        assertNull(result.score());
+        classroom.grade(teacher,exam,result.id(),0,"reviewed",true);
+        assertEquals(100,classroom.own(student,exam).score());
+        assertThrows(ResponseStatusException.class,()->classroom.save(student,exam,"",result.revision(),true,List.of(new Classroom.Answer(question,"A"))));
+        assertThrows(ResponseStatusException.class,()->classroom.answers(outsider,exam));
+    }
+}
