@@ -37,4 +37,10 @@ class ClassroomController {
     void grade(Principal p,@PathVariable UUID id,@PathVariable UUID submission,@RequestBody Grade n){
         service.grade(p.getName(),id,submission,n.score(),n.feedback(),n.release());
     }
+    record Extend(OffsetDateTime due){}
+    @PostMapping("/tasks/{id}/withdraw") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void withdraw(Principal p,@PathVariable UUID id){service.withdrawTask(p.getName(),id);}
+    @PutMapping("/tasks/{id}/deadline") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void extend(Principal p,@PathVariable UUID id,@RequestBody Extend n){service.extendTask(p.getName(),id,n.due());}
+    @GetMapping("/tasks/{id}/review") List<Classroom.ExamReview> review(Principal p,@PathVariable UUID id){return service.examReview(p.getName(),id);}
 }

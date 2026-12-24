@@ -1,5 +1,5 @@
 # Windows; starts only a fresh uniquely named PostgreSQL cluster below the new git root.
-param([Parameter(Mandatory=$true)][string]$Maven)
+param([Parameter(Mandatory=$true)][string]$Maven,[switch]$RestoreDrill)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if ((Split-Path -Leaf $root) -ne 'Vocational-school-independent') {throw 'Not the independent checkout'}
@@ -15,7 +15,7 @@ $data=Join-Path $base 'data'
 if($LASTEXITCODE -ne 0){throw 'initdb failed'}
 Remove-Item -LiteralPath $pwfile
 $log=Join-Path $base 'postgres.log'
-& pg_ctl -D $data -l $log -o "-p $port -h 127.0.0.1" -w start
+& pg_ctl -D $data -l $log -o "-p $port -h 127.0.0.1 -c shared_buffers=48MB -c max_connections=30" -w start
 if($LASTEXITCODE -ne 0){throw 'Could not start new isolated test cluster'}
 try {
   $env:PGPASSWORD=$password
@@ -25,13 +25,39 @@ try {
   $env:DATABASE_USER='voc_test'
   $env:DATABASE_PASSWORD=$password
   $env:VOC_INTEGRATION_DATABASE='true'
+  $env:MEDIA_ROOT=Join-Path $base 'media'
   Push-Location $root
   try {
-    & $Maven -B -ntp "-Dmaven.repo.local=$root/.local/m2" verify
+    & $Maven -B -ntp "-Dmaven.repo.local=$root/.local/m2" "-DargLine=-Xmx384m" verify
     $result=$LASTEXITCODE
   } finally {Pop-Location}
   if($result -ne 0){throw "Integration verify failed with exit $result"}
+  if($RestoreDrill){
+    # Both database names below exist exclusively inside the newly created cluster.
+    $dump=Join-Path $base 'synthetic.dump'
+    & pg_dump -h 127.0.0.1 -p $port -U voc_test -d voc_test -Fc -f $dump
+    if($LASTEXITCODE -ne 0){throw 'Synthetic backup failed'}
+    & createdb -h 127.0.0.1 -p $port -U voc_test voc_restored
+    if($LASTEXITCODE -ne 0){throw 'Restore database create failed'}
+    & pg_restore -h 127.0.0.1 -p $port -U voc_test -d voc_restored --exit-on-error $dump
+    if($LASTEXITCODE -ne 0){throw 'Synthetic restore failed'}
+    $tables=@(& psql -h 127.0.0.1 -p $port -U voc_test -d voc_test -At -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")
+    if($LASTEXITCODE -ne 0 -or $tables.Count -eq 0){throw 'Table inventory failed'}
+    $receipt=foreach($table in $tables){
+      if($table -notmatch '^[a-z_][a-z0-9_]*$'){throw 'Unexpected table identifier'}
+      $sql="SELECT count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.$table t"
+      $source=& psql -h 127.0.0.1 -p $port -U voc_test -d voc_test -At -c $sql
+      if($LASTEXITCODE -ne 0){throw 'Source fingerprint failed'}
+      $restored=& psql -h 127.0.0.1 -p $port -U voc_test -d voc_restored -At -c $sql
+      if($LASTEXITCODE -ne 0 -or $source -ne $restored){throw "Restore mismatch: $table"}
+      "$table|$source"
+    }
+    $receipt | Set-Content -LiteralPath (Join-Path $base 'restore-receipt.txt') -Encoding utf8
+    "Validated tables: $($tables.Count)"
+    "Synthetic backup SHA256: $((Get-FileHash -LiteralPath $dump -Algorithm SHA256).Hash)"
+    "Fingerprint receipt SHA256: $((Get-FileHash -LiteralPath (Join-Path $base 'restore-receipt.txt') -Algorithm SHA256).Hash)"
+  }
 } finally {
-  Remove-Item Env:PGPASSWORD,Env:DATABASE_PASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:VOC_INTEGRATION_DATABASE -ErrorAction SilentlyContinue
+  Remove-Item Env:PGPASSWORD,Env:DATABASE_PASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:VOC_INTEGRATION_DATABASE,Env:MEDIA_ROOT -ErrorAction SilentlyContinue
   & pg_ctl -D $data -m fast -w stop
 }

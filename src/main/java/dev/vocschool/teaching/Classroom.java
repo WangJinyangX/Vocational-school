@@ -20,7 +20,8 @@ public class Classroom {
     public record Answer(UUID question,String chosen){}
     private final JdbcClient db;
     private final Accounts accounts;
-    public Classroom(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private final dev.vocschool.operations.Operations operations;
+    public Classroom(JdbcClient db,Accounts accounts,dev.vocschool.operations.Operations operations){this.db=db;this.accounts=accounts;this.operations=operations;}
     private static ResponseStatusException fail(HttpStatus status,String msg){return new ResponseStatusException(status,msg);}
     private static void check(boolean ok,HttpStatus status,String msg){if(!ok)throw fail(status,msg);}
     private static boolean text(String s,int max){return s!=null&&!s.isBlank()&&s.length()<=max;}
@@ -207,6 +208,7 @@ public class Classroom {
         int actual=t.kind().equals("EXAM")?Objects.requireNonNull(sub.score()):score;
         db.sql("UPDATE task_submission SET state=:s,score=:score,feedback=:f,revision=revision+1 WHERE id=:id")
             .param("id",submission).param("s",release?"RELEASED":"GRADED").param("score",actual).param("f",feedback).update();
+        if(release)operations.enqueue(sub.learner(),"RESULT",submission,"A teaching result has been released");
     }
     public List<Submission> submissions(String actor,UUID taskId){
         Task t=task(taskId,false);responsible(actor,t.cohort());
@@ -216,5 +218,26 @@ public class Classroom {
         Submission submission=own(actor,taskId);
         return db.sql("SELECT question_id,chosen FROM exam_answer WHERE submission_id=:id ORDER BY question_id")
             .param("id",submission.id()).query((r,n)->new Answer(r.getObject(1,UUID.class),r.getString(2))).list();
+    }
+    @Transactional
+    public void withdrawTask(String actor,UUID id){
+        Task t=task(id,true);responsible(actor,t.cohort());
+        db.sql("UPDATE teaching_task SET state='WITHDRAWN' WHERE id=:id").param("id",id).update();
+    }
+    @Transactional
+    public void extendTask(String actor,UUID id,OffsetDateTime until){
+        Task t=task(id,true);responsible(actor,t.cohort());
+        check(until!=null&&until.isAfter(OffsetDateTime.now())&&until.isAfter(t.due())&&t.state().equals("OPEN"),HttpStatus.BAD_REQUEST,"New deadline must extend open task");
+        db.sql("UPDATE teaching_task SET due_at=:d WHERE id=:id").param("d",until).param("id",id).update();
+    }
+    public record ExamReview(UUID question,String prompt,String chosen,String correct,boolean correctAnswer){}
+    public List<ExamReview> examReview(String actor,UUID id){
+        Submission s=own(actor,id);
+        check(s.state().equals("RELEASED"),HttpStatus.FORBIDDEN,"Results have not been released");
+        return db.sql("""
+            SELECT q.id,q.prompt,a.chosen,q.correct_option,a.chosen=q.correct_option
+            FROM exam_answer a JOIN exam_question q ON a.question_id=q.id
+            WHERE a.submission_id=:s ORDER BY q.ordinal
+            """).param("s",s.id()).query((r,n)->new ExamReview(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getBoolean(5))).list();
     }
 }

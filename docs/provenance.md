@@ -8,3 +8,5 @@ Official technical references:
 - https://playwright.dev/docs/browser-contexts
 - https://maven.apache.org/download.cgi
 Declared dependencies are resolved from official package registries. Full resolved dependency inventories, applicable license/NOTICE and source correspondence must be verified before public distribution. This ledger is provisional; no licensing or security gate claimed passed.
+Media tooling references: https://ffmpeg.org/ffprobe.html ; https://ffmpeg.org/ffmpeg.html ; https://ffmpeg.org/legal.html . FFmpeg and libx264 are external optional executable functionality; no binary bundled or redistributed. Exact build and licenses remain a final candidate gate.
+Frontend official packages pinned by package-lock.json, including Vue, Vite, TypeScript and Playwright. Review resolved transitive source/NOTICE and actual distribution before publication.

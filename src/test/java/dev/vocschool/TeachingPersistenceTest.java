@@ -56,8 +56,10 @@ class TeachingPersistenceTest {
         assertEquals("A",classroom.answers(student,exam).getFirst().chosen());
         var result=classroom.save(student,exam,"",draft.revision(),true,List.of(new Classroom.Answer(question,"B")));
         assertNull(result.score());
+        assertThrows(ResponseStatusException.class,()->classroom.examReview(student,exam));
         classroom.grade(teacher,exam,result.id(),0,"reviewed",true);
         assertEquals(100,classroom.own(student,exam).score());
+        assertTrue(classroom.examReview(student,exam).getFirst().correctAnswer());
         assertThrows(ResponseStatusException.class,()->classroom.save(student,exam,"",result.revision(),true,List.of(new Classroom.Answer(question,"A"))));
         assertThrows(ResponseStatusException.class,()->classroom.answers(outsider,exam));
     }

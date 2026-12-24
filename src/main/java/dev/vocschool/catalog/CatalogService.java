@@ -123,8 +123,8 @@ public class CatalogService {
             """).param("id",id).update();
         db.sql("DELETE FROM released_lesson WHERE course_id=:id").param("id",id).update();
         db.sql("""
-            INSERT INTO released_lesson(course_id,lesson_id,ordinal,title,study_text,preview)
-            SELECT course_id,id,ordinal,title,study_text,preview FROM draft_lesson WHERE course_id=:id
+            INSERT INTO released_lesson(course_id,lesson_id,ordinal,title,study_text,preview,media_id)
+            SELECT course_id,id,ordinal,title,study_text,preview,media_id FROM draft_lesson WHERE course_id=:id
             """).param("id",id).update();
         db.sql("UPDATE course SET draft_state='APPROVED',public_state='PUBLISHED',version=version+1 WHERE id=:id").param("id",id).update();
     }
@@ -177,5 +177,19 @@ public class CatalogService {
             WHERE c.id=:c AND l.lesson_id=:l AND c.public_state='PUBLISHED' AND l.preview
             """).param("c",course).param("l",lesson).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5)))
             .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Preview unavailable"));
+    }
+    public List<Course> drafts(String actor){
+        var a=accounts.require(actor,Role.TEACHER,Role.ADMIN);
+        List<UUID> ids=db.sql("SELECT id FROM course WHERE :admin OR owner_id=:u ORDER BY id LIMIT 300")
+            .param("admin",a.role()==Role.ADMIN).param("u",a.id()).query(UUID.class).list();
+        return ids.stream().map(id->owned(actor,id,false)).toList();
+    }
+    @Transactional
+    public void editLesson(String actor,UUID course,UUID lesson,long version,String title,String text,boolean preview){
+        Course c=owned(actor,course,true);editable(c,version);
+        check(title!=null&&!title.isBlank()&&title.length()<=160&&text!=null&&text.length()<=100000,HttpStatus.BAD_REQUEST,"Invalid lesson");
+        check(db.sql("UPDATE draft_lesson SET title=:t,study_text=:s,preview=:p WHERE id=:id AND course_id=:c")
+            .param("t",title.strip()).param("s",text.strip()).param("p",preview).param("id",lesson).param("c",course).update()==1,HttpStatus.NOT_FOUND,"Lesson not found");
+        db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:id").param("id",course).update();
     }
 }

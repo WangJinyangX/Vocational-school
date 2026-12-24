@@ -19,6 +19,7 @@ class CommercePersistenceTest {
     @Autowired Accounts accounts;
     @Autowired CatalogService catalog;
     @Autowired Orders orders;
+    @Autowired dev.vocschool.commerce.Offers offers;
     @Autowired Studies studies;
     @Autowired JdbcClient db;
     @Test void concurrentPaymentAndRefundPreserveDistinctEntitlements() throws Exception {
@@ -34,6 +35,13 @@ class CommercePersistenceTest {
         catalog.submit(teacher,c,1);catalog.decide(admin,c,2,true);
         assertThrows(ResponseStatusException.class,()->studies.lesson(student,c,lesson));
         var order=orders.quote(student,c,"quote-"+suffix);assertEquals(8900,order.quotedMinor());
+        String discountCode="OFF-"+suffix.toUpperCase(java.util.Locale.ROOT);
+        offers.create(admin,new dev.vocschool.commerce.Offers.Offer(discountCode,c,500,java.time.OffsetDateTime.now().plusHours(1),true));
+        var discounted=orders.quote(other,c,"discount-"+suffix,discountCode);
+        assertEquals(8400,discounted.quotedMinor());assertEquals(8900,discounted.listMinor());assertEquals(500,discounted.discountMinor());
+        offers.disable(admin,discountCode);
+        assertEquals(8400,orders.quote(other,c,"discount-"+suffix,discountCode).quotedMinor());
+        assertThrows(ResponseStatusException.class,()->orders.quote(other,c,"discount-"+suffix,null));
         assertEquals(order.id(),orders.quote(student,c,"quote-"+suffix).id());
         assertThrows(ResponseStatusException.class,()->orders.quote(student,c,"other-"+suffix));
         UUID payment=UUID.randomUUID();

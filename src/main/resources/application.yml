@@ -12,6 +12,10 @@ spring:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
   jackson:
     deserialization:
       fail-on-unknown-properties: true

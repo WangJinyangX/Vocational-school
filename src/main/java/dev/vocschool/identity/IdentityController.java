@@ -21,4 +21,11 @@ class IdentityController {
         accounts.require(p.getName(),Accounts.Role.ADMIN);
         return new Created(accounts.create(input.username(),input.password(),Accounts.Role.TEACHER));
     }
+    record Active(boolean active){}
+    record Password(String current,String next){}
+    @GetMapping("/admin/accounts") java.util.List<Accounts.Account> accounts(Principal p){return accounts.list(p.getName());}
+    @PutMapping("/admin/accounts/{id}/active") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void active(Principal p,@PathVariable UUID id,@RequestBody Active n){accounts.setActive(p.getName(),id,n.active());}
+    @PutMapping("/me/password") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void password(Principal p,@RequestBody Password n){accounts.changePassword(p.getName(),n.current(),n.next());}
 }

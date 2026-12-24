@@ -12,27 +12,31 @@ import java.time.OffsetDateTime;
 
 @Service
 public class Orders {
-    public record Order(UUID id,UUID learner,UUID course,String state,long quotedMinor,String currency,OffsetDateTime createdAt){}
-    private static final String FIELDS="SELECT id,learner_id,course_id,state,quoted_minor,currency,created_at FROM learning_order ";
+    public record Order(UUID id,UUID learner,UUID course,String state,long quotedMinor,String currency,OffsetDateTime createdAt,long listMinor,long discountMinor,String discountCode){}
+    private static final String FIELDS="SELECT id,learner_id,course_id,state,quoted_minor,currency,created_at,list_minor,discount_minor,discount_code FROM learning_order ";
     private final JdbcClient db;
     private final Accounts accounts;
-    public Orders(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private final dev.vocschool.operations.Operations operations;
+    public Orders(JdbcClient db,Accounts accounts,dev.vocschool.operations.Operations operations){this.db=db;this.accounts=accounts;this.operations=operations;}
     private static ResponseStatusException fail(HttpStatus s,String detail){return new ResponseStatusException(s,detail);}
     private static Order row(java.sql.ResultSet r,int n)throws java.sql.SQLException{
-        return new Order(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getString(6),r.getObject(7,OffsetDateTime.class));
+        return new Order(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getString(6),r.getObject(7,OffsetDateTime.class),r.getLong(8),r.getLong(9),r.getString(10));
     }
     private Order lock(UUID id){
         return db.sql(FIELDS+"WHERE id=:id FOR UPDATE").param("id",id).query(Orders::row).optional()
             .orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Order not found"));
     }
     @Transactional
-    public Order quote(String actor,UUID course,String key){
+    public Order quote(String actor,UUID course,String key){return quote(actor,course,key,null);}
+    @Transactional
+    public Order quote(String actor,UUID course,String key,String coupon){
+        String code=coupon==null||coupon.isBlank()?null:coupon.strip();
         UUID learner=accounts.require(actor,Role.STUDENT).id();
         if(course==null||key==null||!key.matches("[A-Za-z0-9_-]{8,80}"))throw fail(HttpStatus.BAD_REQUEST,"Invalid request key");
         db.sql("SELECT id FROM account WHERE id=:id AND active FOR UPDATE").param("id",learner).query(UUID.class).single();
         var prior=db.sql(FIELDS+"WHERE learner_id=:u AND request_key=:k").param("u",learner).param("k",key).query(Orders::row).optional();
         if(prior.isPresent()){
-            if(!prior.get().course().equals(course))throw fail(HttpStatus.CONFLICT,"Request key already belongs to another course");
+            if(!prior.get().course().equals(course)||!Objects.equals(prior.get().discountCode(),code))throw fail(HttpStatus.CONFLICT,"Request key already belongs to another course");
             return prior.get();
         }
         var active=db.sql(FIELDS+"WHERE learner_id=:u AND course_id=:c AND state IN ('PENDING','PAID')")
@@ -42,10 +46,15 @@ public class Orders {
             SELECT r.minor_price FROM course_release r JOIN course c ON c.id=r.course_id
             WHERE c.id=:id AND c.public_state='PUBLISHED' FOR SHARE OF c
             """).param("id",course).query(Long.class).optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course unavailable"));
+        long discount=0;
+        if(code!=null){
+            discount=Math.min(price,db.sql("SELECT minor_discount FROM discount_offer WHERE code=:code AND course_id=:c AND active AND expires_at>CURRENT_TIMESTAMP FOR SHARE")
+                .param("code",code).param("c",course).query(Long.class).optional().orElseThrow(()->fail(HttpStatus.BAD_REQUEST,"Discount unavailable")));
+        }
         UUID id=UUID.randomUUID();
         db.sql("""
-            INSERT INTO learning_order(id,learner_id,course_id,request_key,state,quoted_minor) VALUES (:id,:u,:c,:k,'PENDING',:p)
-            """).param("id",id).param("u",learner).param("c",course).param("k",key).param("p",price).update();
+            INSERT INTO learning_order(id,learner_id,course_id,request_key,state,quoted_minor,list_minor,discount_minor,discount_code) VALUES (:id,:u,:c,:k,'PENDING',:p,:list,:discount,:code)
+            """).param("id",id).param("u",learner).param("c",course).param("k",key).param("p",price-discount).param("list",price).param("discount",discount).param("code",code).update();
         return lock(id);
     }
     private void record(UUID event,UUID order,String kind){
@@ -93,6 +102,7 @@ public class Orders {
             db.sql("UPDATE entitlement SET revoked_at=CURRENT_TIMESTAMP WHERE source_kind='ORDER' AND source_id=:o AND revoked_at IS NULL")
                 .param("o",id).update();
         }
+        operations.enqueue(o.learner(),kind,id,"Order updated: "+wanted);
         return lock(id);
     }
     public List<Order> mine(String actor){

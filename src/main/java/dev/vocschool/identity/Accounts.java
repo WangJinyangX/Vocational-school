@@ -37,4 +37,27 @@ public class Accounts {
         }catch(DuplicateKeyException e){throw new ResponseStatusException(HttpStatus.CONFLICT,"Account already exists");}
         return id;
     }
+    public java.util.List<Account> list(String actor){
+        require(actor,Role.ADMIN);
+        return db.sql("SELECT id,username,role,active,auth_version FROM account ORDER BY username LIMIT 500")
+            .query((r,n)->new Account(r.getObject(1,UUID.class),r.getString(2),Role.valueOf(r.getString(3)),r.getBoolean(4),r.getLong(5))).list();
+    }
+    @org.springframework.transaction.annotation.Transactional
+    public void setActive(String actor,UUID id,boolean active){
+        require(actor,Role.ADMIN);
+        int updated=db.sql("UPDATE account SET active=:active,auth_version=auth_version+1 WHERE id=:id AND role<>'ADMIN' AND active<>:active")
+            .param("active",active).param("id",id).update();
+        if(updated==0&&!db.sql("SELECT EXISTS(SELECT 1 FROM account WHERE id=:id AND role<>'ADMIN' AND active=:active)")
+            .param("id",id).param("active",active).query(Boolean.class).single())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Manageable account not found");
+    }
+    @org.springframework.transaction.annotation.Transactional
+    public void changePassword(String actor,String current,String next){
+        var a=require(actor,Role.STUDENT,Role.TEACHER,Role.ADMIN);
+        if(current==null||next==null||next.length()<12||next.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid password format");
+        String hash=db.sql("SELECT password_hash FROM account WHERE id=:id FOR UPDATE").param("id",a.id()).query(String.class).single();
+        if(!passwords.matches(current,hash))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Current password incorrect");
+        db.sql("UPDATE account SET password_hash=:hash,auth_version=auth_version+1 WHERE id=:id")
+            .param("id",a.id()).param("hash",passwords.encode(next)).update();
+    }
 }

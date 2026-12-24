@@ -1,0 +1,140 @@
+package dev.vocschool.media;
+
+import dev.vocschool.identity.Accounts;
+import dev.vocschool.identity.Accounts.Role;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import java.io.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.locks.ReentrantLock;
+
+@Service
+public class MediaStore {
+    public record Asset(UUID id,int durationSeconds,long fullBytes,long previewBytes){}
+    private record FileInfo(long bytes,String sha){}
+    private final JdbcClient db;
+    private final TransactionTemplate tx;
+    private final Accounts accounts;
+    private final Path root;
+    private final String ffmpeg,probe;
+    private final ReentrantLock transcodeSlot=new ReentrantLock();
+    public MediaStore(JdbcClient db,TransactionTemplate tx,Accounts accounts,
+        @Value("${MEDIA_ROOT:.local/media-store}")String root,
+        @Value("${FFMPEG_PATH:}")String ffmpeg,@Value("${FFPROBE_PATH:}")String probe){
+        this.db=db;this.tx=tx;this.accounts=accounts;this.root=Path.of(root).toAbsolutePath().normalize();this.ffmpeg=ffmpeg;this.probe=probe;
+    }
+    private static ResponseStatusException fail(HttpStatus s,String message){return new ResponseStatusException(s,message);}
+    private Path file(UUID id,String name){return root.resolve(id.toString()).resolve(name);}
+    private static FileInfo info(Path p)throws IOException{
+        try{
+            var digest=MessageDigest.getInstance("SHA-256");
+            try(var input=Files.newInputStream(p)){byte[] buf=new byte[65536];for(int n;(n=input.read(buf))!=-1;)digest.update(buf,0,n);}
+            return new FileInfo(Files.size(p),HexFormat.of().formatHex(digest.digest()));
+        }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    private String command(List<String> args)throws IOException{
+        Process process=new ProcessBuilder(args).redirectErrorStream(true).start();
+        try(var executor=Executors.newVirtualThreadPerTaskExecutor()){
+            Future<byte[]> read=executor.submit(()->{
+                try(var stream=process.getInputStream()){return stream.readNBytes(32768);}
+            });
+            if(!process.waitFor(90,TimeUnit.SECONDS)){process.destroyForcibly();throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing timed out");}
+            if(process.exitValue()!=0)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media could not be decoded");
+            return new String(read.get(5,TimeUnit.SECONDS),java.nio.charset.StandardCharsets.UTF_8).strip();
+        }catch(InterruptedException e){Thread.currentThread().interrupt();process.destroyForcibly();throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processing interrupted");}
+          catch(ExecutionException|TimeoutException e){process.destroyForcibly();throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing output invalid");}
+        finally{if(process.isAlive())process.destroyForcibly();}
+    }
+    private double duration(Path p)throws IOException{
+        String result=command(List.of(probe,"-v","error","-protocol_whitelist","file","-f","mov","-select_streams","v:0",
+            "-show_entries","stream=duration","-of","default=noprint_wrappers=1:nokey=1",p.toString()));
+        try{double d=Double.parseDouble(result);if(!Double.isFinite(d)||d<1||d>7200)throw new NumberFormatException();return d;}
+        catch(NumberFormatException e){throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid media duration");}
+    }
+    private void editor(String actor,UUID course,UUID lesson,long version,boolean locked){
+        var a=accounts.require(actor,Role.ADMIN,Role.TEACHER);
+        boolean allowed=db.sql("""
+            SELECT EXISTS(SELECT 1 FROM course c JOIN draft_lesson l ON l.course_id=c.id
+            WHERE c.id=:c AND l.id=:l AND c.version=:v AND c.draft_state<>'REVIEW' AND (:admin OR c.owner_id=:u))
+            """).param("c",course).param("l",lesson).param("u",a.id()).param("v",version).param("admin",a.role()==Role.ADMIN)
+            .query(Boolean.class).single();
+        if(!allowed)throw fail(HttpStatus.CONFLICT,"Course not editable at this revision");
+    }
+    public Asset upload(String actor,UUID course,UUID lesson,long version,MultipartFile upload){
+        editor(actor,course,lesson,version,false);
+        if(ffmpeg.isBlank()||probe.isBlank())throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processor not configured");
+        if(upload==null||upload.isEmpty()||upload.getSize()>50L*1024*1024)throw fail(HttpStatus.BAD_REQUEST,"Upload must be a nonempty MP4 under 50 MiB");
+        if(!transcodeSlot.tryLock())throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processing busy");
+        UUID id=UUID.randomUUID();Path dir=root.resolve(id.toString()),original=file(id,"source.mp4"),full=file(id,"complete.mp4"),preview=file(id,"preview.mp4");
+        boolean committed=false;
+        try{
+            Files.createDirectories(root);Files.createDirectory(dir);
+            try(InputStream in=upload.getInputStream()){
+                long bytes=Files.copy(in,original);
+                if(bytes<=0||bytes>50L*1024*1024)throw fail(HttpStatus.BAD_REQUEST,"Invalid upload size");
+            }
+            if(duration(original)<4)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media must be at least four seconds for a separate preview");
+            // Remux from one local MP4 video stream only; discard metadata, attachments, input audio and other streams.
+            // No shell, arbitrary URL or options from the user; outputs remain private.
+            command(List.of(ffmpeg,"-nostdin","-v","error","-protocol_whitelist","file","-f","mov","-i",original.toString(),
+                "-map","0:v:0","-map_metadata","-1","-an","-sn","-dn","-c:v","libx264","-threads","1","-pix_fmt","yuv420p",
+                "-vf","scale=w=1280:h=720:force_original_aspect_ratio=decrease:force_divisible_by=2","-movflags","+faststart",full.toString()));
+            double d=duration(full);
+            double clip=Math.min(15,Math.max(1,d/4));
+            command(List.of(ffmpeg,"-nostdin","-v","error","-protocol_whitelist","file","-f","mov","-i",full.toString(),
+                "-t",Double.toString(clip),"-map","0:v:0","-an","-c:v","libx264","-threads","1","-movflags","+faststart",preview.toString()));
+            double previewDuration=duration(preview);
+            if(previewDuration>clip+0.5||previewDuration>=d)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Preview duration invalid");
+            FileInfo f=info(full),p=info(preview);
+            if(f.bytes()>100L*1024*1024||p.bytes()>20L*1024*1024)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Encoded media exceeds limits");
+            int seconds=(int)Math.ceil(d);
+            Asset result=tx.execute(status->{
+                db.sql("SELECT id FROM course WHERE id=:id FOR UPDATE").param("id",course).query(UUID.class).single();
+                editor(actor,course,lesson,version,true);
+                UUID owner=accounts.require(actor,Role.ADMIN,Role.TEACHER).id();
+                db.sql("""
+                    INSERT INTO media_asset(id,course_id,created_by,duration_seconds,full_sha256,preview_sha256,full_bytes,preview_bytes)
+                    VALUES(:id,:c,:u,:d,:h,:p,:fb,:pb)
+                    """).param("id",id).param("c",course).param("u",owner).param("d",seconds).param("h",f.sha())
+                    .param("p",p.sha()).param("fb",f.bytes()).param("pb",p.bytes()).update();
+                db.sql("UPDATE draft_lesson SET media_id=:id WHERE course_id=:c AND id=:l").param("id",id).param("c",course).param("l",lesson).update();
+                db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:id").param("id",course).update();
+                return new Asset(id,seconds,f.bytes(),p.bytes());
+            });
+            committed=true;return result;
+        }catch(IOException e){throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media storage or processor unavailable");}
+        finally{
+            try{Files.deleteIfExists(original);if(!committed){Files.deleteIfExists(full);Files.deleteIfExists(preview);Files.deleteIfExists(dir);}}catch(IOException ignored){}
+            transcodeSlot.unlock();
+        }
+    }
+    public Resource resource(String actor,UUID course,UUID lesson,boolean preview){
+        if(!preview&&actor==null)throw fail(HttpStatus.UNAUTHORIZED,"Login required");
+        UUID learner=preview?null:accounts.require(actor,Role.STUDENT).id();
+        var asset=db.sql("""
+            SELECT a.id,CASE WHEN :preview THEN a.preview_bytes ELSE a.full_bytes END,
+            CASE WHEN :preview THEN a.preview_sha256 ELSE a.full_sha256 END
+            FROM released_lesson l JOIN course c ON c.id=l.course_id JOIN media_asset a ON l.media_id=a.id AND a.course_id=c.id
+            WHERE c.id=:c AND l.lesson_id=:l AND c.public_state='PUBLISHED' AND
+            ((:preview AND l.preview) OR (NOT :preview AND EXISTS(
+              SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=c.id AND e.revoked_at IS NULL)))
+            """).param("preview",preview).param("c",course).param("l",lesson).param("u",learner)
+            .query((r,n)->Map.entry(r.getObject(1,UUID.class),new FileInfo(r.getLong(2),r.getString(3)))).optional()
+            .orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Media unavailable"));
+        Path p=file(asset.getKey(),preview?"preview.mp4":"complete.mp4");
+        try{
+            if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||!info(p).equals(asset.getValue()))throw fail(HttpStatus.GONE,"Media missing or damaged");
+            return new FileSystemResource(p);
+        }catch(IOException e){throw fail(HttpStatus.GONE,"Media missing or damaged");}
+    }
+}

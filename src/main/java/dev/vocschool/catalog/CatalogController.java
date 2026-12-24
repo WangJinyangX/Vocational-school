@@ -48,4 +48,7 @@ class CatalogController {
     @PostMapping("/admin/courses/{id}/withdraw") @ResponseStatus(HttpStatus.NO_CONTENT) void withdraw(Principal p,@PathVariable UUID id,@RequestBody Revision r){
         catalog.withdraw(p.getName(),id,r.version());
     }
+    @GetMapping("/teaching/courses") List<CatalogService.Course> drafts(Principal p){return catalog.drafts(p.getName());}
+    @PutMapping("/teaching/courses/{id}/lessons/{lesson}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void editLesson(Principal p,@PathVariable UUID id,@PathVariable UUID lesson,@RequestBody NewLesson n){catalog.editLesson(p.getName(),id,lesson,n.version(),n.title(),n.text(),n.preview());}
 }

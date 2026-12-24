@@ -1,5 +1,10 @@
 # 职学堂 · 独立工程
-面向职业学习与班级教学的原创实现。当前为开发中的独立候选，不是已验收 Preview。禁止导入旧课程代码、旧数据库或真实用户数据。
-Java 21、Spring Boot、PostgreSQL、Vue/TypeScript（前端待实现）。
-开发：配置独立 PostgreSQL 数据库（DATABASE_URL、DATABASE_USER、DATABASE_PASSWORD），运行 `mvn verify`、`mvn spring-boot:run`。请勿指向既有项目数据库。
-产品需求与工程状态见 docs。当前独立 Git 无远端。
+面向职业技能学习与班级教学的原创全栈项目。当前为本地开发候选，不是已验收 Preview。禁止导入旧课程源码、历史、媒体或真实用户数据。
+
+- Java 21 / Spring Boot / PostgreSQL：账号和权限、课程编审和目录、权益和模拟交易、学习笔记进度、班级/作业/考试/答疑、运营和合成通知。
+- Vue / TypeScript：独立学生门户和教师、管理员工作区，响应式浏览器布局。
+- 媒体：受控私有文件与独立试看衍生片，需要自行安装和核实许可的 FFmpeg/FFprobe；本仓不包含教学视频或媒体二进制。
+
+**本地安装和验收：** [独立运行指南](docs/local-development.md)。必须使用全新专属 PostgreSQL 实例、独立端口与媒体目录，禁止指向原项目。
+
+**工程边界：** [架构和阶段验收](docs/engineering-plan.md)、[来源记录](docs/provenance.md)、[验证进展和未完成项](docs/verification-progress.md)。无真实支付、退款、短信或邮件。没有连接旧仓远端，也没有发布。

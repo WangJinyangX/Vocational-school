@@ -6,3 +6,5 @@ dist/
 *.log
 .idea/
 .vscode/
+web/test-results/
+web/playwright-report/

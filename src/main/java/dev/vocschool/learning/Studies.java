@@ -81,6 +81,12 @@ public class Studies {
         UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);
         if(event==null||position<0||position>86400)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid progress event");
         db.sql("SELECT id FROM account WHERE id=:u FOR UPDATE").param("u",u).query(UUID.class).single();
+        var previous=db.sql("SELECT course_id,lesson_id FROM study_heartbeat WHERE learner_id=:u ORDER BY observed_at DESC,event_id DESC LIMIT 1")
+            .param("u",u).query((r,n)->Map.entry(r.getObject(1,UUID.class),r.getObject(2,UUID.class))).optional();
+        boolean sameStream=previous.map(p->p.getKey().equals(course)&&p.getValue().equals(lesson)).orElse(false);
+        Integer duration=db.sql("SELECT a.duration_seconds FROM released_lesson l JOIN media_asset a ON l.media_id=a.id WHERE l.course_id=:c AND l.lesson_id=:l")
+            .param("c",course).param("l",lesson).query(Integer.class).optional().orElse(null);
+        if(duration!=null&&position>duration+1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Position exceeds media duration");
         int inserted=db.sql("INSERT INTO study_heartbeat(learner_id,event_id,course_id,lesson_id) VALUES(:u,:e,:c,:l) ON CONFLICT DO NOTHING")
             .param("u",u).param("e",event).param("c",course).param("l",lesson).update();
         if(inserted==0){
@@ -98,7 +104,7 @@ public class Studies {
                 THEN LEAST(:p-study_progress.resume_second, GREATEST(0,LEAST(20,FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-study_progress.last_observed_at)))::integer)))
                 ELSE 0 END,
               resume_second=:p,last_observed_at=CURRENT_TIMESTAMP
-            """).param("u",u).param("c",course).param("l",lesson).param("p",position).param("active",active).update();
+            """).param("u",u).param("c",course).param("l",lesson).param("p",position).param("active",active&&sameStream).update();
         return progressRow(u,course,lesson);
     }
 }
