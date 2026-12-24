@@ -43,4 +43,5 @@ class ClassroomController {
     @PutMapping("/tasks/{id}/deadline") @ResponseStatus(HttpStatus.NO_CONTENT)
     void extend(Principal p,@PathVariable UUID id,@RequestBody Extend n){service.extendTask(p.getName(),id,n.due());}
     @GetMapping("/tasks/{id}/review") List<Classroom.ExamReview> review(Principal p,@PathVariable UUID id){return service.examReview(p.getName(),id);}
+    @GetMapping("/history") List<Classroom.History> history(Principal p){return service.history(p.getName());}
 }

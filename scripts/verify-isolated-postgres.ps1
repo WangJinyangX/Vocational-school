@@ -56,6 +56,28 @@ try {
     "Validated tables: $($tables.Count)"
     "Synthetic backup SHA256: $((Get-FileHash -LiteralPath $dump -Algorithm SHA256).Hash)"
     "Fingerprint receipt SHA256: $((Get-FileHash -LiteralPath (Join-Path $base 'restore-receipt.txt') -Algorithm SHA256).Hash)"
+    $mediaRows=@(& psql -h 127.0.0.1 -p $port -U voc_test -d voc_restored -At -c 'SELECT id,full_sha256,preview_sha256,full_bytes,preview_bytes FROM media_asset ORDER BY id')
+    if($LASTEXITCODE -ne 0){throw 'Restored media inventory failed'}
+    if($mediaRows.Count -eq 0){Write-Warning 'No synthetic media fixture restored; media recovery gate remains open'}
+    else{
+      $mediaDest=Join-Path $base 'restored-media'
+      New-Item -ItemType Directory -Path $mediaDest|Out-Null
+      $mediaReceipt=foreach($row in $mediaRows){
+        $r=$row.Split('|');if($r.Count -ne 5){throw 'Restored media metadata malformed'}
+        $id=[guid]::Parse($r[0]).ToString();$folder=Join-Path $mediaDest $id;New-Item -ItemType Directory -Path $folder|Out-Null
+        foreach($n in @('complete.mp4','preview.mp4')){
+          $hash=if($n -eq 'complete.mp4'){$r[1]}else{$r[2]};$length=if($n -eq 'complete.mp4'){[long]$r[3]}else{[long]$r[4]}
+          $source=Join-Path $env:MEDIA_ROOT ($id+'/'+$n);$dest=Join-Path $folder $n
+          if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $hash -or (Get-Item -LiteralPath $source).Length -ne $length){throw 'Source media fingerprint mismatch'}
+          Copy-Item -LiteralPath $source -Destination $dest
+          if((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash -or (Get-Item -LiteralPath $dest).Length -ne $length){throw 'Restored media fingerprint mismatch'}
+          "$id/$n|$length|$hash"
+        }
+      }
+      $mediaReceipt|Set-Content -LiteralPath (Join-Path $base 'restore-media-receipt.txt') -Encoding utf8
+      "Validated media files: $($mediaReceipt.Count)"
+      "Media receipt SHA256: $((Get-FileHash -LiteralPath (Join-Path $base 'restore-media-receipt.txt') -Algorithm SHA256).Hash)"
+    }
   }
 } finally {
   Remove-Item Env:PGPASSWORD,Env:DATABASE_PASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:VOC_INTEGRATION_DATABASE,Env:MEDIA_ROOT -ErrorAction SilentlyContinue

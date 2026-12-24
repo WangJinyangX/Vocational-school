@@ -51,4 +51,7 @@ class CatalogController {
     @GetMapping("/teaching/courses") List<CatalogService.Course> drafts(Principal p){return catalog.drafts(p.getName());}
     @PutMapping("/teaching/courses/{id}/lessons/{lesson}") @ResponseStatus(HttpStatus.NO_CONTENT)
     void editLesson(Principal p,@PathVariable UUID id,@PathVariable UUID lesson,@RequestBody NewLesson n){catalog.editLesson(p.getName(),id,lesson,n.version(),n.title(),n.text(),n.preview());}
+    record Instructor(long version,String username){}
+    @PutMapping("/admin/courses/{id}/instructor") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void instructor(Principal p,@PathVariable UUID id,@RequestBody Instructor n){catalog.assignInstructor(p.getName(),id,n.version(),n.username());}
 }

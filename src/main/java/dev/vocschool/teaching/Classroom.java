@@ -240,4 +240,13 @@ public class Classroom {
             WHERE a.submission_id=:s ORDER BY q.ordinal
             """).param("s",s.id()).query((r,n)->new ExamReview(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getBoolean(5))).list();
     }
+    public record History(UUID task,String taskTitle,String classTitle,String kind,int score,String feedback){}
+    public List<History> history(String actor){
+        UUID learner=accounts.require(actor,Role.STUDENT).id();
+        return db.sql("""
+            SELECT s.task_id,t.title,c.title,t.kind,s.score,s.feedback
+            FROM task_submission s JOIN teaching_task t ON t.id=s.task_id JOIN cohort c ON c.id=t.cohort_id
+            WHERE s.learner_id=:u AND s.state='RELEASED' ORDER BY s.updated_at DESC,s.id LIMIT 200
+            """).param("u",learner).query((r,n)->new History(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getInt(5),r.getString(6))).list();
+    }
 }

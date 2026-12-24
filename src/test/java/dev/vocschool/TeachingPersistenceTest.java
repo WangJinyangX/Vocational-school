@@ -45,9 +45,13 @@ class TeachingPersistenceTest {
         assertNull(classroom.own(student,assignment).score());
         classroom.grade(teacher,assignment,sub.id(),90,"feedback",true);
         assertEquals(90,classroom.own(student,assignment).score());
+        assertEquals("Morning",classroom.history(student).getFirst().classTitle());
+        assertTrue(classroom.history(outsider).isEmpty());
         classroom.place(admin,second,student);
         assertThrows(ResponseStatusException.class,()->classroom.tasks(student,first));
         assertEquals(90,classroom.own(student,assignment).score());
+        assertEquals("Morning",classroom.history(student).getFirst().classTitle());
+        assertTrue(classroom.history(outsider).isEmpty());
         assertEquals(lesson,studies.lesson(student,course,lesson).id());
         UUID exam=classroom.createTask(teacher,second,"Quiz","Pick one",OffsetDateTime.now().plusHours(1),false,
             List.of(new Classroom.QuestionInput("Two plus two?","Three","Four","Five","Six","B")));

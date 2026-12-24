@@ -103,8 +103,8 @@ public class CatalogService {
     public void submit(String actor,UUID id,long version){
         Course c=owned(actor,id,true);editable(c,version);
         check(!c.description().isBlank(),HttpStatus.BAD_REQUEST,"Course requires a description");
-        check(db.sql("SELECT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c AND length(trim(study_text))>0)")
-            .param("c",id).query(Boolean.class).single(),HttpStatus.BAD_REQUEST,"Course requires substantive lessons");
+        check(db.sql("SELECT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c) AND NOT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c AND length(trim(study_text))=0 AND media_id IS NULL)")
+            .param("c",id).query(Boolean.class).single(),HttpStatus.BAD_REQUEST,"Every lesson requires substantive text or processed media");
         db.sql("UPDATE course SET draft_state='REVIEW',version=version+1 WHERE id=:c").param("c",id).update();
     }
     @Transactional
@@ -191,5 +191,12 @@ public class CatalogService {
         check(db.sql("UPDATE draft_lesson SET title=:t,study_text=:s,preview=:p WHERE id=:id AND course_id=:c")
             .param("t",title.strip()).param("s",text.strip()).param("p",preview).param("id",lesson).param("c",course).update()==1,HttpStatus.NOT_FOUND,"Lesson not found");
         db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:id").param("id",course).update();
+    }
+    @Transactional
+    public void assignInstructor(String actor,UUID id,long version,String username){
+        accounts.require(actor,Role.ADMIN);Course c=load(id,true);editable(c,version);
+        check(c.publicState().equals("DRAFT"),HttpStatus.CONFLICT,"Instructor assignment requires an unpublished course");
+        UUID teacher=accounts.require(username,Role.TEACHER).id();
+        db.sql("UPDATE course SET owner_id=:t,version=version+1,draft_state='EDITING' WHERE id=:id").param("id",id).param("t",teacher).update();
     }
 }

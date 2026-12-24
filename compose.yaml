@@ -1,6 +1,9 @@
 name: vocschool-independent
 services:
   db:
+    mem_limit: 768m
+    pids_limit: 160
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
     image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
     environment:
       POSTGRES_DB: vocschool
@@ -17,9 +20,15 @@ services:
       timeout: 3s
       retries: 20
   api:
+    mem_limit: 1g
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     build:
       context: .
       dockerfile: deploy/Dockerfile.api
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-development}
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/vocschool
       DATABASE_USER: voc_app
@@ -40,8 +49,14 @@ services:
       timeout: 4s
       retries: 20
   web:
+    mem_limit: 128m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     build:
       context: ./web
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-development}
     read_only: true
     tmpfs: ["/tmp"]
     ports: ["127.0.0.1:${WEB_PORT:-18174}:8080"]

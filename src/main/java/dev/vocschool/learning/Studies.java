@@ -10,7 +10,7 @@ import java.util.*;
 
 @Service
 public class Studies {
-    public record Entry(UUID course,String title){}
+    public record Entry(UUID course,String title,int durationMinutes,long observedSeconds){}
     public record Lesson(UUID id,String title,String text){}
     public record Note(String body,long revision){}
     public record Progress(int resumeSecond,long observedSeconds){}
@@ -33,10 +33,12 @@ public class Studies {
     public List<Entry> center(String actor){
         UUID u=learner(actor);
         return db.sql("""
-            SELECT DISTINCT r.course_id,r.title FROM entitlement e JOIN course c ON c.id=e.course_id
-            JOIN course_release r ON c.id=r.course_id WHERE e.learner_id=:u AND e.revoked_at IS NULL AND c.public_state='PUBLISHED'
+            SELECT r.course_id,r.title,r.duration_minutes,
+                COALESCE((SELECT sum(p.observed_seconds) FROM study_progress p WHERE p.learner_id=:u AND p.course_id=c.id),0)
+            FROM course c JOIN course_release r ON c.id=r.course_id
+            WHERE c.public_state='PUBLISHED' AND EXISTS(SELECT 1 FROM entitlement e WHERE e.course_id=c.id AND e.learner_id=:u AND e.revoked_at IS NULL)
             ORDER BY r.title,r.course_id
-            """).param("u",u).query((r,n)->new Entry(r.getObject(1,UUID.class),r.getString(2))).list();
+            """).param("u",u).query((r,n)->new Entry(r.getObject(1,UUID.class),r.getString(2),r.getInt(3),r.getLong(4))).list();
     }
     @Transactional(readOnly=true)
     public Lesson lesson(String actor,UUID course,UUID lesson){

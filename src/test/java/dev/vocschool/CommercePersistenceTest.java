@@ -55,6 +55,8 @@ class CommercePersistenceTest {
             .param("o",order.id()).query(Long.class).single());
         assertEquals(1L,db.sql("SELECT count(*) FROM simulation_event WHERE order_id=:o").param("o",order.id()).query(Long.class).single());
         assertEquals(lesson,studies.lesson(student,c,lesson).id());
+        assertEquals(1,studies.center(student).size());
+        assertEquals(15,studies.center(student).getFirst().durationMinutes());
         assertThrows(ResponseStatusException.class,()->studies.lesson(other,c,lesson));
         assertEquals(0,studies.saveNote(student,c,lesson,"private", -1).revision());
         assertThrows(ResponseStatusException.class,()->studies.saveNote(student,c,lesson,"stale",-1));
@@ -68,6 +70,8 @@ class CommercePersistenceTest {
         assertEquals("REFUNDED",orders.transition(student,order.id(),refund,"REFUND").state());
         assertEquals("REFUNDED",orders.transition(student,order.id(),refund,"REFUND").state());
         assertEquals(lesson,studies.lesson(student,c,lesson).id());
+        assertEquals(1,studies.center(student).size());
+        assertEquals(15,studies.center(student).getFirst().durationMinutes());
         db.sql("UPDATE entitlement SET revoked_at=CURRENT_TIMESTAMP WHERE learner_id=:u AND source_kind='CLASS'")
             .param("u",studentId).update();
         assertThrows(ResponseStatusException.class,()->studies.lesson(student,c,lesson));
