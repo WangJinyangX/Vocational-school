@@ -60,7 +60,19 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await expect(s.getByText('暂时没有课程。')).toBeVisible()
     await a.reload()
     await a.getByRole('button',{name:'课程管理'}).click()
-    await a.getByRole('button',{name:new RegExp(title)}).click()
+    // Prove an in-flight compatibility read cannot silently drop the review action.
+    let releaseRead!:()=>void, enteredRead!:()=>void
+    const heldRead=new Promise<void>(resolve=>releaseRead=resolve)
+    const readEntered=new Promise<void>(resolve=>enteredRead=resolve)
+    const contextRoute=/^http:\/\/127\.0\.0\.1:18174\/api\/teaching\/courses\/[^/]+\/import-context$/
+    await a.route(contextRoute,async route=>{enteredRead();await heldRead;await route.continue()})
+    try{
+      await a.getByRole('button',{name:new RegExp(title)}).click()
+      await readEntered
+      await expect(a.getByRole('button',{name:'审核发布'})).toBeDisabled()
+      await expect(a.getByRole('button',{name:'送审'})).toBeDisabled()
+      await expect(a.getByLabel('课程标题')).toBeDisabled()
+    }finally{releaseRead();await a.unroute(contextRoute)}
     await a.getByRole('button',{name:'审核发布'}).click()
     await expect(a.getByText('状态已更新')).toBeVisible()
     await s.getByRole('button',{name:'查询'}).click()
