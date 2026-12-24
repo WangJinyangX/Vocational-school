@@ -1,6 +1,6 @@
 # Verification history
 
-The latest actual v1.0.0 business candidate S (5e7cd33) and scope-limited results are summarized in [v1.0.0 acceptance](releases/v1.0.0.md): backend 10/10, exact current images, real browser/media/24-table recovery and full scanner; public distribution and daily deployment remain separate gates. Older development checkpoints below are preserved as history, not used as substitutes for current results.
+The previous actual v1.0.0 business candidate S (5e7cd33) and scope-limited results are summarized in [v1.0.0 acceptance](releases/v1.0.0.md): backend 10/10, its exact images, real browser/media/24-table recovery and full scanner. The subsequent source checkpoint 94c1bba has actually passed 23/23 PostgreSQL synthetic tests (12 migrations, 39 tables), strict Vue build and separate actual synthetic converter transaction/rejection tests. Current final OCI, complete browser, recovery and security acceptance, real private data migration, public distribution and daily deployment remain separate pending gates. Older checkpoints are preserved as history, not used as substitutes for current results.
 
 ## Historical checkpoint
 

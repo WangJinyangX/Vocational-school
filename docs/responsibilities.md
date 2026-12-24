@@ -8,6 +8,8 @@ Only the reviewed requirements SHA256 and official public technical references i
 - learning: entitlement verification on each read/write, scoped notes, separate resume cursor and server-observed time, aggregated learner history; observed seconds are not proof of actual attention or guaranteed course completion.
 - media: private UUID storage, fixed external executable arguments, decoded synthetic video validation, standalone preview derivative, hash-checked access. No external URL, no original course media, no outbound sharing.
 - teaching: class membership interval and entitlement transfer, assignment and exam drafts/grades/release, historical feedback ownership, Q&A scope. No release of answer key before learner result publication.
+- assessment: independent course assessments and discussion scopes, recorded historical attempts and results, explicit known authored question semantics; no learner answer-key leakage.
+- history: authorized owner/course/admin historical records, imported-state metadata and private compatibility views; no new current access or side-effect replay from historical state.
 - operations: role-scoped summaries, synthetic notification outbox, deduplicated daily reward history. No external provider.
 - web: original responsive components per role; server authorization is authoritative; error/empty/recovery states; no external fonts, imagery or scripts.
 - deploy: independent Compose, protected volume/data ownership, internal private network and loopback-only gateway; CI source verifies persistent/business workflows and package audit.
