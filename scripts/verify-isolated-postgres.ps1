@@ -3,6 +3,10 @@ param([Parameter(Mandatory=$true)][string]$Maven,[switch]$RestoreDrill)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 if ((Split-Path -Leaf $root) -ne 'Vocational-school-independent') {throw 'Not the independent checkout'}
+foreach($tool in @('FFMPEG_PATH','FFPROBE_PATH','VOC_TEST_FIXTURE_FFMPEG')){
+  $path=[Environment]::GetEnvironmentVariable($tool,'Process')
+  if([string]::IsNullOrWhiteSpace($path) -or !(Test-Path -LiteralPath $path -PathType Leaf)){throw "Full isolated acceptance requires $tool"}
+}
 $base=Join-Path $root ('.local/pg-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $base | Out-Null
 $port=19583

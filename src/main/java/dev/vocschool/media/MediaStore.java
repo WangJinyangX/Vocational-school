@@ -58,6 +58,14 @@ public class MediaStore {
     private double duration(Path p)throws IOException{
         String result=command(List.of(probe,"-v","error","-protocol_whitelist","file","-f","mov","-select_streams","v:0",
             "-show_entries","stream=duration","-of","default=noprint_wrappers=1:nokey=1",p.toString()));
+        return validDuration(result);
+    }
+    private double containerDuration(Path p)throws IOException{
+        String result=command(List.of(probe,"-v","error","-protocol_whitelist","file","-f","mov",
+            "-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",p.toString()));
+        return validDuration(result);
+    }
+    private double validDuration(String result){
         try{double d=Double.parseDouble(result);if(!Double.isFinite(d)||d<1||d>7200)throw new NumberFormatException();return d;}
         catch(NumberFormatException e){throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid media duration");}
     }
@@ -83,18 +91,25 @@ public class MediaStore {
                 long bytes=Files.copy(in,original);
                 if(bytes<=0||bytes>50L*1024*1024)throw fail(HttpStatus.BAD_REQUEST,"Invalid upload size");
             }
-            if(duration(original)<4)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media must be at least four seconds for a separate preview");
-            // Remux from one local MP4 video stream only; discard metadata, attachments, input audio and other streams.
+            double inputDuration=duration(original),inputContainerDuration=containerDuration(original);
+            if(inputDuration<4)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media must be at least four seconds for a separate preview");
+            if(inputContainerDuration+0.5<inputDuration)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid media duration");
+            // One video and optional first input audio stream only; discard source metadata, chapters, attachments and other streams.
             // No shell, arbitrary URL or options from the user; outputs remain private.
             command(List.of(ffmpeg,"-nostdin","-v","error","-protocol_whitelist","file","-f","mov","-i",original.toString(),
-                "-map","0:v:0","-map_metadata","-1","-an","-sn","-dn","-c:v","libx264","-threads","1","-pix_fmt","yuv420p",
+                "-t",Double.toString(inputDuration),"-map","0:v:0","-map","0:a:0?","-map_metadata","-1","-map_metadata:s","-1","-map_chapters","-1",
+                "-sn","-dn","-c:v","libx264","-threads","1","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k",
                 "-vf","scale=w=1280:h=720:force_original_aspect_ratio=decrease:force_divisible_by=2","-movflags","+faststart",full.toString()));
             double d=duration(full);
+            if(Math.abs(d-inputDuration)>0.5||containerDuration(full)>inputDuration+0.5)
+                throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Encoded media duration invalid");
             double clip=Math.min(15,Math.max(1,d/4));
             command(List.of(ffmpeg,"-nostdin","-v","error","-protocol_whitelist","file","-f","mov","-i",full.toString(),
-                "-t",Double.toString(clip),"-map","0:v:0","-an","-c:v","libx264","-threads","1","-movflags","+faststart",preview.toString()));
-            double previewDuration=duration(preview);
-            if(previewDuration>clip+0.5||previewDuration>=d)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Preview duration invalid");
+                "-t",Double.toString(clip),"-map","0:v:0","-map","0:a:0?","-map_metadata","-1","-map_metadata:s","-1","-map_chapters","-1",
+                "-sn","-dn","-c:v","libx264","-threads","1","-c:a","aac","-b:a","128k","-movflags","+faststart",preview.toString()));
+            double previewDuration=duration(preview),previewContainerDuration=containerDuration(preview);
+            if(previewDuration>clip+0.5||previewDuration>=d||previewContainerDuration>clip+0.5||previewContainerDuration>=d)
+                throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Preview duration invalid");
             FileInfo f=info(full),p=info(preview);
             if(f.bytes()>100L*1024*1024||p.bytes()>20L*1024*1024)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Encoded media exceeds limits");
             int seconds=(int)Math.ceil(d);

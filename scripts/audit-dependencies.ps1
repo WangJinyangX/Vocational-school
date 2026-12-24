@@ -5,7 +5,7 @@ $root=Split-Path -Parent $PSScriptRoot
 if((Split-Path -Leaf $root) -ne 'Vocational-school-independent'){throw 'Wrong project'}
 $report=Join-Path $root '.local/audit'
 New-Item -ItemType Directory -Path $report -Force|Out-Null
-$jar=Join-Path $root 'target/vocschool-0.1.0-SNAPSHOT.jar'
+$jar=Join-Path $root 'target/vocschool-1.0.0.jar'
 $roots=@((Join-Path $root '.local/m2'),(Join-Path $report 'material'))
 $index=@{}
 foreach($base in $roots){

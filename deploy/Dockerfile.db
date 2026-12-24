@@ -21,7 +21,7 @@ RUN ./configure --prefix=/opt/postgresql --with-ssl=openssl --with-icu --with-sy
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=16.16 org.opencontainers.image.title=Vocational-school-independent-db
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.0 org.opencontainers.image.title=Vocational-school-independent-db dev.vocschool.postgresql.version=16.16
 # No privilege-switch helper or developer tools are needed at runtime.
 # The package manager retains the installed database; exact runtime SBOM and
 # source-built PostgreSQL identity must supplement the complete image scan.

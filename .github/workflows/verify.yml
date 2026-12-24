@@ -52,6 +52,7 @@ jobs:
           ffmpeg -version | head -1
           echo "FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
           echo "FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+          echo "VOC_TEST_FIXTURE_FFMPEG=$(command -v ffmpeg)" >> "$GITHUB_ENV"
           echo "MEDIA_ROOT=$RUNNER_TEMP/voc-media" >> "$GITHUB_ENV"
       - name: Verify actual persistent workflows
         run: |
