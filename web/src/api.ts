@@ -1,8 +1,8 @@
 export type Role='STUDENT'|'TEACHER'|'ADMIN'
 export type Account={id:string;username:string;role:Role;active:boolean}
 export type Category={id:string;parentId:string|null;name:string}
-export type Course={id:string;title:string;description:string;categoryId:string;difficulty:string;durationMinutes:number;minorPrice:number;instructor?:string;preview?:boolean;version?:number;publicState?:string;draftState?:string}
-export type Lesson={id:string;ordinal:number;title:string;preview:boolean;studyText?:string;text?:string}
+export type Course={id:string;title:string;description:string;categoryId:string;difficulty:string;durationMinutes:number;minorPrice:number;instructor?:string;preview?:boolean;version?:number;publicState?:string;draftState?:string;hasCover?:boolean}
+export type Lesson={id:string;ordinal:number;title:string;preview:boolean;studyText?:string;text?:string;chapter?:string|null;kind?:string}
 export type Order={id:string;course:string;state:string;quotedMinor:number;currency:string;listMinor:number;discountMinor:number;discountCode:string|null}
 export type Cohort={id:string;title:string;course:string;teacher:string}
 export type Task={id:string;title:string;instructions:string;due:string;kind:string;state:string;allowRevision:boolean}

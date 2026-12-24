@@ -19,7 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -69,6 +69,28 @@ class ImportedIdentityMediaTest {
         accounts.setActive(admin,user,false);
         http.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
         http.perform(post("/api/session").with(csrf()).param("username",phone).param("password",PASSWORD)).andExpect(status().isUnauthorized());
+    }
+    @Test void sameUsernamePhoneAndConcurrentCrossAccountClaimsAreUnambiguous()throws Exception{
+        String suffix=UUID.randomUUID().toString().substring(0,8);
+        String same="198"+String.format(Locale.ROOT,"%08d",Math.floorMod(suffix.hashCode(),100_000_000));
+        UUID id=accounts.create(same,PASSWORD,Accounts.Role.STUDENT);
+        db.sql("INSERT INTO account_profile(account_id,phone) VALUES(:id,:phone)").param("id",id).param("phone",same).update();
+        http.perform(get("/api/me").session(login(same))).andExpect(status().isOk()).andExpect(jsonPath("$.username").value(same));
+        assertThrows(DataIntegrityViolationException.class,()->db.sql("UPDATE account SET username=:next WHERE id=:id")
+            .param("next","renamed-"+suffix).param("id",id).update());
+        UUID claimant=accounts.create("claimant-"+suffix,PASSWORD,Accounts.Role.STUDENT);
+        String shared="197"+String.format(Locale.ROOT,"%08d",Math.floorMod(suffix.hashCode(),100_000_000));
+        var start=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)){
+            var username=pool.submit(()->{start.await();try{accounts.create(shared,PASSWORD,Accounts.Role.STUDENT);return true;}
+                catch(ResponseStatusException e){assertEquals(409,e.getStatusCode().value());return false;}});
+            var phone=pool.submit(()->{start.await();try{db.sql("INSERT INTO account_profile(account_id,phone) VALUES(:id,:phone)")
+                .param("id",claimant).param("phone",shared).update();return true;}
+                catch(DataIntegrityViolationException e){return false;}});
+            start.countDown();
+            assertNotEquals(username.get(20,TimeUnit.SECONDS),phone.get(20,TimeUnit.SECONDS));
+        }
+        assertEquals(1,db.sql("SELECT count(*) FROM account_login_identifier WHERE identifier=:i").param("i",shared).query(Integer.class).single());
     }
     private Path fixture(String generator,String format)throws Exception{
         Path path=Files.createTempFile("vocschool-import-visual-",format.equals("MP4")?".mp4":".webm");
@@ -136,6 +158,20 @@ class ImportedIdentityMediaTest {
             Files.write(full,new byte[]{1,2,3},StandardOpenOption.TRUNCATE_EXISTING);
             try{http.perform(get(base+l1+"/media").session(session)).andExpect(status().isGone());}
             finally{Files.write(full,a,StandardOpenOption.TRUNCATE_EXISTING);}
+            // Actual directory-symlink negative case on Linux. Windows may restrict
+            // symlink creation for a normal test user; final container acceptance
+            // independently exercises the no-follow boundary.
+            if(!System.getProperty("os.name","").toLowerCase(Locale.ROOT).contains("windows")){
+                Path directory=full.getParent(),held=directory.resolveSibling(directory.getFileName()+"-held");
+                Files.move(directory,held);
+                try{
+                    Files.createSymbolicLink(directory,held);
+                    http.perform(get(base+l1+"/media").session(session)).andExpect(status().isGone());
+                }finally{
+                    if(Files.isSymbolicLink(directory))Files.delete(directory);
+                    Files.move(held,directory);
+                }
+            }
             db.sql("UPDATE entitlement SET expires_at=CURRENT_TIMESTAMP - interval '1 second' WHERE learner_id=:u AND course_id=:c")
                 .param("u",learner).param("c",course).update();
             assertFalse(studies.center(student).stream().anyMatch(x->x.course().equals(course)));

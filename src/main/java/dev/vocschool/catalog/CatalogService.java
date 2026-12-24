@@ -14,11 +14,13 @@ import java.util.*;
 public class CatalogService {
     public record Category(UUID id,UUID parentId,String name){}
     public record Course(UUID id,UUID ownerId,long version,String title,String description,UUID categoryId,String difficulty,
-                         int durationMinutes,long minorPrice,String publicState,String draftState){}
+                         int durationMinutes,long minorPrice,String publicState,String draftState,boolean hasCover){}
     public record PublicCourse(UUID id,UUID instructorId,String instructor,String title,String description,UUID categoryId,
-                              String difficulty,int durationMinutes,long minorPrice,long revision,boolean preview){}
-    public record Lesson(UUID id,int ordinal,String title,String studyText,boolean preview){}
-    public record Outline(UUID id,int ordinal,String title,boolean preview){}
+                              String difficulty,int durationMinutes,long minorPrice,long revision,boolean preview,boolean hasCover){}
+    public record Lesson(UUID id,int ordinal,String title,String studyText,boolean preview,String chapter,String kind){}
+    public record Outline(UUID id,int ordinal,String title,boolean preview,String chapter,String kind){}
+    public record Supplement(String kind,String body){}
+    public record ImportContext(String originalState,String availability,boolean ownerMissing,boolean descriptionMissing,Integer validityDays){}
     private final JdbcClient db;
     private final Accounts accounts;
     public CatalogService(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
@@ -57,9 +59,9 @@ public class CatalogService {
         return id;
     }
     private Course load(UUID id,boolean locked){
-        return db.sql("SELECT id,owner_id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,public_state,draft_state FROM course WHERE id=:id"+(locked?" FOR UPDATE":""))
+        return db.sql("SELECT id,owner_id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,public_state,draft_state,draft_cover_id IS NOT NULL FROM course WHERE id=:id"+(locked?" FOR UPDATE":""))
             .param("id",id).query((r,n)->new Course(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),
-                r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getString(10),r.getString(11)))
+                r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getString(10),r.getString(11),r.getBoolean(12)))
             .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course not found"));
     }
     private Course owned(String actor,UUID id,boolean locked){
@@ -76,8 +78,8 @@ public class CatalogService {
     @Transactional(readOnly=true)
     public List<Lesson> draftLessons(String actor,UUID id){
         owned(actor,id,false);
-        return db.sql("SELECT id,ordinal,title,study_text,preview FROM draft_lesson WHERE course_id=:id ORDER BY ordinal")
-          .param("id",id).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5))).list();
+        return db.sql("SELECT id,ordinal,title,study_text,preview,chapter_heading,lesson_kind FROM draft_lesson WHERE course_id=:id ORDER BY ordinal")
+          .param("id",id).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5),r.getString(6),r.getString(7))).list();
     }
     @Transactional
     public void update(String actor,UUID id,long version,CourseInput input){
@@ -99,9 +101,18 @@ public class CatalogService {
         db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:c").param("c",courseId).update();
         return id;
     }
+    private void requireResolvedImportedOwner(Course c){
+        check(!db.sql("""
+            SELECT EXISTS(SELECT 1 FROM course_import_context i JOIN course c ON c.id=i.course_id
+            JOIN account a ON a.id=c.owner_id WHERE i.course_id=:id AND (i.owner_missing OR a.role<>'TEACHER' OR NOT a.active))
+            """).param("id",c.id()).query(Boolean.class).single(),HttpStatus.CONFLICT,"Imported course requires an assigned active instructor");
+    }
     @Transactional
     public void submit(String actor,UUID id,long version){
         Course c=owned(actor,id,true);editable(c,version);
+        requireResolvedImportedOwner(c);
+        check(!db.sql("SELECT EXISTS(SELECT 1 FROM course_import_context WHERE course_id=:id AND source_state='DELETED' AND availability='RETIRED')")
+            .param("id",id).query(Boolean.class).single(),HttpStatus.CONFLICT,"Retired historical course cannot be submitted");
         check(!c.description().isBlank(),HttpStatus.BAD_REQUEST,"Course requires a description");
         check(db.sql("SELECT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c) AND NOT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c AND length(trim(study_text))=0 AND media_id IS NULL)")
             .param("c",id).query(Boolean.class).single(),HttpStatus.BAD_REQUEST,"Every lesson requires substantive text or processed media");
@@ -114,19 +125,23 @@ public class CatalogService {
         if(!publish){
             db.sql("UPDATE course SET draft_state='EDITING',version=version+1 WHERE id=:id").param("id",id).update();return;
         }
+        requireResolvedImportedOwner(c);
         db.sql("""
-            INSERT INTO course_release(course_id,revision,title,description,category_id,difficulty,duration_minutes,minor_price)
-            SELECT id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price FROM course WHERE id=:id
+            INSERT INTO course_release(course_id,revision,title,description,category_id,difficulty,duration_minutes,minor_price,cover_id)
+            SELECT id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,draft_cover_id FROM course WHERE id=:id
             ON CONFLICT(course_id) DO UPDATE SET revision=EXCLUDED.revision,title=EXCLUDED.title,
             description=EXCLUDED.description,category_id=EXCLUDED.category_id,difficulty=EXCLUDED.difficulty,
-            duration_minutes=EXCLUDED.duration_minutes,minor_price=EXCLUDED.minor_price,released_at=CURRENT_TIMESTAMP
+            duration_minutes=EXCLUDED.duration_minutes,minor_price=EXCLUDED.minor_price,cover_id=EXCLUDED.cover_id,released_at=CURRENT_TIMESTAMP
             """).param("id",id).update();
         db.sql("DELETE FROM released_lesson WHERE course_id=:id").param("id",id).update();
         db.sql("""
-            INSERT INTO released_lesson(course_id,lesson_id,ordinal,title,study_text,preview,media_id)
-            SELECT course_id,id,ordinal,title,study_text,preview,media_id FROM draft_lesson WHERE course_id=:id
+            INSERT INTO released_lesson(course_id,lesson_id,ordinal,title,study_text,preview,media_id,chapter_heading,lesson_kind)
+            SELECT course_id,id,ordinal,title,study_text,preview,media_id,chapter_heading,lesson_kind FROM draft_lesson WHERE course_id=:id
             """).param("id",id).update();
+        db.sql("DELETE FROM course_supplement WHERE course_id=:id AND phase='RELEASED'").param("id",id).update();
+        db.sql("INSERT INTO course_supplement(course_id,phase,kind,body,visibility) SELECT course_id,'RELEASED',kind,body,visibility FROM course_supplement WHERE course_id=:id AND phase='DRAFT'").param("id",id).update();
         db.sql("UPDATE course SET draft_state='APPROVED',public_state='PUBLISHED',version=version+1 WHERE id=:id").param("id",id).update();
+        db.sql("UPDATE course_import_context SET availability='READY' WHERE course_id=:id").param("id",id).update();
     }
     @Transactional
     public void withdraw(String actor,UUID id,long version){
@@ -136,13 +151,13 @@ public class CatalogService {
     }
     private static final String PUBLIC_QUERY="""
         SELECT c.id,c.owner_id,a.username,r.title,r.description,r.category_id,r.difficulty,r.duration_minutes,r.minor_price,r.revision,
-        EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview) AS preview
+        EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview) AS preview,r.cover_id IS NOT NULL AS has_cover
         FROM course_release r JOIN course c ON r.course_id=c.id JOIN account a ON a.id=c.owner_id
         WHERE c.public_state='PUBLISHED'
         """;
     private static PublicCourse mapPublic(java.sql.ResultSet r,int n)throws java.sql.SQLException{
         return new PublicCourse(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getString(5),
-            r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getLong(10),r.getBoolean(11));
+            r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getLong(10),r.getBoolean(11),r.getBoolean(12));
     }
     public List<PublicCourse> search(String q,UUID category,CourseInput.Difficulty difficulty,Integer maxMinutes,Boolean preview,int page,int size){
         check(page>=0&&page<=10000&&size>=1&&size<=100&&q!=null&&q.length()<=160&&(maxMinutes==null||maxMinutes>0),
@@ -153,7 +168,7 @@ public class CatalogService {
               WITH RECURSIVE subtree(id) AS (SELECT id FROM category WHERE id=:cat UNION SELECT t.id FROM category t JOIN subtree s ON t.parent_id=s.id)
               SELECT id FROM subtree))
             AND (CAST(:difficulty AS varchar) IS NULL OR r.difficulty=:difficulty)
-            AND (CAST(:minutes AS integer) IS NULL OR r.duration_minutes<=:minutes)
+            AND (CAST(:minutes AS integer) IS NULL OR (r.duration_minutes>0 AND r.duration_minutes<=:minutes))
             AND (CAST(:preview AS boolean) IS NULL OR :preview=EXISTS(SELECT 1 FROM released_lesson l WHERE l.course_id=c.id AND l.preview))
             ORDER BY r.released_at DESC,c.id LIMIT :size OFFSET :offset
             """).param("q",q.strip()).param("cat",category).param("difficulty",difficulty==null?null:difficulty.name())
@@ -167,16 +182,41 @@ public class CatalogService {
     public List<Outline> outline(UUID course){
         detail(course);
         return db.sql("""
-            SELECT l.lesson_id,l.ordinal,l.title,l.preview FROM released_lesson l JOIN course c ON c.id=l.course_id
+            SELECT l.lesson_id,l.ordinal,l.title,l.preview,l.chapter_heading,l.lesson_kind FROM released_lesson l JOIN course c ON c.id=l.course_id
             WHERE c.id=:c AND c.public_state='PUBLISHED' ORDER BY l.ordinal
-            """).param("c",course).query((r,n)->new Outline(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getBoolean(4))).list();
+            """).param("c",course).query((r,n)->new Outline(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getBoolean(4),r.getString(5),r.getString(6))).list();
     }
     public Lesson preview(UUID course,UUID lesson){
         return db.sql("""
-            SELECT l.lesson_id,l.ordinal,l.title,l.study_text,l.preview FROM released_lesson l JOIN course c ON c.id=l.course_id
+            SELECT l.lesson_id,l.ordinal,l.title,l.study_text,l.preview,l.chapter_heading,l.lesson_kind FROM released_lesson l JOIN course c ON c.id=l.course_id
             WHERE c.id=:c AND l.lesson_id=:l AND c.public_state='PUBLISHED' AND l.preview
-            """).param("c",course).param("l",lesson).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5)))
+            """).param("c",course).param("l",lesson).query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getInt(2),r.getString(3),r.getString(4),r.getBoolean(5),r.getString(6),r.getString(7)))
             .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Preview unavailable"));
+    }
+    public List<Supplement> publicSupplements(UUID course){
+        detail(course);
+        return db.sql("SELECT kind,body FROM course_supplement WHERE course_id=:c AND phase='RELEASED' AND visibility='PUBLIC' ORDER BY kind")
+            .param("c",course).query((r,n)->new Supplement(r.getString(1),r.getString(2))).list();
+    }
+    public List<Supplement> learningSupplements(String actor,UUID course){
+        UUID learner=accounts.require(actor,Role.STUDENT).id();
+        check(db.sql("""
+            SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
+              WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL
+                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND c.public_state='PUBLISHED')
+            """).param("u",learner).param("c",course).query(Boolean.class).single(),HttpStatus.FORBIDDEN,"Current learning entitlement required");
+        return db.sql("SELECT kind,body FROM course_supplement WHERE course_id=:c AND phase='RELEASED' ORDER BY kind")
+            .param("c",course).query((r,n)->new Supplement(r.getString(1),r.getString(2))).list();
+    }
+    public List<Supplement> draftSupplements(String actor,UUID course){
+        owned(actor,course,false);
+        return db.sql("SELECT kind,body FROM course_supplement WHERE course_id=:c AND phase='DRAFT' ORDER BY kind")
+            .param("c",course).query((r,n)->new Supplement(r.getString(1),r.getString(2))).list();
+    }
+    public ImportContext importContext(String actor,UUID course){
+        owned(actor,course,false);
+        return db.sql("SELECT source_state,availability,owner_missing,description_missing,validity_days FROM course_import_context WHERE course_id=:c")
+            .param("c",course).query((r,n)->new ImportContext(r.getString(1),r.getString(2),r.getBoolean(3),r.getBoolean(4),r.getObject(5,Integer.class))).optional().orElse(null);
     }
     public List<Course> drafts(String actor){
         var a=accounts.require(actor,Role.TEACHER,Role.ADMIN);
@@ -198,5 +238,10 @@ public class CatalogService {
         check(c.publicState().equals("DRAFT"),HttpStatus.CONFLICT,"Instructor assignment requires an unpublished course");
         UUID teacher=accounts.require(username,Role.TEACHER).id();
         db.sql("UPDATE course SET owner_id=:t,version=version+1,draft_state='EDITING' WHERE id=:id").param("id",id).param("t",teacher).update();
+        db.sql("""
+            UPDATE course_import_context SET owner_missing=FALSE,availability=CASE
+              WHEN availability='MISSING_BOTH' THEN 'MISSING_CONTENT' WHEN availability='MISSING_OWNER' THEN 'DRAFT' ELSE availability END
+              WHERE course_id=:id
+            """).param("id",id).update();
     }
 }

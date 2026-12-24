@@ -3,6 +3,7 @@ import java.security.Principal;
 import java.util.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/api")
@@ -23,6 +24,8 @@ class CatalogController {
         return catalog.search(q,category,difficulty,maxMinutes,preview,page,size);
     }
     @GetMapping("/catalog/{id}") CatalogService.PublicCourse detail(@PathVariable UUID id){return catalog.detail(id);}
+    @GetMapping("/catalog/{id}/supplements") List<CatalogService.Supplement> supplements(@PathVariable UUID id){return catalog.publicSupplements(id);}
+    @GetMapping("/study/{id}/supplements") List<CatalogService.Supplement> learningSupplements(Principal p,@PathVariable UUID id){return catalog.learningSupplements(p.getName(),id);}
     @GetMapping("/catalog/{id}/outline") List<CatalogService.Outline> outline(@PathVariable UUID id){return catalog.outline(id);}
     @GetMapping("/catalog/{id}/preview/{lesson}") CatalogService.Lesson preview(@PathVariable UUID id,@PathVariable UUID lesson){return catalog.preview(id,lesson);}
     @PostMapping("/admin/categories") @ResponseStatus(HttpStatus.CREATED) Created category(Principal p,@RequestBody NewCategory n){
@@ -32,6 +35,8 @@ class CatalogController {
         return new Created(catalog.create(p.getName(),n));
     }
     @GetMapping("/teaching/courses/{id}") CatalogService.Course draft(Principal p,@PathVariable UUID id){return catalog.draft(p.getName(),id);}
+    @GetMapping("/teaching/courses/{id}/supplements") List<CatalogService.Supplement> draftSupplements(Principal p,@PathVariable UUID id){return catalog.draftSupplements(p.getName(),id);}
+    @GetMapping("/teaching/courses/{id}/import-context") ResponseEntity<CatalogService.ImportContext> importContext(Principal p,@PathVariable UUID id){var ctx=catalog.importContext(p.getName(),id);return ctx==null?ResponseEntity.noContent().build():ResponseEntity.ok(ctx);}
     @GetMapping("/teaching/courses/{id}/lessons") List<CatalogService.Lesson> draftLessons(Principal p,@PathVariable UUID id){return catalog.draftLessons(p.getName(),id);}
     @PutMapping("/teaching/courses/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) void update(Principal p,@PathVariable UUID id,@RequestBody Edit n){
         catalog.update(p.getName(),id,n.version(),n.input());

@@ -14,6 +14,12 @@ class MediaController {
     MediaStore.Asset upload(Principal p,@PathVariable UUID course,@PathVariable UUID lesson,@RequestParam long version,@RequestPart MultipartFile file){
         return media.upload(p.getName(),course,lesson,version,file);
     }
+    @GetMapping("/catalog/{course}/cover") ResponseEntity<Resource> cover(@PathVariable UUID course){
+        return response(media.cover(null,course,true));
+    }
+    @GetMapping("/teaching/courses/{course}/cover") ResponseEntity<Resource> draftCover(Principal p,@PathVariable UUID course){
+        return response(media.cover(p.getName(),course,false));
+    }
     @GetMapping("/catalog/{course}/preview/{lesson}/media")
     ResponseEntity<Resource> preview(@PathVariable UUID course,@PathVariable UUID lesson){
         return response(media.delivery(null,course,lesson,true));

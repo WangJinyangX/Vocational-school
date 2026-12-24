@@ -17,15 +17,23 @@ INSERT INTO account_login_identifier(identifier,account_id,kind)
  SELECT username,id,'USERNAME' FROM account;
 CREATE FUNCTION maintain_username_identifier() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
- IF TG_OP='UPDATE' THEN
-  DELETE FROM account_login_identifier WHERE account_id=OLD.id AND kind='USERNAME';
- END IF;
  INSERT INTO account_login_identifier(identifier,account_id,kind) VALUES(NEW.username,NEW.id,'USERNAME');
  RETURN NEW;
 END;
 $$;
-CREATE TRIGGER account_username_identifier AFTER INSERT OR UPDATE OF username ON account
+CREATE TRIGGER account_username_identifier AFTER INSERT ON account
  FOR EACH ROW EXECUTE FUNCTION maintain_username_identifier();
+-- There is no account rename API. Keep the principal and alias namespace stable.
+CREATE FUNCTION prevent_username_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.username<>OLD.username THEN
+  RAISE EXCEPTION 'Username changes are not supported' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+CREATE TRIGGER account_username_immutable BEFORE UPDATE OF username ON account
+ FOR EACH ROW EXECUTE FUNCTION prevent_username_change();
 CREATE FUNCTION maintain_phone_identifier() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='DELETE' THEN

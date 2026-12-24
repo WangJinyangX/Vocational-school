@@ -130,7 +130,7 @@ public class MediaStore {
                     VALUES(:id,:c,:u,:d,:h,:p,:fb,:pb)
                     """).param("id",id).param("c",course).param("u",owner).param("d",seconds).param("h",f.sha())
                     .param("p",p.sha()).param("fb",f.bytes()).param("pb",p.bytes()).update();
-                db.sql("UPDATE draft_lesson SET media_id=:id WHERE course_id=:c AND id=:l").param("id",id).param("c",course).param("l",lesson).update();
+                db.sql("UPDATE draft_lesson SET media_id=:id,lesson_kind='MEDIA' WHERE course_id=:c AND id=:l").param("id",id).param("c",course).param("l",lesson).update();
                 db.sql("UPDATE course SET version=version+1,draft_state='EDITING' WHERE id=:id").param("id",course).update();
                 return new Asset(id,seconds,f.bytes(),p.bytes());
             });
@@ -140,6 +140,27 @@ public class MediaStore {
             try{Files.deleteIfExists(original);if(!committed){Files.deleteIfExists(full);Files.deleteIfExists(preview);Files.deleteIfExists(dir);}}catch(IOException ignored){}
             transcodeSlot.unlock();
         }
+    }
+    public Delivery cover(String actor,UUID course,boolean publicCover){
+        UUID owner=publicCover?null:accounts.require(actor,Role.TEACHER,Role.ADMIN).id();
+        boolean admin=!publicCover&&accounts.require(actor,Role.TEACHER,Role.ADMIN).role()==Role.ADMIN;
+        var item=(publicCover?db.sql("""
+            SELECT x.id,x.bytes,x.sha256 FROM course_release r JOIN course c ON c.id=r.course_id JOIN course_cover_asset x ON x.id=r.cover_id
+            WHERE c.id=:c AND c.public_state='PUBLISHED'
+            """).param("c",course):db.sql("""
+            SELECT x.id,x.bytes,x.sha256 FROM course c JOIN course_cover_asset x ON x.id=c.draft_cover_id
+            WHERE c.id=:c AND (:admin OR c.owner_id=:u)
+            """).param("c",course).param("admin",admin).param("u",owner))
+            .query((r,n)->Map.entry(r.getObject(1,UUID.class),new FileInfo(r.getLong(2),r.getString(3)))).optional()
+            .orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Cover unavailable"));
+        Path directory=root.resolve("covers"),p=directory.resolve(item.getKey().toString()+".png");
+        try{
+            if(!Files.isDirectory(directory,LinkOption.NOFOLLOW_LINKS)||
+               !directory.toRealPath().getParent().equals(root.toRealPath())||
+               !Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||!info(p).equals(item.getValue()))
+                throw fail(HttpStatus.GONE,"Cover missing or damaged");
+            return new Delivery(new FileSystemResource(p),MediaType.IMAGE_PNG);
+        }catch(IOException e){throw fail(HttpStatus.GONE,"Cover missing or damaged");}
     }
     public Resource resource(String actor,UUID course,UUID lesson,boolean preview){
         return delivery(actor,course,lesson,preview).resource();
