@@ -1,10 +1,65 @@
-# 职学堂 · 独立工程
-面向职业技能学习与班级教学的原创全栈项目。当前为 v1.0.0 正式首版候选，尚待最终独立发布验收。禁止导入旧课程源码、历史、媒体或真实用户数据。
+# 职学堂 · Vocational-school
 
-- Java 21 / Spring Boot / PostgreSQL：账号和权限、课程编审和目录、权益和模拟交易、学习笔记进度、班级/作业/考试/答疑、运营和合成通知。
-- Vue / TypeScript：独立学生门户和教师、管理员工作区，响应式浏览器布局。
-- 媒体：受控私有文件与独立试看衍生片，容器候选从官方源码构建 FFmpeg/FFprobe，宿主开发需自行安装和核实许可；本仓不包含教学视频或媒体二进制。
+一个面向职业技能课程和班级教学的原创全栈项目。学生可以发现课程、试学和学习；教师可以管理自己负责的课程及班级；管理员负责账号、课程审核与运营。项目重点是课程版本、学习权益和教务记录的完整业务闭环，而不是实际收款或已有教育资源的复制。
 
-**本地安装和验收：** [独立运行指南](docs/local-development.md) · [容器源码交付指南](docs/container-delivery.md)。必须使用全新专属 PostgreSQL 实例、独立端口与媒体目录，禁止指向原项目。
+**版本：v1.0.0 独立正式首版候选。** 已完成独立本地实际构建、业务与恢复验收（详见[版本验收记录](docs/releases/v1.0.0.md)），发布前仍必须核定最终制品、第三方材料和公开入口。计划在新独立仓库 `WangJinyangX/Vocational-school` 的 Releases 中提供 `v1.0.0`，Packages 中提供对应版本的 API、Web 和数据库 OCI 镜像。源码中的版本号与计划不能证明公开发布成功；未确认 Release 与镜像摘要时，请使用下面的源码构建方式。
 
-**工程边界：** [架构和阶段验收](docs/engineering-plan.md)、[来源记录](docs/provenance.md)、[验证进展和未完成项](docs/verification-progress.md)。无真实支付、退款、短信或邮件。未配置旧仓为本工程远端，也未发布独立版。
+## 核心功能
+
+| 角色 | 已实现的主要流程 |
+| --- | --- |
+| 学生 | 注册登录、分类和搜索、试看、模拟购买/退款、授权课程、学习进度与笔记、班级作业、考试和已发布成绩 |
+| 教师 | 课程草稿与小节、私有视频处理、提交审核、班级成员与转班、布置/延长/撤销作业、考试多题编制和评分、课堂问答 |
+| 管理员 | 账号启停、分类与课程审核发布/撤回、订单与运营汇总、合成通知处理 |
+
+课程发布后由独立发布快照支持学习；订单和班级授予的权益分别记录，避免取消一种来源时误撤另一种有效权益；服务端检查每一次受保护的学习和教务操作。模拟支付与通知不连接真实服务。视频只使用获授权内容，仓库不附带旧课程、视频、教学资料或真实账号。
+
+## 架构
+
+```mermaid
+flowchart LR
+    U["学生 / 教师 / 管理员浏览器"] --> W["Web · Nginx / Vue"]
+    W --> A["API · Spring Boot 模块化单体"]
+    A --> D[("PostgreSQL · 事务、业务与媒体元数据")]
+    A --> M["私有媒体卷 · FFmpeg / FFprobe"]
+```
+
+- 后端：Java 21、Spring Boot 4.2.1、Spring Security、Flyway、PostgreSQL 16.16。
+- 前端：Vue 3.5、TypeScript 5.9、Vite 8，三角色响应式界面。
+- 媒体：私有文件和数据库摘要，固定受控的 FFmpeg 9.1 处理参数，完整视频和独立较短试看视频；可选首音轨转换为 AAC，无音轨输入仍可使用。
+- 运行：三个 Compose 服务、独立数据库/媒体卷、内部 API/数据库网络，默认只对本机环回开放 Web。
+
+| 路径 | 职责 |
+| --- | --- |
+| [src/main/java/dev/vocschool](src/main/java/dev/vocschool) | identity、catalog、commerce、learning、media、teaching、operations 服务端模块 |
+| [src/main/resources/db/migration](src/main/resources/db/migration) | 7 个数据库迁移 |
+| [web/src](web/src) | 三角色页面与 API 客户端 |
+| [compose.yaml](compose.yaml)、[deploy](deploy)、[web/Dockerfile](web/Dockerfile) | 独立本地编排及实际 API/DB/Web 镜像构建 |
+| [src/test](src/test)、[web/e2e](web/e2e)、[scripts](scripts) | 独立持久化、并发、媒体和浏览器测试及安全审计 |
+
+## 从源码快速开始
+
+需要 Docker Engine、Compose v2、能访问 Docker Hub 及固定公共软件依赖的网络。已验证平台为 Linux amd64 容器（Windows Docker Desktop 宿主）。不需要真实支付、邮件、短信或外部 AI 账号。
+
+在**新独立项目目录**中（Windows PowerShell）：
+
+```powershell
+Copy-Item .env.example .env
+# 编辑 .env，生成独立强密码及初始管理员账号
+docker compose config --quiet
+$env:SOURCE_REVISION = (git rev-parse HEAD)
+docker compose build
+docker compose up -d --no-build --wait
+```
+
+访问 `http://127.0.0.1:18174`，使用自己配置的初始管理员登录。管理员创建教师账号，学生可自行注册。初始管理员建立后删除 `.env` 中的 bootstrap 两项并仅重启 API。不要复用原有业务数据库或上传未经授权的材料。
+
+停机使用 `docker compose stop`，保留数据库和媒体卷。**不要执行 `down -v` 删除业务数据。** [容器安装、预构建镜像、备份与恢复](docs/container-delivery.md) · [宿主开发与测试](docs/local-development.md)
+
+## 真实验收及边界
+
+首版业务候选已实际执行 Maven 10/10（0 失败、错误、跳过）、三角色浏览器完整流程、三类静音/无音轨媒体测试、7 次迁移、24 表重启/独立恢复及实际媒体字节一致性验证。结果只对应记录中的精确候选，不等同于尚未执行的公开 Registry 拉取或生产部署。完整安全扫描、官方源码构建和依赖材料范围见[版本验收记录](docs/releases/v1.0.0.md)。
+
+该项目为个人开发和本地演示，默认不提供公网 TLS/生产多副本、支付、实际通知渠道或真实课程内容；学习时间是服务端观察值，不是注意力证明。需要公网部署时应另行设计认证、HTTPS、上传限额、备份与监控等措施。
+
+[架构与责任](docs/responsibilities.md) · [来源记录](docs/provenance.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 自有代码许可](LICENSE) · [第三方材料](THIRD_PARTY_NOTICES.md)

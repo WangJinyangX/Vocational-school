@@ -1,3 +1,9 @@
+# Source-built PostgreSQL design: historical proposal and actual candidate
+
+**Current status:** the subsequent exact non-root PostgreSQL 16.16 source build completed upstream 224/224 regression tests, and the formal S candidate retained the same native binary identity and passed real fresh install, SCRAM, 24-table persistence and independent DB/media restoration. See [v1.0.0 acceptance](releases/v1.0.0.md). The following original proposal is retained for engineering history, not as the current build status.
+
+## Historical checkpoint
+
 # Independent PostgreSQL 16.16 non-root candidate (unbuilt)
 
 This is a proposed replacement for the previously rejected database image, not a passing candidate or production database migration. It uses the official upstream PostgreSQL 16.16 distribution source (25,628,437 bytes, SHA-256 `9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a`). Its unmodified COPYRIGHT entry is 1,198 bytes, SHA-256 `3D6AF92FF8A4C2CDF69AFB1CF44EDEA727922F5CD0CF8B5F72B11CDECAC8FDFD`. The original archive, official SHA file and exact license are retained privately. No local source patches are proposed. If musl compilation requires a patch, stop, verify official upstream/vendor provenance and record it before accepting a different input. The build uses the supported Alpine 3.25 official pinned base and normal signed main-repository packages, with explicit inputs listed in `deploy/Dockerfile.db`; exact resolved build/runtime package inventories and all applicable source/license material remain mandatory evidence.

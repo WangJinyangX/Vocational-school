@@ -1,9 +1,41 @@
-# Local container source delivery (candidate, not accepted images)
-The independent Compose project is named vocschool-independent and uses only its own database and media volumes. No database port is exposed. The web entry binds only to 127.0.0.1:18174; the API and DB live on a private internal network. The app database role is separate from the service administrator and is not a PostgreSQL superuser. Insecure cookies are deliberately limited to local loopback; this is not a production TLS deployment.
+# Local containers, release acquisition and recovery
 
-Copy .env.example to .env, generate strong independent passwords for database admin/app and an initial bootstrap admin, and run docker compose config --quiet, docker compose build, docker compose up -d from this new checkout only once the independent candidate is qualified. Do not use docker compose down -v or import an old DB. Remove the bootstrap settings once the initial admin exists and restart only this new api service. The API media recipe now proposes a deliberately narrower upstream FFmpeg 9.1 source build with signed Alpine runtime dependencies, described in [the media remediation plan](media-source-candidate.md). The earlier Ubuntu-based API, web and Debian-based database images failed the full image security gate and were never started; the later ace03f9 candidate passed real isolated business and restore tests, but does not qualify this changed media source build. See [the security candidate history](security-candidate-plan.md). Proposed images:
-- Maven 3.9.16 JDK21 Noble; Alpine 3.25.1 and explicit OpenJDK 21 headless/x264 APKs plus upstream FFmpeg 9.1 source-built media tools for the API.
-- Proposed independent non-root PostgreSQL 16.16 upstream source runtime; Node 24.24.0 Alpine; nginx 1.30.9 Alpine 3.24 slim, with maintained main-repository fixes. The [database recipe and acceptance plan](postgresql-source-candidate.md) is not yet built or qualified.
-All selected base indexes are pinned in source by digest. Actual resulting package versions, legal corresponding source/NOTICE, fresh image security scans and fresh-install/restore still must be recorded. Formal distribution of source and application images requires the separate owner-approved release location, rights and complete candidate review. No course media is published.
-For backup, stop writers (web/api for this isolated project), use pg_dump -Fc against the new DB with dedicated backup credentials, copy the media volume consistently, hash each archive, restore to a new database/media volume outside the old project and compare persistent row counts, fingerprints and duration/authorization readback. Do not switch the old environment. The local synthetic PostgreSQL 16.14 restore and two-file media hash proof are recorded separately; they do not prove the container 16.16 route yet.
-For a frozen local candidate set SOURCE_REVISION to the exact clean Git SHA before building; check both application image OCI revision labels, exact image IDs and dependency identities. Use only an explicit independent candidate project name when validating. The scanner helper requires a standard official Trivy DB and Java DB obtained in an authorized independent directory. Its four explicit file hashes and validity timestamps are recorded before use; it mounts only those files read-only and scans private source/image archives without a Docker daemon socket. Do not access or modify other projects' caches merely to save a download.
+The default Compose arrangement has three services: `db` (non-root PostgreSQL 16.16), `api` (Java 21/Spring Boot API and source-built media tools), and `web` (Nginx/Vue). Its two named volumes hold database data and private media; DB/API use an internal private network. Only the Web gateway binds to local loopback `127.0.0.1:18174`. The separated application database role is not a superuser. Local insecure-cookie mode is intentionally restricted to this arrangement, not to a public TLS deployment.
+
+## Source build and first installation
+
+From a new separate checkout, copy [.env.example](../.env.example) to `.env` and generate independent strong DB admin/app and one-time bootstrap admin credentials. Environment files and real upload data are excluded from source. Never use an existing business database or media volume for first-install tests.
+
+```powershell
+docker compose config --quiet
+$env:SOURCE_REVISION = (git rev-parse HEAD)
+docker compose build
+docker compose up -d --no-build --wait
+docker compose ps
+```
+
+Access `http://127.0.0.1:18174`. Remove bootstrap admin settings after successful provisioning and recreate only the new API service with the updated configuration. To stop the stack while preserving data, use `docker compose stop`. **Do not use `down -v` on a retained environment.**
+
+Actual build inputs are pinned in the [API Dockerfile](../deploy/Dockerfile.api), [database Dockerfile](../deploy/Dockerfile.db) and [Web Dockerfile](../web/Dockerfile):
+- Maven 3.9.16 Java 21 Noble builder; Alpine 3.25.1 JRE headless/x264 packages and verified upstream FFmpeg 9.1 source-build, no full FFmpeg APK.
+- Non-root PostgreSQL 16.16 official upstream source, built with SSL, ICU and system time-zone data; actual upstream regression suite and runtime identity are documented.
+- Node 24.24.0 Alpine web builder; Nginx 1.30.9 Alpine 3.24 slim with maintained signed package updates.
+
+See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [actual version acceptance](releases/v1.0.0.md).
+
+## Formal release acquisition (not yet published)
+
+The intended new independent public repository is `WangJinyangX/Vocational-school`; one product Release `v1.0.0` will identify the exact source, Linux amd64 API/Web/DB Packages, immutable digests, verified Compose release overlay and necessary checksums/third-party materials. Proposed package names are `ghcr.io/wangjinyangx/vocational-school-api`, `.../vocational-school-web` and `.../vocational-school-db`. These names and the release acquisition method remain subject to final registry conflict/permission and anonymous download checks. Do not pull old Preview images or presume these new package URLs are available.
+
+Once the actual released overlay and image digests have been verified, a user can obtain the source/Compose plus release overlay, fill a fresh `.env`, and use the documented overlay with `docker compose pull` then `docker compose up -d --no-build --pull never --wait`. The actual overlay, its filename and exact immutable image digests must be included and validated in the Release; no placeholder image or alternative source rebuild substitutes for that public artifact test.
+
+## Backup, restore, upgrading
+
+1. Identify the exact intended instance and stop writers (Web/API). Retain the source database and media volumes.
+2. Take an actual PostgreSQL custom-format logical backup with the authorized appropriate account, and archive the private media volume consistently while writers are stopped. Compute SHA-256 and retain protected recovery metadata; do not publish these assets.
+3. Prepare a **new** separate restore project and volumes, initialize database roles and restore with the matching database tool version; restore media into the actual `/var/lib/vocschool/media` mount with the app UID/GID and permissions. Verify all relevant table counts/fingerprints and file sizes/hashes against DB metadata.
+4. Start the restored application with the matching version; check access permissions, readback, media playback and history. Keep the original volumes until the new environment is independently verified. Do not silently substitute a blank setup for migration of existing records.
+
+The actual v1.0.0 business candidate passed a fresh install, 24-table persistent restart and independent DB/media recovery with real synthetic browser readback. These are not proof of compatibility with historical or real data. No automatic older-project migration is provided. Existing data requires a separate explicitly authorized, verified export and compatibility plan.
+
+For security scanning, [scripts/scan-candidate.ps1](../scripts/scan-candidate.ps1) requires the independent current official Trivy DB and Java DB, exact four file hashes, validity and a separate candidate project. It scans clean source and actual image archives with no Docker socket inside the scanner. Do not borrow another project's cache, relax severities or remove package metadata.

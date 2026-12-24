@@ -1,3 +1,9 @@
+# Candidate security remediation: historical plan and current evidence
+
+**Current status:** the later actual formal business candidate S (5e7cd33) built all three images, passed the original full-level source/three-image scanner and independent current Alpine secdb checks, verified native source builds and completed actual synthetic business/restore. See [v1.0.0 acceptance](releases/v1.0.0.md). The earlier failures and planning constraints below are preserved as historical evidence. Do not interpret unbuilt/proposed language inside that history as the current result or as public release qualification.
+
+## Historical checkpoint
+
 # Runtime remediation candidate (not built or qualified)
 
 The previous isolated candidate, source revision `11754c774f04b4dd6976039c8e0698e23587f132`, passed the local PostgreSQL and browser business checks; its exact container images did not pass the all-severity Trivy source/image gate. The source scan returned zero findings within detected scope, but the three image scans returned nonzero. An independent actual-JAR/locked-npm inventory and OSV check are separate evidence and do not override the image gate. Raw reports and any potentially sensitive findings remain private. No containers, volumes, or releases of the older project were accessed or used.

@@ -1,3 +1,9 @@
+# Verification history
+
+The latest actual v1.0.0 business candidate S (5e7cd33) and scope-limited results are summarized in [v1.0.0 acceptance](releases/v1.0.0.md): backend 10/10, exact current images, real browser/media/24-table recovery and full scanner; public distribution and daily deployment remain separate gates. Older development checkpoints below are preserved as history, not used as substitutes for current results.
+
+## Historical checkpoint
+
 # Development verification (not final acceptance)
 2026-12-24: isolated PostgreSQL 16.14, new data directory and 127.0.0.1:19583, synthetic data only, stopped in finally. Flyway versions 1–4 applied successfully. Actual Maven verify: 6 tests, 0 failures, 0 errors, 0 skipped (3 course input, 2 identity/catalog persistent integration, 1 commerce/learning concurrency and entitlement integration). Spring Boot fat JAR SHA256 E4972C5B65F15F6FCB6C542000001EC0479BDE826BCACFDD99018AD69BBC4083.
 TeachingPersistenceTest was added after that run began and is not counted. No browser, media, final security/license/supply-chain scan, restore drill or final release completed. No old project resources inspected or modified.Second isolated PostgreSQL 16.14 run: V1–V6 applied; Maven verify 8 tests, 0 failures/errors/skips (3 unit + 5 persistent integration), teaching transfer/assignment/exam, simulated orders and rights, synthetic retry/rewards, account disable session invalidation. Fat JAR SHA256 8374F322361FCD6E860D59A80BE8A32CD42F93BB404C2B4EEEFCFA80D89A6A91. Server stopped.

@@ -2,7 +2,8 @@
 param([Parameter(Mandatory=$true)][string]$Maven,[switch]$RestoreDrill)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-if ((Split-Path -Leaf $root) -ne 'Vocational-school-independent') {throw 'Not the independent checkout'}
+$independentMarker=Join-Path $root 'docs/engineering-plan.md'
+if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
 foreach($tool in @('FFMPEG_PATH','FFPROBE_PATH','VOC_TEST_FIXTURE_FFMPEG')){
   $path=[Environment]::GetEnvironmentVariable($tool,'Process')
   if([string]::IsNullOrWhiteSpace($path) -or !(Test-Path -LiteralPath $path -PathType Leaf)){throw "Full isolated acceptance requires $tool"}

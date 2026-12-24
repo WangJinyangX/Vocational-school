@@ -1,5 +1,7 @@
-# Source ledger
-Original project code authored in clean room, with synthetic data only; no legacy source or materials used. The sole product input is the SHA identified in engineering-plan.md. No third-party copied application code.
+# Source and component provenance
+
+The independent application was authored from a reviewed product-level requirement, not copied from a previous implementation. The sole product input is the requirement SHA in [engineering-plan.md](engineering-plan.md). No legacy source, tests, SQL, course material, protected media, real records or Git history formed part of this implementation. Original code is licensed [MIT](../LICENSE); third-party components are not relicensed.
+
 Official technical references:
 - https://docs.spring.io/spring-boot/system-requirements.html
 - https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html
@@ -7,7 +9,10 @@ Official technical references:
 - https://vuejs.org/guide/quick-start.html
 - https://playwright.dev/docs/browser-contexts
 - https://maven.apache.org/download.cgi
-Declared dependencies are resolved from official package registries. Full resolved dependency inventories, applicable license/NOTICE and source correspondence must be verified before public distribution. This ledger is provisional; no licensing or security gate claimed passed.
-Media tooling references: https://ffmpeg.org/ffprobe.html ; https://ffmpeg.org/ffmpeg.html ; https://ffmpeg.org/legal.html . FFmpeg and libx264 are external optional executable functionality; no binary bundled or redistributed. Exact build and licenses remain a final candidate gate.
-Frontend official packages pinned by package-lock.json, including Vue, Vite, TypeScript and Playwright. Review resolved transitive source/NOTICE and actual distribution before publication.
-Official supported framework upgrade reference: https://spring.io/blog/2026/12/17/spring-boot-4-2-1-available-now/ and Maven Central spring-boot-dependencies 4.2.1. Current canonical dependency audit is on actual nested JARs and package lock; raw scan receipts remain private. All 56 actual Maven runtime coordinates have independently retrieved and checksum-checked official source classifiers; complete redistribution compliance also requires the applicable licenses/notices and source of system components. Docker Official Image index digests are recorded in Dockerfiles/compose; the [security candidate plan](security-candidate-plan.md) distinguishes earlier failed actual images from the current unbuilt runtime changes and their still-unverified resolved artifacts. Public source license selection and final distribution scope require explicit owner approval; no third-party application or old teaching source is included.
+- https://ffmpeg.org/ffprobe.html, https://ffmpeg.org/ffmpeg.html, https://ffmpeg.org/legal.html
+
+Declared dependencies use official public registries and fixed versions. Spring Boot 4.2.1 uses the official managed BOM and replaces the earlier unsupported patch line; no individual downgrade or hidden scanner suppression is applied. The actual v1.0.0 business candidate JAR's 56 embedded runtime components matched the independently collected official binaries and source classifiers; 80 npm lock entries were matched, and current OSV results covered 136 coordinates. Raw private security reports and synthetic records are not public distribution assets.
+
+The actual container candidate uses signed official Alpine package repos, pinned base indexes and verified upstream FFmpeg 9.1/PostgreSQL16.16 source builds. The complete runtime package/native binary correspondence and legally applicable license/NOTICE and source archive must accompany the actual public image delivery. The source checkout itself contains no third-party binary or course content. The local test fixture generator and browser are not part of release runtime images.
+
+For exact current candidate identities and verified business boundaries see [v1.0.0 acceptance](releases/v1.0.0.md); for original component source/license references and formal distribution obligations see [third-party notices](../THIRD_PARTY_NOTICES.md).

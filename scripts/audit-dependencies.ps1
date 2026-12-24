@@ -2,7 +2,8 @@
 param([switch]$QueryOSV,[switch]$Detailed)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-if((Split-Path -Leaf $root) -ne 'Vocational-school-independent'){throw 'Wrong project'}
+$independentMarker=Join-Path $root 'docs/engineering-plan.md'
+if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
 $report=Join-Path $root '.local/audit'
 New-Item -ItemType Directory -Path $report -Force|Out-Null
 $jar=Join-Path $root 'target/vocschool-1.0.0.jar'

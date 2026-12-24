@@ -7,7 +7,9 @@ param([Parameter(Mandatory=$true)][string]$DbRoot,
       [string]$Project='vocschool-independent-candidate-20261224')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-if((Split-Path -Leaf $root) -ne 'Vocational-school-independent' -or $Project -notmatch '^vocschool-independent-candidate-[0-9]+$'){throw 'Not independent candidate'}
+$independentMarker=Join-Path $root 'docs/engineering-plan.md'
+if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
+if($Project -notmatch '^vocschool-independent-candidate-[0-9]+$'){throw 'Not independent candidate'}
 $tool='aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
 $receipts=Join-Path $root ('.local/audit/trivy-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $receipts|Out-Null

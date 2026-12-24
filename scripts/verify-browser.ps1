@@ -2,7 +2,8 @@
 param([Parameter(Mandatory=$true)][string]$Jar,[Parameter(Mandatory=$true)][string]$Chromium,[Parameter(Mandatory=$true)][string]$FFmpeg,[Parameter(Mandatory=$true)][string]$FFprobe)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-if((Split-Path -Leaf $root) -ne 'Vocational-school-independent'){throw 'Wrong checkout'}
+$independentMarker=Join-Path $root 'docs/engineering-plan.md'
+if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
 $resolved=(Resolve-Path -LiteralPath $Jar).Path
 $binary=(Resolve-Path -LiteralPath $Chromium).Path
 $mediaTool=(Resolve-Path -LiteralPath $FFmpeg).Path

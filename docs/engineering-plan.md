@@ -11,5 +11,5 @@ Phases (each pair separately reviewed):
 1. clean source ledger, contract, acceptance scenarios (source isolation, architecture).
 2. account/catalog/learning, teaching, commerce/operations/UI (module responsibility, authorization and UX).
 3. database/concurrency testing, browser workflows, security and license evidence (business, supply chain).
-4. frozen candidate, fresh install and recovery, preview source distribution documentation (recovery, final source manifest).
-No old DB migration inferred from synthetic restoration. No release action authorized here.
+4. frozen candidate, fresh install and recovery, formal v1.0.0 source and OCI distribution documentation (recovery, final source manifest).
+No prior-schema migration is inferred from synthetic restoration. A separately authorized private data conversion must verify account, reference, rights and media compatibility before any historical data cutover. Formal release and actual artifact access are independently verified; this design document is not evidence of publication.

@@ -1,3 +1,9 @@
+# Source-built media design: historical proposal and actual candidate
+
+**Current status:** the subsequent formal business candidate S (5e7cd33) built the narrowed upstream FFmpeg 9.1 successfully and passed actual three-case runtime media, real three-role browser and media restore. See [v1.0.0 acceptance](releases/v1.0.0.md). The following original planning text is retained as historical evidence, not the current result. Public redistribution and exact final source/image rebind remain separate release gates.
+
+## Historical checkpoint
+
 # Formal-release media remediation candidate (not yet qualified)
 
 The exact earlier source revision `ace03f96cb8c257e6c42e96c8a67d44ec93e61bf` passed full source/three-image Trivy, the upstream PostgreSQL 224-test regression, nine actual backend tests and the three-role silent-video browser workflow, followed by independent backup and restore. Those results do not qualify this changed media runtime or newly retained audio. The earlier official Alpine FFmpeg package included broad optional components not used by ordinary course MP4/MOV processing. Official Alpine 3.25 provides that full FFmpeg 9.1 package, not a supported narrower CLI subpackage. The new recipe builds exact upstream FFmpeg 9.1 without DVD components, network protocols and device interfaces, with the maintained Alpine x264 library and zlib. It does not modify or hide package metadata or prior failed reports.
