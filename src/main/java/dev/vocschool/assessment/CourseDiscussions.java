@@ -13,7 +13,7 @@ import static dev.vocschool.assessment.CourseAssessments.*;
 @Service
 public class CourseDiscussions {
     public record Thread(UUID id,UUID course,UUID lesson,String title,String body,String author,boolean own,boolean hidden,boolean anonymous,UUID accepted,OffsetDateTime createdAt){}
-    public record Reply(UUID id,UUID parent,String body,String author,boolean own,boolean hidden,boolean anonymous,OffsetDateTime createdAt){}
+    public record Reply(UUID id,UUID parent,String body,String author,boolean own,boolean hidden,boolean anonymous,OffsetDateTime createdAt,Long historicalLikes,Long historicalLikesVersion){}
     public record Detail(Thread question,List<Reply> replies,boolean canReply,boolean canAccept){}
     public record NewThread(UUID lesson,String title,String body,boolean anonymous){}
     public record NewReply(UUID parent,String body,boolean anonymous){}
@@ -49,11 +49,22 @@ public class CourseDiscussions {
         check((q.own()||participant||current)&&(!q.hidden()||q.own()||staff),HttpStatus.FORBIDDEN,"Discussion not accessible");
         List<Reply> replies=db.sql("""
           SELECT r.id,r.parent_reply_id,r.body,CASE WHEN r.anonymous THEN NULL ELSE a.username END,
-            r.author_id=:u,r.hidden,r.anonymous,r.created_at FROM course_discussion_reply r JOIN account a ON a.id=r.author_id
-          WHERE r.discussion_id=:id AND (NOT r.hidden OR r.author_id=:u OR :staff) ORDER BY r.created_at,r.id LIMIT 1000
-          """).param("u",a.id()).param("id",id).param("staff",staff)
+            r.author_id=:u,r.hidden,r.anonymous,r.created_at,r.historical_likes,r.historical_likes_version FROM course_discussion_reply r JOIN account a ON a.id=r.author_id
+          WHERE r.discussion_id=:id AND (NOT r.hidden OR r.author_id=:u OR :staff)
+          AND (:current OR r.author_id=:u OR r.source_reference IS NOT NULL OR EXISTS(
+            SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=:c
+              AND LEAST(e.expires_at,e.revoked_at)<=CURRENT_TIMESTAMP
+              AND e.granted_at<=r.created_at AND r.created_at<LEAST(e.expires_at,e.revoked_at)))
+          ORDER BY r.created_at,r.id LIMIT 1000
+          """).param("u",a.id()).param("id",id).param("staff",staff).param("current",current).param("c",q.course())
           .query((r,n)->new Reply(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),r.getBoolean(5),
-            r.getBoolean(6),r.getBoolean(7),r.getObject(8,OffsetDateTime.class))).list();
+            r.getBoolean(6),r.getBoolean(7),r.getObject(8,OffsetDateTime.class),r.getObject(9,Long.class),r.getObject(10,Long.class))).list();
+        // Do not expose an accepted-reply pointer if its corresponding reply
+        // is not inside this viewer's currently authorized or historical range.
+        UUID accepted=q.accepted();
+        if(accepted!=null&&replies.stream().noneMatch(r->r.id().equals(accepted))){
+            q=new Thread(q.id(),q.course(),q.lesson(),q.title(),q.body(),q.author(),q.own(),q.hidden(),q.anonymous(),null,q.createdAt());
+        }
         return new Detail(q,replies,current&&!q.hidden(),current&&!q.hidden()&&(q.own()||staff));
     }
     @Transactional public UUID create(String p,UUID course,NewThread input){

@@ -74,6 +74,23 @@ public class CourseAssessments {
     }
     public List<Attempt> mine(String principal){UUID learner=accounts.require(principal,Role.STUDENT).id();
         return db.sql(ATTEMPTS+" WHERE learner_id=:u ORDER BY created_at DESC,id LIMIT 1000").param("u",learner).query(CourseAssessments::attempt).list();}
+    public record ArchiveQuestion(UUID id,UUID lesson,String prompt,String sourceKind,List<String> options,String answer,String analysis,Integer maxScore){}
+    public record HistoricalGrader(UUID id,String username){}
+    public List<ArchiveQuestion> archivedQuestions(String principal,UUID course){
+        Account a=accounts.require(principal,Role.TEACHER,Role.ADMIN);teacher(a,course);
+        return db.sql("""
+          SELECT id,lesson_id,prompt,source_kind,options,original_answer,original_analysis,max_score
+          FROM course_question_archive WHERE course_id=:c ORDER BY id LIMIT 1000
+          """).param("c",course).query((r,n)->new ArchiveQuestion(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getString(3),r.getString(4),
+             array(r,5,String.class),r.getString(6),r.getString(7),r.getObject(8,Integer.class))).list();
+    }
+    public List<HistoricalGrader> historicalGraders(String principal,UUID paperId){
+        Account a=accounts.require(principal,Role.TEACHER,Role.ADMIN);teacher(a,paper(paperId).course());
+        return db.sql("""
+           SELECT a.id,a.username FROM course_assessment_grader_history g JOIN account a ON a.id=g.grader_id
+           WHERE g.assessment_id=:p ORDER BY a.id
+           """).param("p",paperId).query((r,n)->new HistoricalGrader(r.getObject(1,UUID.class),r.getString(2))).list();
+    }
     public List<Attempt> teachingAttempts(String principal,UUID paperId){
         Account a=accounts.require(principal,Role.TEACHER,Role.ADMIN);teacher(a,paper(paperId).course());
         return db.sql(ATTEMPTS+" WHERE assessment_id=:p ORDER BY created_at DESC,id LIMIT 1000").param("p",paperId).query(CourseAssessments::attempt).list();

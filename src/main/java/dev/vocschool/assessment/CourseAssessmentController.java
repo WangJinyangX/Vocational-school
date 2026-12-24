@@ -12,6 +12,8 @@ class CourseAssessmentController {
     @GetMapping("/course/{course}") List<CourseAssessments.Paper> list(Principal p,@PathVariable UUID course){return service.list(p.getName(),course);}
     @PostMapping("/course/{course}") @ResponseStatus(HttpStatus.CREATED) Created create(Principal p,@PathVariable UUID course,@RequestBody CourseAssessments.NewPaper data){return new Created(service.create(p.getName(),course,data));}
     @GetMapping("/mine") List<CourseAssessments.Attempt> mine(Principal p){return service.mine(p.getName());}
+    @GetMapping("/course/{course}/archive") List<CourseAssessments.ArchiveQuestion> archived(Principal p,@PathVariable UUID course){return service.archivedQuestions(p.getName(),course);}
+    @GetMapping("/paper/{paper}/historical-graders") List<CourseAssessments.HistoricalGrader> historicalGraders(Principal p,@PathVariable UUID paper){return service.historicalGraders(p.getName(),paper);}
     @GetMapping("/paper/{paper}/attempts") List<CourseAssessments.Attempt> teaching(Principal p,@PathVariable UUID paper){return service.teachingAttempts(p.getName(),paper);}
     @PostMapping("/paper/{paper}/start") Created start(Principal p,@PathVariable UUID paper){return new Created(service.start(p.getName(),paper));}
     @GetMapping("/attempt/{id}") CourseAssessments.View view(Principal p,@PathVariable UUID id){return service.view(p.getName(),id);}

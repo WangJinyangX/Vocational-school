@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="VOC_INTEGRATION_DATABASE",matches="true")
 class ImportedAssessmentDiscussionTest {
     @Autowired Accounts accounts; @Autowired CatalogService catalog; @Autowired JdbcClient db;
-    @Autowired CourseAssessments assessments; @Autowired CourseDiscussions discussions; @Autowired MockMvc http;
+    @Autowired dev.vocschool.commerce.Orders orders; @Autowired CourseAssessments assessments; @Autowired CourseDiscussions discussions; @Autowired MockMvc http;
     private static final String PASSWORD="Synthetic-pass-123";
     record Context(String admin,String teacher,String strangerTeacher,String student,String other,UUID learner,UUID course,UUID lesson){}
     private Context setup(){
@@ -84,6 +84,38 @@ class ImportedAssessmentDiscussionTest {
         assertEquals("FINISHED",graded.attempt().state());assertEquals(18,graded.attempt().score());assertTrue(graded.attempt().passed());
         expectStatus(409,()->assessments.save(c.student(),t,3,answers,true));
     }
+    @Test void historicalOrderRetainsPaidFactCannotReplayAndExpiryAllowsNewOrder(){
+        var c=setup();UUID historic=UUID.randomUUID();String key="history-"+UUID.randomUUID();
+        db.sql("INSERT INTO learning_order(id,learner_id,course_id,request_key,state,quoted_minor,list_minor,historical,paid_at) VALUES(:id,:u,:c,:k,'PAID',500,500,TRUE,CURRENT_TIMESTAMP-INTERVAL '1 day')")
+            .param("id",historic).param("u",c.learner()).param("c",c.course()).param("k",key).update();
+        db.sql("UPDATE entitlement SET source_kind='ORDER',source_id=:o WHERE learner_id=:u").param("o",historic).param("u",c.learner()).update();
+        assertTrue(orders.mine(c.student()).getFirst().historical());
+        expectStatus(409,()->orders.quote(c.student(),c.course(),"new-order-"+UUID.randomUUID()));
+        for(String kind:List.of("PAY","REFUND","CANCEL"))expectStatus(409,()->orders.transition(c.student(),historic,UUID.randomUUID(),kind));
+        expectStatus(409,()->orders.transition(c.admin(),historic,UUID.randomUUID(),"REFUND"));
+        assertEquals(0,db.sql("SELECT count(*) FROM synthetic_notice WHERE source_id=:o").param("o",historic).query(Integer.class).single());
+        db.sql("UPDATE entitlement SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 minute' WHERE learner_id=:u").param("u",c.learner()).update();
+        var fresh=orders.quote(c.student(),c.course(),"new-order-"+UUID.randomUUID());
+        assertFalse(fresh.historical());assertEquals("PENDING",fresh.state());
+        assertEquals("PAID",orders.transition(c.student(),fresh.id(),UUID.randomUUID(),"PAY").state());
+        assertEquals("PAID",db.sql("SELECT state FROM learning_order WHERE id=:o").param("o",historic).query(String.class).single());
+        expectStatus(409,()->orders.quote(c.student(),c.course(),key));
+        assertEquals(0,db.sql("SELECT count(*) FROM simulation_event WHERE order_id=:o").param("o",historic).query(Integer.class).single());
+    }
+    @Test void originalQuestionBankAndGraderAreTeachingOnlyEvenWithoutPaperSnapshot()throws Exception{
+        var c=setup();UUID bank=UUID.randomUUID(),paper=UUID.randomUUID(),teacherId=accounts.find(c.teacher()).id();
+        db.sql("INSERT INTO course_question_archive(id,course_id,lesson_id,source_reference,prompt,source_kind,original_answer,original_analysis,max_score) VALUES(:id,:c,:l,:ref,'Archived original synthetic prompt','OLD_UNKNOWN','Private preserved answer','Private preserved analysis',10)")
+            .param("id",bank).param("c",c.course()).param("l",c.lesson()).param("ref",UUID.randomUUID().toString()).update();
+        db.sql("INSERT INTO course_assessment(id,course_id,lesson_id,revision,title,total_score,pass_percent,state) VALUES(:p,:c,:l,1,'Original synthetic paper',10,60,'HISTORICAL')")
+            .param("p",paper).param("c",c.course()).param("l",c.lesson()).update();
+        db.sql("INSERT INTO course_assessment_grader_history(assessment_id,grader_id) VALUES(:p,:g)").param("p",paper).param("g",teacherId).update();
+        http.perform(get("/api/course-assessments/course/"+c.course()+"/archive").session(login(c.teacher()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].answer").value("Private preserved answer"));
+        http.perform(get("/api/course-assessments/course/"+c.course()+"/archive").session(login(c.student()))).andExpect(status().isForbidden());
+        expectStatus(403,()->assessments.archivedQuestions(c.strangerTeacher(),c.course()));
+        assertEquals(teacherId,assessments.historicalGraders(c.teacher(),paper).getFirst().id());
+        expectStatus(403,()->assessments.historicalGraders(c.student(),paper));
+    }
     @Test void courseDiscussionUsesEntitlementAnonymityAndOwnHistory(){
         var c=setup();UUID id=discussions.create(c.student(),c.course(),new CourseDiscussions.NewThread(c.lesson(),"Synthetic question","Synthetic body",true));
         expectStatus(403,()->discussions.detail(c.other(),id));expectStatus(403,()->discussions.detail(c.strangerTeacher(),id));
@@ -92,7 +124,14 @@ class ImportedAssessmentDiscussionTest {
         db.sql("UPDATE course_discussion_reply SET hidden=TRUE WHERE id=:r").param("r",reply).update();
         assertTrue(discussions.detail(c.student(),id).replies().isEmpty());assertEquals(1,discussions.detail(c.teacher(),id).replies().size());
         db.sql("UPDATE entitlement SET expires_at=CURRENT_TIMESTAMP-INTERVAL '1 hour' WHERE learner_id=:u").param("u",c.learner()).update();
-        assertEquals(1,discussions.mine(c.student()).size());assertFalse(discussions.detail(c.student(),id).canReply());
+        // A proven earlier reply remains visible, a newly added one does not.
+        db.sql("UPDATE entitlement SET granted_at=CURRENT_TIMESTAMP-INTERVAL '2 hour',expires_at=CURRENT_TIMESTAMP-INTERVAL '10 minute' WHERE learner_id=:u").param("u",c.learner()).update();
+        db.sql("UPDATE course_discussion_reply SET hidden=FALSE,created_at=CURRENT_TIMESTAMP-INTERVAL '30 minute',historical_likes=0,historical_likes_version=2 WHERE id=:r").param("r",reply).update();
+        UUID later=discussions.reply(c.teacher(),id,new CourseDiscussions.NewReply(null,"Later private course reply",false));
+        assertEquals(1,discussions.mine(c.student()).size());var historical=discussions.detail(c.student(),id);
+        assertFalse(historical.canReply());assertEquals(1,historical.replies().size());assertEquals(reply,historical.replies().getFirst().id());
+        assertEquals(0L,historical.replies().getFirst().historicalLikes());assertEquals(2L,historical.replies().getFirst().historicalLikesVersion());
+        assertTrue(historical.replies().stream().noneMatch(r->r.id().equals(later)));
         expectStatus(403,()->discussions.course(c.student(),c.course()));expectStatus(403,()->discussions.reply(c.student(),id,new CourseDiscussions.NewReply(null,"No access",false)));
     }
 }

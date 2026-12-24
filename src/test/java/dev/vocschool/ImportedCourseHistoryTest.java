@@ -125,7 +125,7 @@ class ImportedCourseHistoryTest {
         addHistory("ADMIN",adminId,course,"RECONCILIATION","Administrative reconciliation");
         MockHttpSession s=login(student);
         http.perform(get("/api/history/notes").session(s)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
-            .andExpect(jsonPath("$[?(@.lesson == null)].length()").value(1));
+            .andExpect(jsonPath("$[?(@.lesson == null)]",org.hamcrest.Matchers.hasSize(1)));
         http.perform(get("/api/study/"+course+"/"+lesson).session(s)).andExpect(status().isForbidden());
         http.perform(get("/api/history/notes").session(login(other))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         http.perform(get("/api/history/notes").session(login(admin))).andExpect(status().isForbidden());
@@ -136,7 +136,7 @@ class ImportedCourseHistoryTest {
             .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].title").value("Course grading history"));
         http.perform(get("/api/history/course/"+course).session(login(otherTeacher))).andExpect(status().isForbidden());
         http.perform(get("/api/history/admin").session(login(teacher))).andExpect(status().isForbidden());
-        http.perform(get("/api/history/admin").session(login(admin))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.title == 'Administrative reconciliation')].length()").value(1));
+        http.perform(get("/api/history/admin").session(login(admin))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.title == 'Administrative reconciliation')]",org.hamcrest.Matchers.hasSize(1)));
         http.perform(get("/api/history/mine?kind=INVALID").session(s)).andExpect(status().isBadRequest());
     }
     private void addHistory(String scope,UUID owner,UUID course,String kind,String title){

@@ -12,15 +12,15 @@ import java.time.OffsetDateTime;
 
 @Service
 public class Orders {
-    public record Order(UUID id,UUID learner,UUID course,String state,long quotedMinor,String currency,OffsetDateTime createdAt,long listMinor,long discountMinor,String discountCode){}
-    private static final String FIELDS="SELECT id,learner_id,course_id,state,quoted_minor,currency,created_at,list_minor,discount_minor,discount_code FROM learning_order ";
+    public record Order(UUID id,UUID learner,UUID course,String state,long quotedMinor,String currency,OffsetDateTime createdAt,long listMinor,long discountMinor,String discountCode,boolean historical){}
+    private static final String FIELDS="SELECT id,learner_id,course_id,state,quoted_minor,currency,created_at,list_minor,discount_minor,discount_code,historical FROM learning_order ";
     private final JdbcClient db;
     private final Accounts accounts;
     private final dev.vocschool.operations.Operations operations;
     public Orders(JdbcClient db,Accounts accounts,dev.vocschool.operations.Operations operations){this.db=db;this.accounts=accounts;this.operations=operations;}
     private static ResponseStatusException fail(HttpStatus s,String detail){return new ResponseStatusException(s,detail);}
     private static Order row(java.sql.ResultSet r,int n)throws java.sql.SQLException{
-        return new Order(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getString(6),r.getObject(7,OffsetDateTime.class),r.getLong(8),r.getLong(9),r.getString(10));
+        return new Order(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getString(6),r.getObject(7,OffsetDateTime.class),r.getLong(8),r.getLong(9),r.getString(10),r.getBoolean(11));
     }
     private Order lock(UUID id){
         return db.sql(FIELDS+"WHERE id=:id FOR UPDATE").param("id",id).query(Orders::row).optional()
@@ -36,12 +36,20 @@ public class Orders {
         db.sql("SELECT id FROM account WHERE id=:id AND active FOR UPDATE").param("id",learner).query(UUID.class).single();
         var prior=db.sql(FIELDS+"WHERE learner_id=:u AND request_key=:k").param("u",learner).param("k",key).query(Orders::row).optional();
         if(prior.isPresent()){
+            if(prior.get().historical())throw fail(HttpStatus.CONFLICT,"Historical request key cannot be reused");
             if(!prior.get().course().equals(course)||!Objects.equals(prior.get().discountCode(),code))throw fail(HttpStatus.CONFLICT,"Request key already belongs to another course");
             return prior.get();
         }
-        var active=db.sql(FIELDS+"WHERE learner_id=:u AND course_id=:c AND state IN ('PENDING','PAID')")
+        var active=db.sql(FIELDS+"WHERE learner_id=:u AND course_id=:c AND NOT historical AND state IN ('PENDING','PAID')")
             .param("u",learner).param("c",course).query(Orders::row).optional();
         if(active.isPresent())throw fail(HttpStatus.CONFLICT,"Existing active order");
+        if(db.sql("""
+            SELECT EXISTS(SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=:c
+              AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP)
+              AND (e.source_kind='MIGRATION' OR (e.source_kind='ORDER' AND EXISTS(
+                SELECT 1 FROM learning_order o WHERE o.id=e.source_id AND o.historical AND o.learner_id=e.learner_id AND o.course_id=e.course_id))))
+            """).param("u",learner).param("c",course).query(Boolean.class).single())
+            throw fail(HttpStatus.CONFLICT,"Existing current historical learning entitlement");
         long price=db.sql("""
             SELECT r.minor_price FROM course_release r JOIN course c ON c.id=r.course_id
             WHERE c.id=:id AND c.public_state='PUBLISHED' FOR SHARE OF c
@@ -74,6 +82,7 @@ public class Orders {
         if(!Set.of("PAY","REFUND","CANCEL").contains(kind))throw fail(HttpStatus.BAD_REQUEST,"Unknown transition");
         Order o=lock(id);
         if(a.role()!=Role.ADMIN&&!a.id().equals(o.learner()))throw fail(HttpStatus.NOT_FOUND,"Order not found");
+        if(o.historical())throw fail(HttpStatus.CONFLICT,"Historical order is read only");
         if(a.role()==Role.ADMIN&&kind.equals("PAY"))throw fail(HttpStatus.FORBIDDEN,"Only learner simulates payment");
         String wanted=switch(kind){case "PAY"->"PAID";case "REFUND"->"REFUNDED";default->"CANCELLED";};
         if(o.state().equals(wanted)){
