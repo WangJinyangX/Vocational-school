@@ -16,14 +16,14 @@ class MediaController {
     }
     @GetMapping("/catalog/{course}/preview/{lesson}/media")
     ResponseEntity<Resource> preview(@PathVariable UUID course,@PathVariable UUID lesson){
-        return response(media.resource(null,course,lesson,true));
+        return response(media.delivery(null,course,lesson,true));
     }
     @GetMapping("/study/{course}/{lesson}/media")
     ResponseEntity<Resource> study(Principal p,@PathVariable UUID course,@PathVariable UUID lesson){
-        return response(media.resource(p.getName(),course,lesson,false));
+        return response(media.delivery(p.getName(),course,lesson,false));
     }
-    private ResponseEntity<Resource> response(Resource r){
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("video/mp4"))
-            .header("X-Content-Type-Options","nosniff").body(r);
+    private ResponseEntity<Resource> response(MediaStore.Delivery delivery){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(delivery.contentType())
+            .header("X-Content-Type-Options","nosniff").body(delivery.resource());
     }
 }

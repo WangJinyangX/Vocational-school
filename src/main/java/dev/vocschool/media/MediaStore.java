@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,6 +23,13 @@ import java.util.concurrent.locks.ReentrantLock;
 public class MediaStore {
     public record Asset(UUID id,int durationSeconds,long fullBytes,long previewBytes){}
     private record FileInfo(long bytes,String sha){}
+    public record Delivery(Resource resource,MediaType contentType){}
+    private enum FullFormat {
+        MP4("complete.mp4","video/mp4"), WEBM("complete.webm","video/webm");
+        final String file; final MediaType type;
+        FullFormat(String file,String type){this.file=file;this.type=MediaType.parseMediaType(type);}
+    }
+    private record StoredMedia(UUID id,FileInfo file,FullFormat format){}
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final Accounts accounts;
@@ -134,22 +142,32 @@ public class MediaStore {
         }
     }
     public Resource resource(String actor,UUID course,UUID lesson,boolean preview){
+        return delivery(actor,course,lesson,preview).resource();
+    }
+    public Delivery delivery(String actor,UUID course,UUID lesson,boolean preview){
         if(!preview&&actor==null)throw fail(HttpStatus.UNAUTHORIZED,"Login required");
         UUID learner=preview?null:accounts.require(actor,Role.STUDENT).id();
         var asset=db.sql("""
             SELECT a.id,CASE WHEN :preview THEN a.preview_bytes ELSE a.full_bytes END,
-            CASE WHEN :preview THEN a.preview_sha256 ELSE a.full_sha256 END
+            CASE WHEN :preview THEN a.preview_sha256 ELSE a.full_sha256 END,
+            CASE WHEN :preview THEN 'MP4' ELSE a.full_format END
             FROM released_lesson l JOIN course c ON c.id=l.course_id JOIN media_asset a ON l.media_id=a.id AND a.course_id=c.id
             WHERE c.id=:c AND l.lesson_id=:l AND c.public_state='PUBLISHED' AND
-            ((:preview AND l.preview) OR (NOT :preview AND EXISTS(
-              SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=c.id AND e.revoked_at IS NULL)))
+            ((:preview AND l.preview AND a.preview_sha256 IS NOT NULL AND a.preview_bytes IS NOT NULL)
+              OR (NOT :preview AND EXISTS(
+              SELECT 1 FROM entitlement e WHERE e.learner_id=:u AND e.course_id=c.id AND e.revoked_at IS NULL
+                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP))))
             """).param("preview",preview).param("c",course).param("l",lesson).param("u",learner)
-            .query((r,n)->Map.entry(r.getObject(1,UUID.class),new FileInfo(r.getLong(2),r.getString(3)))).optional()
-            .orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Media unavailable"));
-        Path p=file(asset.getKey(),preview?"preview.mp4":"complete.mp4");
+            .query((r,n)->new StoredMedia(r.getObject(1,UUID.class),new FileInfo(r.getLong(2),r.getString(3)),
+                FullFormat.valueOf(r.getString(4)))).optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Media unavailable"));
+        Path p=file(asset.id(),preview?"preview.mp4":asset.format().file);
         try{
-            if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||!info(p).equals(asset.getValue()))throw fail(HttpStatus.GONE,"Media missing or damaged");
-            return new FileSystemResource(p);
+            Path directory=p.getParent();
+            if(!Files.isDirectory(directory,LinkOption.NOFOLLOW_LINKS)||
+               !directory.toRealPath().getParent().equals(root.toRealPath())||
+               !Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||!info(p).equals(asset.file()))
+                throw fail(HttpStatus.GONE,"Media missing or damaged");
+            return new Delivery(new FileSystemResource(p),asset.format().type);
         }catch(IOException e){throw fail(HttpStatus.GONE,"Media missing or damaged");}
     }
 }

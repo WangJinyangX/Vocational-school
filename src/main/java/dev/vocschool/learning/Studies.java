@@ -22,7 +22,7 @@ public class Studies {
     private void access(UUID learner,UUID course){
         if(!db.sql("""
             SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
-            WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND c.public_state='PUBLISHED')
+            WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND c.public_state='PUBLISHED')
             """).param("u",learner).param("c",course).query(Boolean.class).single())throw denied();
     }
     private Lesson verifyLesson(UUID course,UUID lesson){
@@ -36,7 +36,7 @@ public class Studies {
             SELECT r.course_id,r.title,r.duration_minutes,
                 COALESCE((SELECT sum(p.observed_seconds) FROM study_progress p WHERE p.learner_id=:u AND p.course_id=c.id),0)
             FROM course c JOIN course_release r ON c.id=r.course_id
-            WHERE c.public_state='PUBLISHED' AND EXISTS(SELECT 1 FROM entitlement e WHERE e.course_id=c.id AND e.learner_id=:u AND e.revoked_at IS NULL)
+            WHERE c.public_state='PUBLISHED' AND EXISTS(SELECT 1 FROM entitlement e WHERE e.course_id=c.id AND e.learner_id=:u AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP))
             ORDER BY r.title,r.course_id
             """).param("u",u).query((r,n)->new Entry(r.getObject(1,UUID.class),r.getString(2),r.getInt(3),r.getLong(4))).list();
     }

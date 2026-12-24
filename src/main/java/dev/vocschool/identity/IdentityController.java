@@ -16,6 +16,8 @@ class IdentityController {
     @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
     Created register(@RequestBody Register input){return new Created(accounts.create(input.username(),input.password(),Accounts.Role.STUDENT));}
     @GetMapping("/me") Accounts.Account me(Principal p){return accounts.find(p.getName());}
+    @GetMapping("/me/profile") Accounts.Profile profile(Principal p){return accounts.profile(p.getName());}
+    @GetMapping("/admin/accounts/{id}/profile") Accounts.Profile administrativeProfile(Principal p,@PathVariable UUID id){return accounts.administrativeProfile(p.getName(),id);}
     @PostMapping("/admin/teachers") @ResponseStatus(HttpStatus.CREATED)
     Created teacher(Principal p,@RequestBody Register input){
         accounts.require(p.getName(),Accounts.Role.ADMIN);

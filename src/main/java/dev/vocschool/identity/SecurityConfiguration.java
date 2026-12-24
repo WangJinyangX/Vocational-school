@@ -39,7 +39,7 @@ class SecurityConfiguration {
     }
     @Bean PasswordEncoder passwordEncoder(){return new BCryptPasswordEncoder(12);}
     @Bean UserDetailsService userDetails(JdbcClient db){
-        return username->db.sql("SELECT id,username,password_hash,role,active,auth_version FROM account WHERE username=:u")
+        return username->db.sql("SELECT a.id,a.username,a.password_hash,a.role,a.active,a.auth_version FROM account a JOIN account_login_identifier i ON i.account_id=a.id WHERE i.identifier=:u")
             .param("u",username).query((r,n)->new Identity(r.getObject("id",UUID.class),r.getString("username"),r.getString("password_hash"),
                 r.getString("role"),r.getBoolean("active"),r.getLong("auth_version"))).optional()
             .orElseThrow(()->new UsernameNotFoundException("Invalid credentials"));

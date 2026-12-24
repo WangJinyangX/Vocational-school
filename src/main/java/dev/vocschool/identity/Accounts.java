@@ -11,6 +11,7 @@ import org.springframework.dao.DuplicateKeyException;
 public class Accounts {
     public enum Role { STUDENT, TEACHER, ADMIN }
     public record Account(UUID id,String username,Role role,boolean active,long authVersion) {}
+    public record Profile(UUID id,String displayName,String phone) {}
     private final JdbcClient db;
     private final PasswordEncoder passwords;
     public Accounts(JdbcClient db,PasswordEncoder passwords){this.db=db;this.passwords=passwords;}
@@ -36,6 +37,19 @@ public class Accounts {
               .param("id",id).param("name",username).param("hash",passwords.encode(password)).param("role",role.name()).update();
         }catch(DuplicateKeyException e){throw new ResponseStatusException(HttpStatus.CONFLICT,"Account already exists");}
         return id;
+    }
+    public Profile profile(String actor){
+        var a=require(actor,Role.STUDENT,Role.TEACHER,Role.ADMIN);
+        return db.sql("SELECT a.id,p.display_name,p.phone FROM account a LEFT JOIN account_profile p ON p.account_id=a.id WHERE a.id=:id")
+            .param("id",a.id()).query((r,n)->new Profile(r.getObject(1,UUID.class),r.getString(2),r.getString(3))).single();
+    }
+    public Profile administrativeProfile(String actor,UUID id){
+        require(actor,Role.ADMIN);
+        return db.sql("""
+            SELECT a.id,p.display_name,CASE WHEN p.phone IS NULL THEN NULL ELSE left(p.phone,3)||'****'||right(p.phone,4) END
+            FROM account a LEFT JOIN account_profile p ON p.account_id=a.id WHERE a.id=:id
+            """).param("id",id).query((r,n)->new Profile(r.getObject(1,UUID.class),r.getString(2),r.getString(3)))
+            .optional().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
     public java.util.List<Account> list(String actor){
         require(actor,Role.ADMIN);
