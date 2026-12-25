@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import platform
+import posixpath
 import re
 import shutil
 import stat
@@ -91,7 +92,7 @@ def verify_archive(folder):
         require(p.returncode==0 and any(x.startswith("[GNUPG:] VALIDSIG "+KEY_FP+" ") for x in status) and not any(any(y in x for y in ("BADSIG","ERRSIG","REVKEYSIG","EXPKEYSIG","EXPSIG")) for x in status),"official archive GPG signature invalid")
     print("OFFICIAL_SIGNED_JDK_VERIFIED",VERSION,ARCHIVE_SHA,KEY_FP,flush=True)
 
-def verify_tree(archive,home,root=ROOT,*,_observed_cache_root_mode=None):
+def verify_tree(archive,home,root=ROOT):
     expected=set();counts={"file":0,"dir":0,"link":0}
     home=home.resolve(strict=True)
     with tarfile.open(archive,"r:gz") as t:
@@ -103,11 +104,7 @@ def verify_tree(archive,home,root=ROOT,*,_observed_cache_root_mode=None):
             expected.add(rel);path=home/pathlib.Path(rel)
             st=path.lstat()
             if member.isdir():
-                expected_mode=member.mode
-                if rel=="." and _observed_cache_root_mode is not None:
-                    require(member.mode==0o755 and _observed_cache_root_mode in (0o755,0o775,0o2755,0o2775),"unsigned cache-root mode not supported")
-                    expected_mode=_observed_cache_root_mode
-                require(stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==expected_mode,"installed directory type/mode differs")
+                require(stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==member.mode,"installed directory type/mode differs")
                 counts["dir"]+=1
             elif member.issym():
                 require(stat.S_ISLNK(st.st_mode) and os.readlink(path)==member.linkname and path.resolve(strict=True).is_relative_to(home),"installed link differs from signed archive")
@@ -126,46 +123,82 @@ def verify_tree(archive,home,root=ROOT,*,_observed_cache_root_mode=None):
     require(actual==expected,"installed JDK file inventory differs from signed archive")
     return counts
 
-def normalize_toolcache_root(archive,home,cache,*,root=ROOT,expected_counts=None):
-    # setup-java's pinned local provider caches children, not the archive root.
-    # Verify every signed member before touching just that generated directory.
+def private_directory(path):
+    st=path.lstat()
+    require(stat.S_ISDIR(st.st_mode) and path==path.resolve(strict=True) and st.st_uid==os.geteuid() and stat.S_IMODE(st.st_mode)==0o700,"expected private runner-owned nonlink directory")
+
+def validate_archive_members(archive,root):
+    inventory={};links={};counts={"file":0,"dir":0,"link":0}
+    with tarfile.open(archive,"r:gz") as tf:
+        for m in tf:
+            p=pathlib.PurePosixPath(m.name)
+            require(not p.is_absolute() and p.parts and p.parts[0]==root and ".." not in p.parts and "\\" not in m.name,"unexpected signed archive path")
+            require(p not in inventory,"duplicate signed archive member")
+            if m.isdir():kind="dir"
+            elif m.isfile():kind="file"
+            elif m.issym():
+                kind="link";target=pathlib.PurePosixPath(m.linkname)
+                require(not target.is_absolute() and "\\" not in m.linkname,"unexpected signed link")
+                resolved=pathlib.PurePosixPath(posixpath.normpath(posixpath.join(str(p.parent),m.linkname)))
+                require(resolved.parts and resolved.parts[0]==root,"signed link leaves archive root")
+                links[p]=resolved
+            else:raise Blocked("unexpected signed archive member type")
+            inventory[p]=kind;counts[kind]+=1
+    require(inventory.get(pathlib.PurePosixPath(root))=="dir","signed archive root must be a directory")
+    for p in inventory:
+        require(all(inventory.get(parent)=="dir" for parent in p.parents if parent.parts),"signed archive path has non-directory ancestor")
+    require(all(target in inventory for target in links.values()),"signed link target absent")
+    return counts
+
+def install_signed_tree(archive,folder,*,root=ROOT,expected_counts=None):
     expected_counts=expected_counts or {"file":249,"dir":88,"link":205}
-    intended=cache/"Java_jdkfile_jdk"/"21.0.13-100000002.0.LTS"/"x64"
-    require(home==intended and cache==cache.resolve(strict=True),"unexpected exact setup-java cache root")
-    for parent in (cache, *[cache.joinpath(*intended.relative_to(cache).parts[:i]) for i in range(1,4)]):
-        require(stat.S_ISDIR(parent.lstat().st_mode) and parent==parent.resolve(strict=True),"setup-java cache path must be a real directory")
-    initial=home.lstat();mode=stat.S_IMODE(initial.st_mode)
-    require(initial.st_uid==os.geteuid() and mode in (0o755,0o775,0o2755,0o2775),"unexpected setup-java cache root owner/mode")
-    counts=verify_tree(archive,home,root,_observed_cache_root_mode=mode)
-    require(counts==expected_counts,"installed exact official tree count differs")
-    if mode!=0o755:
-        fd=os.open(home,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
-        try:
-            current=os.fstat(fd)
-            require((current.st_dev,current.st_ino,current.st_uid,stat.S_IMODE(current.st_mode))==(initial.st_dev,initial.st_ino,initial.st_uid,mode),"setup-java cache root changed during validation")
-            os.fchmod(fd,0o755)
-        finally:
-            os.close(fd)
-        print("SIGNED_CACHE_ROOT_MODE_RESTORED",oct(mode),"0o755",flush=True)
-    else:
-        print("SIGNED_CACHE_ROOT_MODE_ALREADY_EXACT",flush=True)
-    return verify_tree(archive,home,root)
+    private_directory(folder)
+    require(archive.parent==folder and archive.is_file() and not archive.is_symlink(),"expected fixed private archive")
+    counts=validate_archive_members(archive,root)
+    require(counts==expected_counts,"signed archive tree count differs")
+    destination=folder/"installed"
+    destination.mkdir(mode=0o700)
+    private_directory(destination)
+    # Adoptium documents tar archive installation; preserve signed UNIX modes,
+    # but use the isolated runner's ownership instead of archive UID/GID.
+    subprocess.run(["tar","--extract","--gzip","--same-permissions","--no-same-owner","--file",str(archive),"--directory",str(destination)],check=True)
+    home=destination/root
+    require(home==home.resolve(strict=True) and home.lstat().st_uid==os.geteuid(),"installed signed root ownership/path differs")
+    require(list(destination.iterdir())==[home],"unexpected installation root inventory")
+    require(verify_tree(archive,home,root)==expected_counts,"installed exact official tree count differs")
+    private_directory(destination)
+    print("SIGNED_PRIVATE_ARCHIVE_TREE_PASS",counts,flush=True)
+    return home
+
+def publish_runner_paths(home,temp):
+    require("\n" not in str(home) and "\r" not in str(home),"unexpected JDK path text")
+    for variable,content in (("GITHUB_ENV",f"JAVA_HOME={home}\nJAVA_HOME_21_X64={home}\n"),("GITHUB_PATH",f"{home/'bin'}\n")):
+        p=pathlib.Path(os.environ[variable]);st=p.lstat()
+        require(p==p.resolve(strict=True) and p.is_relative_to(temp) and stat.S_ISREG(st.st_mode) and st.st_uid==os.geteuid(),"unexpected runner workflow command file")
+        with p.open("a",encoding="utf8") as f:f.write(content)
 
 def main(mode):
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("RUNNER_OS")=="Linux" and os.environ.get("RUNNER_ARCH")=="X64" and platform.machine()=="x86_64","official Linux x64 runner required")
     temp=pathlib.Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     folder=temp/"vocschool-temurin-21.0.13.1+2"
     if mode=="download":
-        folder.mkdir()
+        folder.mkdir(mode=0o700)
+        private_directory(folder)
         for n in (NAME+".sha256.txt",NAME+".json",NAME+".sig","adoptium-key.ts",NAME):
             fetch(folder,n)
         verify_archive(folder)
-    elif mode=="verify-installed":
-        require(folder.is_dir() and not folder.is_symlink(),"verified archive directory missing")
+    elif mode=="install":
+        private_directory(folder)
         verify_archive(folder)
-        home=pathlib.Path(os.environ["JAVA_HOME"])
-        cache=pathlib.Path(os.environ["RUNNER_TOOL_CACHE"])
-        counts=normalize_toolcache_root(folder/NAME,home,cache)
+        home=install_signed_tree(folder/NAME,folder)
+        publish_runner_paths(home,temp)
+    elif mode=="verify-installed":
+        private_directory(folder)
+        private_directory(folder/"installed")
+        verify_archive(folder)
+        home=folder/"installed"/ROOT
+        require(pathlib.Path(os.environ["JAVA_HOME"])==home and pathlib.Path(os.environ["JAVA_HOME_21_X64"])==home and home==home.resolve(strict=True) and home.lstat().st_uid==os.geteuid(),"unexpected private installed JDK identity")
+        counts=verify_tree(folder/NAME,home)
         require(counts=={"file":249,"dir":88,"link":205},"installed exact official tree count differs")
         fields={line.split("=",1)[0]:line.split("=",1)[1].strip().strip('"') for line in (home/"release").read_text(encoding="utf8").splitlines() if "=" in line}
         require(fields.get("JAVA_VERSION")==VERSION and fields.get("JAVA_RUNTIME_VERSION")==RUNTIME and fields.get("IMPLEMENTOR")=="Eclipse Adoptium" and fields.get("OS_ARCH")=="x86_64","installed release metadata differs")

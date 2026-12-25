@@ -49,39 +49,45 @@ class Contract(unittest.TestCase):
         self.assertTrue(j.allowed(j.BASE+j.NAME));self.assertTrue(j.allowed(j.KEY_URL))
         for url in ("http://github.com/x","https://github.com.other.example/a","https://name:pass@github.com/a","https://github.com:444/a"):
             self.assertFalse(j.allowed(url))
-    @unittest.skipUnless(os.name=="posix","requires actual POSIX filesystem modes")
-    def test_only_signed_cache_root_mode_is_restored(self):
+    @unittest.skipUnless(os.name=="posix","requires actual POSIX archive modes and links")
+    def test_private_archive_install_exact_modes_and_links(self):
+        for bad in (None,"outside","unknown-target","bad-parent","existing","nonprivate"):
+            with tempfile.TemporaryDirectory() as t:
+                base=pathlib.Path(t).resolve();folder=base/"proof";folder.mkdir(mode=0o700);a=folder/"signed-synthetic.tar.gz"
+                with tarfile.open(a,"w:gz") as tf:
+                    for n,mode,kind,data in (("sample",0o755,"dir",None),("sample/bin",0o755,"dir",None),("sample/bin/tool",0o755,"file",b"synthetic"),("sample/read-only",0o444,"file",b"read-only"),("sample/ordinary",0o644,"file",b"ordinary"),("sample/link",0o777,"link","bin/tool")):
+                        i=tarfile.TarInfo(n);i.mode=mode
+                        if kind=="dir":i.type=tarfile.DIRTYPE;tf.addfile(i)
+                        elif kind=="link":
+                            i.type=tarfile.SYMTYPE;i.linkname="../../outside" if bad=="outside" else "missing" if bad=="unknown-target" else data;tf.addfile(i)
+                        else:i.size=len(data);tf.addfile(i,io.BytesIO(data))
+                    if bad=="bad-parent":
+                        i=tarfile.TarInfo("sample/link/child");i.size=1;i.mode=0o644;tf.addfile(i,io.BytesIO(b"x"))
+                counts={"file":3,"dir":2,"link":1}
+                if bad=="existing":(folder/"installed").mkdir(mode=0o700);(folder/"installed/marker").write_bytes(b"original")
+                if bad=="nonprivate":folder.chmod(0o755)
+                if bad:
+                    with self.assertRaises((j.Blocked,FileExistsError)):j.install_signed_tree(a,folder,root="sample",expected_counts=counts)
+                    if bad=="existing":self.assertEqual((folder/"installed/marker").read_bytes(),b"original")
+                    else:self.assertFalse((folder/"installed").exists())
+                else:
+                    old_umask=os.umask(0o077)
+                    try:home=j.install_signed_tree(a,folder,root="sample",expected_counts=counts)
+                    finally:os.umask(old_umask)
+                    self.assertEqual(j.verify_tree(a,home,"sample"),counts)
+                    self.assertEqual([stat.S_IMODE((home/n).lstat().st_mode) for n in (".","bin","bin/tool","read-only","ordinary")],[0o755,0o755,0o755,0o444,0o644])
+                    self.assertEqual(os.readlink(home/"link"),"bin/tool")
+                    self.assertEqual(stat.S_IMODE((folder/"installed").stat().st_mode),0o700)
+                    with self.assertRaises(FileExistsError):j.install_signed_tree(a,folder,root="sample",expected_counts=counts)
+                    (home/"ordinary").write_bytes(b"modified")
+                    with self.assertRaises(j.Blocked):j.verify_tree(a,home,"sample")
+    @unittest.skipUnless(os.name=="posix","requires real POSIX runner-owned files")
+    def test_publish_only_expected_workflow_files(self):
         with tempfile.TemporaryDirectory() as t:
-            base=pathlib.Path(t).resolve();cache=base/"cache";cache.mkdir()
-            home=cache/"Java_jdkfile_jdk"/"21.0.13-100000002.0.LTS"/"x64";home.mkdir(parents=True);(home/"bin").mkdir();(home/"bin/tool").write_bytes(b"synthetic")
-            archive=base/"signed-structure.tar.gz"
-            with tarfile.open(archive,"w:gz") as tf:
-                for rel,mode in ((".",0o755),("bin",0o755),("bin/tool",0o644)):
-                    p=home/rel;p.chmod(mode);i=tarfile.TarInfo("sample" if rel=="." else "sample/"+rel);i.mode=mode
-                    if p.is_dir():i.type=tarfile.DIRTYPE;tf.addfile(i)
-                    else:i.size=p.stat().st_size;tf.addfile(i,io.BytesIO(p.read_bytes()))
-            counts={"file":1,"dir":2,"link":0}
-            for mode in (0o755,0o775,0o2755,0o2775):
-                home.chmod(mode)
-                if mode!=0o755:
-                    with self.assertRaises(j.Blocked):j.verify_tree(archive,home,"sample")
-                self.assertEqual(j.normalize_toolcache_root(archive,home,cache,root="sample",expected_counts=counts),counts)
-                self.assertEqual(stat.S_IMODE(home.stat().st_mode),0o755)
-                self.assertEqual(stat.S_IMODE((home/"bin").stat().st_mode),0o755)
-                self.assertEqual(stat.S_IMODE((home/"bin/tool").stat().st_mode),0o644)
-            for condition in ("unsafe-root","child-mode","content","wrong-home","symlink-home","wrong-owner"):
-                home.chmod(0o777 if condition=="unsafe-root" else 0o775)
-                if condition=="child-mode":(home/"bin").chmod(0o777)
-                if condition=="content":(home/"bin/tool").write_bytes(b"modified!")
-                try:
-                    selected=home
-                    if condition=="wrong-home":selected=home/"bin"
-                    if condition=="symlink-home":
-                        moved=home.with_name("moved");home.rename(moved);home.symlink_to(moved,target_is_directory=True)
-                    with patch.object(j.os,"geteuid",return_value=(home.stat().st_uid+1 if condition=="wrong-owner" else os.geteuid())):
-                        with self.assertRaises(j.Blocked):j.normalize_toolcache_root(archive,selected,cache,root="sample",expected_counts=counts)
-                    self.assertEqual(stat.S_IMODE(home.stat().st_mode),0o777 if condition=="unsafe-root" else 0o775)
-                finally:
-                    if condition=="symlink-home":home.unlink();moved.rename(home)
-                    (home/"bin").chmod(0o755);(home/"bin/tool").write_bytes(b"synthetic");(home/"bin/tool").chmod(0o644)
+            base=pathlib.Path(t).resolve();home=base/"jdk";home.mkdir();env=base/"env";pa=base/"path";env.touch();pa.touch()
+            with patch.dict(os.environ,{"GITHUB_ENV":str(env),"GITHUB_PATH":str(pa)}):j.publish_runner_paths(home,base)
+            self.assertEqual(env.read_text(),f"JAVA_HOME={home}\nJAVA_HOME_21_X64={home}\n");self.assertEqual(pa.read_text(),f"{home/'bin'}\n")
+            link=base/"link";link.symlink_to(env)
+            with patch.dict(os.environ,{"GITHUB_ENV":str(link),"GITHUB_PATH":str(pa)}):
+                with self.assertRaises(j.Blocked):j.publish_runner_paths(home,base)
 if __name__=="__main__":unittest.main()
