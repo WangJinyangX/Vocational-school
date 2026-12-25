@@ -21,27 +21,43 @@ Actual build inputs are pinned in the [API Dockerfile](../deploy/Dockerfile.api)
 - Non-root PostgreSQL 16.16 official upstream source, built with SSL, ICU and system time-zone data; actual upstream regression suite and runtime identity are documented.
 - Node 24.24.0 Alpine web builder; Nginx 1.30.9 Alpine 3.24 slim with maintained signed package updates.
 
-See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [actual version acceptance](releases/v1.0.0.md).
+See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [v1.0.1 actual acceptance](releases/v1.0.1.md).
 
-## Formal release acquisition
+## Published release acquisition
 
-The independent [v1.0.0 Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.0) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public and independently verified. For a fresh deployment use the matching v1.0.0 source and a local Compose override that pins the actual published manifest digests, rather than rebuilding:
+The independent [v1.0.1 Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public and independently verified. For a fresh deployment use the matching v1.0.1 source (`8499ffe`) and a local Compose override that pins the actual published manifest digests, rather than rebuilding. Check the Release page for the current formal release marking; [v1.0.0](releases/v1.0.0.md) is a separate historical release, not a substitute for the v1.0.1 image digests.
 
 ```yaml
 services:
   api:
-    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:8dd5be87c0b84dcba9fe3d9e48c99c8bedb6415c6376a96767eac3a54de705fe
+    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:53dcc478a41d35a081514e7c1b24b5fd1e0432babab7fd9076c4ff53a787fdf1
     pull_policy: never
   web:
-    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:c7a3d3ed68c9c100097e41db3a7d7358fccbf6ef8bf687ae3fa82a7ab03ac36d
+    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:6a67486364f83aa19f959ba74f93f3a776f55e74c9daee5024ec523b79b29515
     pull_policy: never
   db:
-    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:179b1a77f38e3075173aaa5cc496019cd5cf8246621f540ff7ce27e7a86aec1f
+    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:196c03aba9cfb87b15c11912bb2141404088967661c8e710afbd1227173078bc
     pull_policy: never
 ```
 
-Save as a local `compose.release.yaml` alongside the v1.0.0 Compose file, copy its environment example, configure unique strong local credentials, then pull each of the three exact digest references above with `docker pull <full-digest-reference>` followed by `docker compose -f compose.yaml -f compose.release.yaml up -d --no-build --pull never --wait`. Remove one-time bootstrap values after provisioning. For an existing local project, back up and independently restore before any upgrade. The v1.0.1 candidate must publish its own verified image identities; do not use these v1.0.0 digests as substitutes.
+Save as a local `compose.release.yaml` alongside the **v1.0.1** Compose file, copy its environment example to `.env`, and configure unique strong local credentials. First pull the three exact digest references, then start without rebuilding:
 
+```powershell
+docker pull ghcr.io/wangjinyangx/vocational-school-api@sha256:53dcc478a41d35a081514e7c1b24b5fd1e0432babab7fd9076c4ff53a787fdf1
+docker pull ghcr.io/wangjinyangx/vocational-school-web@sha256:6a67486364f83aa19f959ba74f93f3a776f55e74c9daee5024ec523b79b29515
+docker pull ghcr.io/wangjinyangx/vocational-school-db@sha256:196c03aba9cfb87b15c11912bb2141404088967661c8e710afbd1227173078bc
+docker compose -f compose.yaml -f compose.release.yaml config --quiet
+docker compose -f compose.yaml -f compose.release.yaml up -d --no-build --pull never --wait
+```
+
+Access `http://127.0.0.1:18174`. Remove the one-time bootstrap settings after successful provisioning, and use the same two Compose files for later stops and direct starts:
+
+```powershell
+docker compose -f compose.yaml -f compose.release.yaml stop
+docker compose -f compose.yaml -f compose.release.yaml start --wait
+```
+
+For an existing local project, first back up and independently restore the current data, then verify exact identities and data compatibility before using the new image references. Do not initialize an existing data volume as a fresh installation.
 
 ## Backup, restore, upgrading
 
@@ -50,6 +66,6 @@ Save as a local `compose.release.yaml` alongside the v1.0.0 Compose file, copy i
 3. Prepare a **new** separate restore project and volumes, initialize database roles and restore with the matching database tool version; restore media into the actual `/var/lib/vocschool/media` mount with the app UID/GID and permissions. Verify all relevant table counts/fingerprints and file sizes/hashes against DB metadata.
 4. Start the restored application with the matching version; check access permissions, readback, media playback and history. Keep the original volumes until the new environment is independently verified. Do not silently substitute a blank setup for migration of existing records.
 
-The formal v1.0.0 actual published images passed independent fresh installation, 39-table synthetic recovery and separate private real-data transfer/recovery verification. Individual real-user credentials were not used by the acceptance agent. No automatic older-project migration is provided. Existing data requires a separate explicitly authorized, verified export and compatibility plan.
+The v1.0.1 actual published images passed independent anonymous fresh installation, 40-table/13-migration synthetic recovery, the separate privately restored-copy upgrade, and the actual existing local daily upgrade with two normal direct starts. All existing business-table and private media fingerprints were verified, and the daily service remained healthy running. No real user password or recovery code was used in acceptance. The earlier v1.0.0 private migration was separately tested. No automatic older-project migration is provided; existing data requires an explicitly authorized verified export and compatibility plan.
 
 For security scanning, [scripts/scan-candidate.ps1](../scripts/scan-candidate.ps1) requires the independent current official Trivy DB and Java DB, exact four file hashes, validity and a separate candidate project. It scans clean source and actual image archives with no Docker socket inside the scanner. Do not borrow another project's cache, relax severities or remove package metadata.

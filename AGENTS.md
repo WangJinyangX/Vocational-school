@@ -23,4 +23,4 @@
 - 运行入口是根目录 `compose.yaml`，构建配方是 `deploy/Dockerfile.api`、`deploy/Dockerfile.db`、`web/Dockerfile`。从新检出复制 `.env.example` 并生成独立强密码；`docker compose config --quiet`、设置 `SOURCE_REVISION` 为精确 Git SHA、`docker compose build`、`docker compose up -d --no-build --wait`。Web 默认仅 `127.0.0.1:18174`，API/DB 私有网络和非 root 运行边界不得随意放开。
 - 停机使用 `docker compose stop` 保留业务数据。禁止对保留环境运行 `down -v` 或全局 Docker 清理；独立恢复、迁移和资源移除需明确项目、卷、镜像、数据范围并实际验证。
 - 正式发行必须绑定精确 Git commit/tag、实际三镜像 OCI 身份/摘要、完整适用原许可证与对应源、全级安全扫描及独立真实业务与恢复证据。公开源和第三方材料实际可取得后才允许分发对应运行镜像；公开 Registry/Release 的匿名获取和实际安装是另外的门禁，不得以本地通过或替代重构镜像冒称。
-- 当前公共说明需按实际状态更新 [README](README.md)、[正式版本验收](docs/releases/v1.0.0.md)和[补丁候选验收](docs/releases/v1.0.1.md)、[本地测试](docs/local-development.md)、[容器交付](docs/container-delivery.md) 及必要架构/许可文档。历史验收记录不得伪造、覆盖或冒充新制品。普通说明更新不改变既有正式 tag 或实际发布镜像。
+- 当前公共说明需按实际状态更新 [README](README.md)、[正式版本验收](docs/releases/v1.0.0.md)和[v1.0.1 验收](docs/releases/v1.0.1.md)、[本地测试](docs/local-development.md)、[容器交付](docs/container-delivery.md) 及必要架构/许可文档。历史验收记录不得伪造、覆盖或冒充新制品。普通说明更新不改变既有正式 tag 或实际发布镜像。

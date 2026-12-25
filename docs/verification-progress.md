@@ -1,6 +1,12 @@
 # Verification history
 
-The previous actual v1.0.0 business candidate S (5e7cd33) and scope-limited results are summarized in [v1.0.0 acceptance](releases/v1.0.0.md): backend 10/10, its exact images, real browser/media/24-table recovery and full scanner. The subsequent source checkpoint 94c1bba has actually passed 23/23 PostgreSQL synthetic tests (12 migrations, 39 tables), strict Vue build and separate actual synthetic converter transaction/rejection tests. Current final OCI, complete browser, recovery and security acceptance, real private data migration, public distribution and daily deployment remain separate pending gates. Older checkpoints are preserved as history, not used as substitutes for current results.
+## v1.0.1 verified public delivery and local acceptance
+
+The exact source `8499ffe` and its reviewed three-image R3 candidate passed 28/28 complete persistent tests, two real synthetic browser workflows, official source/actual-image security scans, corresponding-source and actual image identity checks. Source-first anonymous acquisition, actual registry promotion without rebuilding, anonymous Docker pulls, Windows Docker Desktop fresh installation and 40-table/13-migration synthetic restore succeeded. The privately authorized independent restored copy and actual daily instance were then upgraded and verified against their existing real data and media, followed by two normal stop/start rounds and final running state. The public Release page carries current version status; see [v1.0.1 acceptance](releases/v1.0.1.md). No personal identity verification or real account reset was performed. Private data, backups and actual private media are not published.
+
+## Earlier v1.0.0 development checkpoints
+
+The earlier actual v1.0.0 candidate S (5e7cd33) and scope-limited results are summarized in [v1.0.0 acceptance](releases/v1.0.0.md): backend 10/10, its exact images, real browser/media/24-table recovery and full scanner. At the subsequent development checkpoint 94c1bba, 23/23 PostgreSQL synthetic tests (12 migrations, 39 tables), strict Vue build and separate actual synthetic converter transaction/rejection tests had passed; other gates were still pending at that checkpoint. The eventual actual v1.0.0 release is documented separately. Older checkpoints are preserved as history, not used as substitutes for current results.
 
 ## Historical checkpoint
 
