@@ -36,11 +36,16 @@ jobs:
         with:
           path: Vocational-school-independent
           persist-credentials: false
+      - name: Verify exact official Temurin archive
+        run: python3 scripts/ci-verified-jdk.py download
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
-          distribution: temurin
-          java-version: "21"
-          check-latest: true
+          distribution: jdkfile
+          java-version: "21.0.13+100000002.0.LTS"
+          architecture: x64
+          jdk-file: ${{ runner.temp }}/vocschool-temurin-21.0.13.1+2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz
+      - name: Verify installed JDK matches signed archive
+        run: python3 scripts/ci-verified-jdk.py verify-installed
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "24.24.0"
@@ -117,11 +122,16 @@ jobs:
         with:
           path: Vocational-school-independent
           persist-credentials: false
+      - name: Verify exact official Temurin archive
+        run: python3 scripts/ci-verified-jdk.py download
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
-          distribution: temurin
-          java-version: "21"
-          check-latest: true
+          distribution: jdkfile
+          java-version: "21.0.13+100000002.0.LTS"
+          architecture: x64
+          jdk-file: ${{ runner.temp }}/vocschool-temurin-21.0.13.1+2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz
+      - name: Verify installed JDK matches signed archive
+        run: python3 scripts/ci-verified-jdk.py verify-installed
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "24.24.0"
