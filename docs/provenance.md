@@ -15,4 +15,4 @@ Declared dependencies use official public registries and fixed versions. Spring 
 
 The actual container candidate uses signed official Alpine package repos, pinned base indexes and verified upstream FFmpeg 9.1/PostgreSQL16.16 source builds. The complete runtime package/native binary correspondence and legally applicable license/NOTICE and source archive must accompany the actual public image delivery. The source checkout itself contains no third-party binary or course content. The local test fixture generator and browser are not part of release runtime images.
 
-For exact current candidate identities and verified business boundaries see [v1.0.0 acceptance](releases/v1.0.0.md); for original component source/license references and formal distribution obligations see [third-party notices](../THIRD_PARTY_NOTICES.md).
+For exact formal identities and verified business boundaries see [v1.0.0 acceptance](releases/v1.0.0.md) and for the subsequent candidate see [v1.0.1](releases/v1.0.1.md); for original component source/license references and formal distribution obligations see [third-party notices](../THIRD_PARTY_NOTICES.md).
