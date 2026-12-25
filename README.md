@@ -1,26 +1,36 @@
 # 职学堂 · Vocational-school
 
-一个面向职业技能课程和班级教学的原创全栈项目。学生可以发现课程、试学和学习；教师可以管理自己负责的课程及班级；管理员负责账号、课程审核与运营。项目重点是课程版本、学习权益和教务记录的完整业务闭环，而不是实际收款或已有教育资源的复制。
+[![CI](https://github.com/WangJinyangX/Vocational-school/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/WangJinyangX/Vocational-school/actions/workflows/verify.yml)
+[![Release](https://img.shields.io/github/v/release/WangJinyangX/Vocational-school)](https://github.com/WangJinyangX/Vocational-school/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**v1.0.1 已公开源码及三个实际验收通过的镜像**，源提交 `8499ffe`，新增[管理员辅助密码恢复](docs/password-recovery.md)。从 [v1.0.1 Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1) 获取源码、第三方对应源、校验与运行附件；[Packages](https://github.com/WangJinyangX/Vocational-school/packages) 提供对应 API、Web、DB。源码先行公开、匿名取得和本机验收均已完成；发行标记以 Release 页面为准。[历史 v1.0.0](docs/releases/v1.0.0.md) 及其源提交 `2dd614b` 保留独立记录。
+职学堂是面向职业技能课程和班级教学的原创全栈应用。学生可发现课程、试学、购买学习权益并完成教务任务；教师负责课程与班级，管理员审核课程与管理账号。系统在课程版本、学习权益和教学记录之间保留一致的业务关系，让课程修改、退款、班级调整及成绩发布不会随意改变已记录的学习历史。
+
+**推荐 [v1.0.1 正式版](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1)**（源提交 `8499ffe`）。源码、对应第三方材料及三个实际通过验收的 [GHCR 镜像](https://github.com/WangJinyangX/Vocational-school/packages) 已公开；安装不需要真实支付、邮件、短信或外部 AI 账号。
 
 ## 核心功能
 
-| 角色 | 已实现的主要流程 |
+| 角色 | 主要流程 |
 | --- | --- |
-| 学生 | 注册登录、分类和搜索、试看、模拟购买/退款、授权课程、学习进度与笔记、班级作业、考试和已发布成绩 |
-| 教师 | 课程草稿与小节、私有视频处理、提交审核、班级成员与转班、布置/延长/撤销作业、考试多题编制和评分、课堂问答 |
-| 管理员 | 账号启停、分类与课程审核发布/撤回、订单与运营汇总、合成通知处理 |
+| 学生 | 注册登录、课程检索和独立试看、模拟购买/退款、授权课程、学习进度与笔记、作业、考试及已发布成绩 |
+| 教师 | 课程草稿、小节与媒体处理、提交审核、班级成员和转班、布置/延长/撤销作业、考试编制和评分、课堂答疑 |
+| 管理员 | 账号启停、课程分类、审核发布/撤回、订单与运营汇总、管理员辅助密码恢复及模拟通知处理 |
 
-课程发布后由独立发布快照支持学习；订单和班级授予的权益分别记录，避免取消一种来源时误撤另一种有效权益；服务端检查每一次受保护的学习和教务操作。模拟支付与通知不连接真实服务。视频只使用获授权内容，仓库不附带旧课程、视频、教学资料或真实账号。独立课程考试、答疑和经授权的历史权益/记录可兼容本地私有迁入；历史未知题型不自动续考或编造分数，缺失试看不替换为完整视频。详见[历史数据兼容边界](docs/legacy-data-compatibility.md)。
+课程审核通过后生成独立发布快照；订单和班级分别授予权益，避免撤销一种来源时误撤另一种有效权益。学习、媒体、教务等请求的权限由服务端校验。独立课程考试、答疑及经授权的历史记录兼容本地私有迁入；未知历史题型不自动续考或编造分数，缺失试看也不以完整视频替代。[历史数据兼容边界](docs/legacy-data-compatibility.md)
 
-### 登录、注册与密码恢复
+## 实际验收中的三角色流程
 
-- 已有账号：使用原用户名（区分大小写）或已迁入账号的原手机号和原密码登录。登录密码不要求满足新密码策略；匿名页面初始会话探测不是登录故障。
-- 新学生账号：选择“创建学生账号”，账号由3–80位小写字母、数字、下划线、点或横线组成，首位为小写字母或数字；新密码至少12字符且UTF-8不超过72字节。合法学生自主注册不需要管理员邀请。
-- v1.0.0 只有登录后的修改密码入口；v1.0.1 新增[管理员辅助密码恢复](docs/password-recovery.md)，必须先通过已有可信方式人工核验身份，不会发送短信或邮件，未验证手机号不能作为重置凭证。没有可信且可正常登录的管理员时，不具备自助重置条件。
+正式 v1.0.1 镜像的独立浏览器测试使用合成账号、原创合成视频和隔离数据库，真实执行了两项完整旅程，而非仅做页面渲染：
 
-## 架构
+1. 教师建立课程草稿、上传合成视频并送审；管理员审核发布，学生随后才能在目录检索已发布课程。
+2. 学生试播独立试看、创建模拟订单和模拟支付，观看授权视频、记录笔记和学习进度，验证退款后的权益变化；班级流程继续覆盖作业、考核、教师评分与成绩发布，学生查看结果。
+3. 独立的密码恢复场景通过管理员辅助流程为合成用户恢复登录。真实身份的确认仍由可信人工流程负责，不自动发送短信或邮件。
+
+[三角色浏览器场景](web/e2e/learning.spec.ts) · [密码恢复场景](web/e2e/password-recovery.spec.ts) · [正式验收](docs/releases/v1.0.1.md)
+
+仓库不提供真实学生档案、原课程、教学视频或涉及私人资料的截图。
+
+## 架构与工程结构
 
 ```mermaid
 flowchart LR
@@ -30,42 +40,124 @@ flowchart LR
     A --> M["私有媒体卷 · FFmpeg / FFprobe"]
 ```
 
-- 后端：Java 21、Spring Boot 4.2.1、Spring Security、Flyway、PostgreSQL 16.16。
-- 前端：Vue 3.5、TypeScript 5.9、Vite 8，三角色响应式界面。
-- 媒体：私有文件和数据库摘要，固定受控的 FFmpeg 9.1 处理参数，完整视频和独立较短试看视频；可选首音轨转换为 AAC，无音轨输入仍可使用。
-- 运行：三个 Compose 服务、独立数据库/媒体卷、内部 API/数据库网络，默认只对本机环回开放 Web。
+- Java 21、Spring Boot 4.2.1、Spring Security、Flyway 与 PostgreSQL 16.16。
+- Vue 3.5、TypeScript 5.9、Vite 8，三角色响应式页面。
+- FFmpeg 9.1 私有媒体处理，完整视频和独立较短的试看视频；可选首音轨转换为 AAC，无音轨输入仍可使用。
+- Compose 运行三个服务、两个持久卷。数据库和 API 在内部网络中，Web 默认仅绑定本机环回。
 
 | 路径 | 职责 |
 | --- | --- |
-| [src/main/java/dev/vocschool](src/main/java/dev/vocschool) | identity、catalog、commerce、learning、media、teaching、operations、assessment、history 服务端模块 |
-| [src/main/resources/db/migration](src/main/resources/db/migration) | 13 个数据库迁移 |
-| [web/src](web/src) | 三角色页面与 API 客户端 |
-| [compose.yaml](compose.yaml)、[deploy](deploy)、[web/Dockerfile](web/Dockerfile) | 独立本地编排及实际 API/DB/Web 镜像构建 |
-| [src/test](src/test)、[web/e2e](web/e2e)、[scripts](scripts) | 独立持久化、并发、媒体和浏览器测试及安全审计 |
+| [src/main/java/dev/vocschool](src/main/java/dev/vocschool) | 身份、课程、交易、学习、媒体、教务、考试、历史及运营模块 |
+| [src/main/resources/db/migration](src/main/resources/db/migration) | 13 个 Flyway 数据库迁移 |
+| [web/src](web/src) | 三角色前端页面与 API 客户端 |
+| [compose.yaml](compose.yaml)、[deploy](deploy)、[web/Dockerfile](web/Dockerfile) | Compose 与固定构建输入的 DB/API/Web 镜像 |
+| [src/test](src/test)、[web/e2e](web/e2e)、[scripts](scripts) | 持久化、业务并发、媒体、浏览器及分发验收 |
 
-## 从源码快速开始
+[模块责任与独立评审](docs/responsibilities.md) · [开发与测试](docs/local-development.md)
 
-需要 Docker Engine、Compose v2、能访问 Docker Hub 及固定公共软件依赖的网络。已验证平台为 Linux amd64 容器（Windows Docker Desktop 宿主）。不需要真实支付、邮件、短信或外部 AI 账号。
+## 从正式镜像快速开始
 
-在**新独立项目目录**中（Windows PowerShell）：
+适用于从零体验已验收的 v1.0.1。需要 Git、PowerShell 7、Docker Engine 和 Compose，已验证平台为 Windows Docker Desktop 上的 Linux/amd64 容器。首次需要访问 GitHub 与 GHCR。三个正式组件均可匿名拉取，无须登录，也无需在宿主安装 Java、Maven、PostgreSQL、Node 或 FFmpeg。
+
+以下示例为独立演示项目 `vocschool-release-demo`，使用端口 `28174`，不连接已有数据库或媒体卷。确认端口和项目名可用。
+
+### 1. 获取同版源码并配置
+
+在新的父目录执行：
 
 ```powershell
-Copy-Item .env.example .env
-# 编辑 .env，生成独立强密码及初始管理员账号
-docker compose config --quiet
-$env:SOURCE_REVISION = (git rev-parse HEAD)
-docker compose build
-docker compose up -d --no-build --wait
+git clone --depth 1 --branch v1.0.1 https://github.com/WangJinyangX/Vocational-school.git Vocational-school-v1.0.1-demo
+if ($LASTEXITCODE -ne 0) { throw '无法取得正式版本源码。' }
+Set-Location Vocational-school-v1.0.1-demo
+if (Test-Path -LiteralPath .env) { throw '配置已存在，请保留原配置。' }
+Copy-Item .env.example .env -ErrorAction Stop
 ```
 
-访问 `http://127.0.0.1:18174`，使用自己配置的初始管理员登录。管理员创建教师账号，学生可自行注册。初始管理员建立后删除 `.env` 中的 bootstrap 两项并仅重启 API。不要复用原有业务数据库或上传未经授权的材料。
+编辑本机 `.env`：为 `PG_ADMIN_PASSWORD` 和 `PG_APP_PASSWORD` 分别设置独立的强随机密码；为 `BOOTSTRAP_ADMIN_USERNAME`、`BOOTSTRAP_ADMIN_PASSWORD` 设置自己的初始管理员账号和强密码（至少 12 字符、UTF-8 不超过 72 字节），并将 `WEB_PORT` 设为 `28174`。凭据仅在本机配置，限制文件访问权限，不提交 Git。不要在宿主环境覆盖所选 .env 中的同名配置。
 
-停机使用 `docker compose stop`，保留数据库和媒体卷。**不要执行 `down -v` 删除业务数据。** [容器安装、预构建镜像、备份与恢复](docs/container-delivery.md) · [宿主开发与测试](docs/local-development.md)
+### 2. 固定实际发布的三个镜像
+
+以下三个不可变摘要来自 [v1.0.1 正式验收及 Release](docs/releases/v1.0.1.md#actual-published-images)，从 `v1.0.1` 源码检出根目录创建仅供本地使用的覆盖文件：
+
+```powershell
+$override = @'
+services:
+  api:
+    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:53dcc478a41d35a081514e7c1b24b5fd1e0432babab7fd9076c4ff53a787fdf1
+    pull_policy: never
+  web:
+    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:6a67486364f83aa19f959ba74f93f3a776f55e74c9daee5024ec523b79b29515
+    pull_policy: never
+  db:
+    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:196c03aba9cfb87b15c11912bb2141404088967661c8e710afbd1227173078bc
+    pull_policy: never
+'@
+if (Test-Path -LiteralPath .local/compose.release.yaml) { throw '覆盖文件已存在，请沿用已核实的原配置。' }
+New-Item -ItemType Directory -Force -Path .local -ErrorAction Stop | Out-Null
+Set-Content -LiteralPath .local/compose.release.yaml -Value $override -Encoding utf8 -ErrorAction Stop
+```
+
+### 3. 拉取、启动和访问
+
+```powershell
+$composeArgs = @('compose', '--env-file', '.env', '-p', 'vocschool-release-demo', '-f', 'compose.yaml', '-f', '.local/compose.release.yaml')
+docker @composeArgs config --quiet
+if ($LASTEXITCODE -ne 0) { throw '配置检查失败。' }
+$images = @(docker @composeArgs config --images)
+if ($LASTEXITCODE -ne 0 -or $images.Count -ne 3 -or @($images | Where-Object { $_ -notmatch '^ghcr\.io/wangjinyangx/vocational-school-(api|web|db)@sha256:[0-9a-f]{64}$' }).Count) {
+    throw '未解析出三个按摘要固定的正式镜像。'
+}
+foreach ($image in $images) {
+    docker pull $image
+    if ($LASTEXITCODE -ne 0) { throw '正式镜像拉取失败。' }
+}
+docker @composeArgs up -d --no-build --pull never --wait
+if ($LASTEXITCODE -ne 0) { throw '服务未全部就绪。' }
+docker @composeArgs ps
+```
+
+打开 [http://127.0.0.1:28174](http://127.0.0.1:28174)，使用自己配置的初始管理员。管理员创建教师账号，学生可自主注册。演示课程请自行创建原创合成内容；首次启动不包含真实或旧课程资源。
+
+初次确认管理员可以登录后，清空 `.env` 中两个 `BOOTSTRAP_ADMIN_*` 值，再使用相同两份 Compose 文件更新 API（保留数据库和媒体卷）：
+
+```powershell
+docker @composeArgs up -d --no-build --pull never --wait --no-deps --force-recreate api
+if ($LASTEXITCODE -ne 0) { throw 'API 更新后未就绪。' }
+```
+
+### 日常操作
+
+```powershell
+docker @composeArgs ps
+docker @composeArgs logs --tail 100 api web
+docker @composeArgs stop
+docker @composeArgs start --wait
+```
+
+重新打开 PowerShell 时，先回到原检出目录并重新设置同一个 `$composeArgs`。停止不会删除数据；不要执行 `down -v`。已有环境的升级、独立恢复及备份流程见 [容器交付与恢复](docs/container-delivery.md#backup-restore-upgrading)。
+
+## 登录、注册与密码恢复
+
+- 已有账号使用原用户名（区分大小写）或已迁入账号的原手机号、原密码；原密码不要求符合新密码策略。匿名页面首次探测未登录会话不是提交登录失败。
+- 新学生账号由 3–80 位小写字母、数字、下划线、点或横线组成，首位须为小写字母或数字；新密码至少 12 字符且 UTF-8 不超过 72 字节。不需要管理员邀请。
+- v1.0.1 提供 [管理员辅助密码恢复](docs/password-recovery.md)。用户先通过已有可信方式联系管理员核验身份；未验证手机号不是身份恢复凭据。没有可正常登录的可信管理员时，本应用不具备自助重置条件。
 
 ## 真实验收及边界
 
-v1.0.1 的实际源提交 `8499ffe` 独立持久化测试 28/28（零失败、错误、跳过），三角色业务和管理员辅助密码恢复浏览器 2/2。源与三实际候选镜像全级安全扫描无报告的漏洞、秘密或失败配置项（按当时官方扫描数据库）；136 个实际依赖坐标 OSV 核验无受影响项。源码先行公开并匿名完整核验，三公开 OCI 镜像实际匿名拉取、配置及 24 层完整验证。公开镜像在本机独立全新安装及 40 表、13 次迁移、合成媒体恢复均通过；经授权的独立真实恢复副本与原日常同样完成升级，原业务表、原迁移历史和全部已验证的私有媒体保持一致，两轮正常 Compose 直接启停后日常健康运行。新增密码恢复表为空，未实际重置个人账号、付款或发送通知。真实资料和私有证据不随发行包公开。详见 [v1.0.1 验收记录](docs/releases/v1.0.1.md)，以及 [历史 v1.0.0 独立记录](docs/releases/v1.0.0.md)（23/23 持久化、1/1 浏览器及 15 项原有合成登录/注册兼容检查）。
+| v1.0.1 可核验范围 | 实际结果 |
+| --- | --- |
+| 工程与安全 | 28/28 独立持久化测试，无失败、错误、跳过；锁定依赖/Web 构建及四项 CodeQL 适用检查通过；候选源和三镜像全级扫描在当时的实际扫描范围内无报告发现 |
+| 合成业务 | 浏览器 2/2，覆盖三角色业务、媒体试看/播放、模拟退款、学习权益、教务和管理员辅助密码恢复 |
+| 正式交付 | 源码及第三方材料实际匿名核验；三正式镜像匿名取得并核验全部 24 层，独立全新安装通过 |
+| 数据与启停 | 40 表、13 次迁移及 2 个合成媒体文件的独立恢复通过；经授权的私有数据独立恢复副本及实际日常升级中，原业务表、原迁移历史及全部已验证私有媒体保留一致；原验收两轮正常直接启停通过 |
 
-该项目为个人开发和本地演示，默认不提供公网 TLS/生产多副本、支付、实际通知渠道或真实课程内容；学习时间是服务端观察值，不是注意力证明。需要公网部署时应另行设计认证、HTTPS、上传限额、备份与监控等措施。
+这些是对应正式版本的历史实测，不代表现在某台电脑的运行状态，也不代表实际验证了公网部署、真实通知或身份确认。未实际重置个人账号、付款或发送通知；学习时长是服务端观察值，不是注意力证明。公网部署的 HTTPS、限额、备份、监控与生产多副本需要另行设计和验收。详见 [v1.0.1 验收](docs/releases/v1.0.1.md)和 [历史 v1.0.0 验收](docs/releases/v1.0.0.md)。
 
-[架构与责任](docs/responsibilities.md) · [来源记录](docs/provenance.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 自有代码许可](LICENSE) · [第三方材料](THIRD_PARTY_NOTICES.md)
+## 源码开发、部署与参与
+
+- [从源码构建 Docker 镜像](docs/container-delivery.md#source-build-and-first-installation)：需要修改应用或自建制品时使用；不要把当前 main 误认为已发布镜像对应的源码。
+- [宿主开发与独立测试](docs/local-development.md)
+- [备份、恢复与升级](docs/container-delivery.md#backup-restore-upgrading)
+- [来源记录](docs/provenance.md)、[第三方依赖与许可](THIRD_PARTY_NOTICES.md)
+
+[Releases](https://github.com/WangJinyangX/Vocational-school/releases) · [Tags](https://github.com/WangJinyangX/Vocational-school/tags) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md) · [MIT 自有代码许可](LICENSE)
