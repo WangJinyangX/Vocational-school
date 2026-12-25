@@ -1,0 +1,245 @@
+name: Publish reviewed Vocational-school v1.0.1 OCI (fixed)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: vocschool-publish-verified-v1.0.1
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository_id == '1510230919' && github.actor == 'WangJinyangX' && github.triggering_actor == 'WangJinyangX' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Promote only reviewed fixed v1.0.1 actual OCI archives
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          """Fixed owner-only source-first promotion of the already accepted v1.0.1 candidate.
+          The source-first anonymity receipt predates the exact accepted runtime asset; no rebuild or replacement is permitted.
+          """
+          import base64,datetime,gzip,hashlib,io,json,os,pathlib,re,subprocess,sys,tarfile,tempfile,urllib.error,urllib.parse,urllib.request,zipfile
+          P=pathlib.Path;REPO='WangJinyangX/Vocational-school';REPO_ID=1510230919;OWNER='WangJinyangX';S='8499ffe5b0006c5c2e6c40ac6372cda25df050f9';TREE='c325e39e1f4e5ee0b07b5d765edd1723ddd766d1';TAG='v1.0.1';RELEASE_ID=496997209;OLD_RELEASE_ID=496243460;OLD_S='2dd614b45a53dc866bb975cf1fb1e2c3ba2da707';RUNTIME_ASSET_ID=939037563
+          RUNTIME='Vocational-school-v1.0.1-runtime-images.tar.gz';SOURCE_RECEIPT='3be662c8734ad37f44fbcf796638dd8fce53e9b0e85c39a5fe8a906f5009af53';SOURCE_ASSETS={'Vocational-school-v1.0.1-source.zip':(938886907,232267,'7b1ddc741f7b8a6bbed2b9c12b35d3f6237b8bd591c888f24314cac7b52f5b6b'),'Vocational-school-v1.0.1-third-party-sources.zip':(938887649,473221145,'856cf1da04c6f98b05db58ef2808923217fb0e6ff6372b51c24c44ce918a5f93'),'Vocational-school-v1.0.1-release-manifest.json':(938887154,8977,'ac647b9238f82084923e23f6dccbd4deffba7bb7cc202b235e7595a28c7f083b'),'SHA256SUMS-source-first':(938887312,330,'16c4b87659d3aa3036058c2ac544b568d5eb53d298c69658164b06681c6636cc')}
+          SOURCE_RECEIPT_AT='2026-12-25T06:34:40.908073+00:00';SOURCE_RELEASE_PUBLISHED_AT='2026-12-25T06:26:15Z';RUNTIME_CREATED_AT='2026-12-25T06:44:05Z';RUNTIME_UPDATED_AT='2026-12-25T06:49:39Z';SOURCE_ASSET_TIMES={'SHA256SUMS-source-first': ('2026-12-25T06:07:21Z', '2026-12-25T06:07:22Z'), 'Vocational-school-v1.0.1-release-manifest.json': ('2026-12-25T06:07:19Z', '2026-12-25T06:07:20Z'), 'Vocational-school-v1.0.1-source.zip': ('2026-12-25T06:07:16Z', '2026-12-25T06:07:17Z'), 'Vocational-school-v1.0.1-third-party-sources.zip': ('2026-12-25T06:07:26Z', '2026-12-25T06:25:36Z')}
+          RUNTIME_SIZE=147299170;RUNTIME_SHA='4957f240408e9b9fef80c322eb575e72c4636db7a9d22c60c90f968eaa5eaded';CONTROL='1c50c75298897ed3f8fa181d69ccdcf203cd304b';CONTROL_TREE='d493104f7d754e7a76759cdeede6a6bb777f720d';CANDIDATE_RUN=51733139075;CANDIDATE_ARTIFACT=17828218821;CANDIDATE_ZIP_SHA='984689e7dedac9f97954535ba31ec04184f0d4c5007a703ec9902d3070532db7';CANDIDATE_ZIP_BYTES=147341874
+          CI={51726077431:('Independent source verification','push',S,'main'),51726076651:('Push on main','dynamic',S,'main'),CANDIDATE_RUN:('Non-publishing reviewed v1.0.1 candidate R3','push',CONTROL,'ci/candidate-v1.0.1-8499ffe-r3')};SERVICES=('api','web','db');OLD_MANIFESTS={'api':'sha256:8dd5be87c0b84dcba9fe3d9e48c99c8bedb6415c6376a96767eac3a54de705fe','web':'sha256:c7a3d3ed68c9c100097e41db3a7d7358fccbf6ef8bf687ae3fa82a7ab03ac36d','db':'sha256:179b1a77f38e3075173aaa5cc496019cd5cf8246621f540ff7ce27e7a86aec1f'}
+          DIGEST=re.compile(r'^sha256:[0-9a-f]{64}$');SHA=re.compile(r'^[0-9a-f]{64}$');API='https://api.github.com/repos/'+REPO;DL='https://github.com/'+REPO+'/releases/download/'+TAG+'/'
+          ACCEPT='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json';ALLOWED={'api.github.com','github.com','release-assets.githubusercontent.com','objects.githubusercontent.com','github-releases.githubusercontent.com','pkg-containers.githubusercontent.com','ghcr.io'}
+          class Blocked(Exception):pass
+          def req(ok,msg='strict identity gate blocked'):
+              if not ok:raise Blocked(msg)
+          def allowed(u):
+              x=urllib.parse.urlsplit(u);return x.scheme=='https' and x.hostname in ALLOWED and x.username is None and x.password is None and x.port in (None,443)
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,q,fp,code,msg,headers,newurl):
+                  req(allowed(newurl),'official redirect rejected');r=super().redirect_request(q,fp,code,msg,headers,newurl)
+                  if r is not None and urllib.parse.urlsplit(q.full_url).hostname!=urllib.parse.urlsplit(newurl).hostname:r.remove_header('Authorization');r.unredirected_hdrs.pop('Authorization',None)
+                  return r
+          OP=urllib.request.build_opener(SafeRedirect())
+          def opened(url,headers=None):
+              req(allowed(url),'unapproved endpoint');return OP.open(urllib.request.Request(url,headers={'User-Agent':'Vocational-school-v1.0.1-fixed-promotion','Accept-Encoding':'identity',**(headers or {})}),timeout=180)
+          def http_bytes(url,headers=None,limit=5*1024**2):
+              try:r=opened(url,headers)
+              except urllib.error.HTTPError as e:r=e
+              except urllib.error.URLError:raise Blocked('ordinary official HTTPS network error; stop') from None
+              except TimeoutError:raise Blocked('ordinary official HTTPS timeout; stop') from None
+              except Exception:raise Blocked('ordinary official HTTPS transport error; stop') from None
+              with r:
+                  b=r.read(limit+1);req(len(b)<=limit,'official metadata exceeded limit');return r.status,b,dict(r.headers.items())
+          def gh(path):
+              code,b,_=http_bytes(API+path,{'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});req(code==200,f'public GitHub metadata HTTP {code}; stop');return json.loads(b)
+          def hashstream(f):
+              h=hashlib.sha256();n=0
+              for b in iter(lambda:f.read(1024*1024),b''):h.update(b);n+=len(b)
+              return h.hexdigest(),n
+          def pathhash(p):
+              with p.open('rb') as f:return hashstream(f)
+          def tagref(svc,tag=TAG):return 'ghcr.io/wangjinyangx/vocational-school-'+svc+':'+tag
+          def package(svc):return 'wangjinyangx/vocational-school-'+svc
+          def context_guard(env):
+              req(all(env.get(k)==v for k,v in {'GITHUB_ACTIONS':'true','RUNNER_ENVIRONMENT':'github-hosted','RUNNER_OS':'Linux','RUNNER_ARCH':'X64','GITHUB_REPOSITORY':REPO,'GITHUB_REPOSITORY_ID':str(REPO_ID),'GITHUB_EVENT_NAME':'workflow_dispatch','GITHUB_REF':'refs/heads/main','GITHUB_ACTOR':OWNER,'GITHUB_TRIGGERING_ACTOR':OWNER,'GITHUB_RUN_ATTEMPT':'1'}.items()),'fixed owner-only hosted first-attempt main dispatch required')
+          def expected_assets():
+              req(isinstance(RUNTIME_ASSET_ID,int) and RUNTIME_ASSET_ID>0,'actual runtime asset ID not frozen; draft cannot execute');return SOURCE_ASSETS|{RUNTIME:(RUNTIME_ASSET_ID,RUNTIME_SIZE,RUNTIME_SHA)}
+          def instant(text):
+              try:t=datetime.datetime.fromisoformat(text.replace('Z','+00:00'))
+              except Exception:raise Blocked('official UTC timing metadata malformed') from None
+              req(t.tzinfo is not None,'timezone-aware official timing required');return t.astimezone(datetime.timezone.utc)
+          def validate_release(r):
+              checked=instant(SOURCE_RECEIPT_AT);req(r['id']==RELEASE_ID and r['tag_name']==TAG and r['name']=='Vocational-school v1.0.1' and r['draft'] is False and r['prerelease'] is True and instant(r['published_at'])==instant(SOURCE_RELEASE_PUBLISHED_AT)<checked,'wrong exact source-first prerelease or chronology')
+              expected=expected_assets();assets={a['name']:a for a in r['assets']};req(len(r['assets'])==len(expected) and set(assets)==set(expected),'exact source/runtime upload inventory differs')
+              for n,(ident,size,sha) in expected.items():
+                  a=assets[n];req(a['id']==ident and a['size']==size and a['digest']=='sha256:'+sha and a['state']=='uploaded' and a['browser_download_url']==DL+urllib.parse.quote(n),'exact official asset identity differs')
+                  created,updated=instant(a['created_at']),instant(a['updated_at'])
+                  if n==RUNTIME:req(created==instant(RUNTIME_CREATED_AT) and updated==instant(RUNTIME_UPDATED_AT) and checked<created<=updated,'runtime asset does not follow verified anonymous source-first receipt')
+                  else:
+                      t=SOURCE_ASSET_TIMES[n];req(created==instant(t[0]) and updated==instant(t[1]) and created<=updated<checked,'source asset does not match its public identity read before runtime upload')
+              return assets
+          def public_gate():
+              repo=gh('');req(repo['id']==REPO_ID and repo['full_name']==REPO and repo['private'] is False and repo['default_branch']=='main','wrong repository')
+              for ident,(name,event,sha,branch) in CI.items():
+                  a=gh('/actions/runs/'+str(ident));req(a['id']==ident and a['name']==name and a['event']==event and a['head_sha']==sha and a['head_branch']==branch and a['status']=='completed' and a['conclusion']=='success' and a['run_attempt']==1 and a['repository']['id']==REPO_ID,'required exact completed CI differs')
+              a=gh('/actions/artifacts/'+str(CANDIDATE_ARTIFACT));req(a['id']==CANDIDATE_ARTIFACT and a['name']=='validated-container-images' and a['size_in_bytes']==CANDIDATE_ZIP_BYTES and a['digest']=='sha256:'+CANDIDATE_ZIP_SHA and a['expired'] is False and a['workflow_run']['id']==CANDIDATE_RUN and a['workflow_run']['head_sha']==CONTROL and a['workflow_run']['repository_id']==REPO_ID,'actual reviewed candidate artifact identity differs')
+              for tag,sha in ((TAG,S),('v1.0.0',OLD_S)):
+                  q=gh('/git/ref/tags/'+tag);req(q['ref']=='refs/tags/'+tag and q['object']['type']=='commit' and q['object']['sha']==sha,'fixed tag mismatch')
+              c=gh('/git/commits/'+S);req(c['sha']==S and c['tree']['sha']==TREE,'source tree mismatch');q=gh('/git/commits/'+CONTROL);req(q['sha']==CONTROL and q['tree']['sha']==CONTROL_TREE and [v['sha'] for v in q['parents']]==[S],'candidate control tree mismatch')
+              old=gh('/releases/latest');req(old['id']==OLD_RELEASE_ID and old['tag_name']=='v1.0.0' and not old['draft'] and not old['prerelease'],'old formal latest changed')
+              return validate_release(gh('/releases/tags/'+TAG))
+          def download_checked(directory,n,assets):
+              ident,size,sha=expected_assets()[n];path=directory/n;req(not path.exists(),'unexpected existing file')
+              with opened(assets[n]['browser_download_url']) as x,path.open('xb') as f:
+                  req(x.status==200 and int(x.headers.get('Content-Length','0'))==size,'ordinary anonymous asset size status differs');h=hashlib.sha256();count=0
+                  for b in iter(lambda:x.read(1024*1024),b''):count+=len(b);req(count<=size,'anonymous asset oversized');h.update(b);f.write(b)
+              req(count==size and h.hexdigest()==sha,'anonymous full asset SHA differs');return path
+          def verify_source(directory,tree):
+              req(tree['sha']==TREE and not tree['truncated'],'source Git tree unavailable');blobs={x['path']:x['sha'] for x in tree['tree'] if x['type']=='blob'};req(len(blobs)==117,'Git source inventory differs')
+              with zipfile.ZipFile(directory/'Vocational-school-v1.0.1-source.zip') as z:
+                  req(z.testzip() is None,'source ZIP CRC');prefix='Vocational-school-v1.0.1/';files={n[len(prefix):] for n in z.namelist() if not n.endswith('/')};req(files==set(blobs),'source ZIP file inventory differs')
+                  for name,sha in blobs.items():
+                      b=z.read(prefix+name);req(hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==sha,'source ZIP Git bytes differ')
+              manifest=json.loads((directory/'Vocational-school-v1.0.1-release-manifest.json').read_text());req(manifest['sourceCommit']==S and manifest['sourceTree']==TREE and manifest['version']==TAG,'public candidate manifest source differs');req(manifest['runtimeCandidateArchive']['sha256']==RUNTIME_SHA and manifest['runtimeCandidateArchive']['bytes']==RUNTIME_SIZE and manifest['runtimeCandidateArchive']['assetName']==RUNTIME,'public manifest runtime identity differs')
+              for svc in SERVICES:
+                  i=manifest['images'][svc];e=EXPECTED_ARCHIVE[IMAGES[svc]['tag']];req(i['candidateConfig']==e['configSHA256'] and i['candidateManifest']==e['manifestSHA256'] and i['candidateStoredLayerSHA256']==e['storedLayerSHA256'] and i['orderedUncompressedLayerDiffIDs']==e['orderedDiffIDs'] and i['runtimeUser']==IMAGES[svc]['user'] and i['sourceRevision']==S,'public manifest exact image differs')
+              checks={}
+              for line in (directory/'SHA256SUMS-source-first').read_text().splitlines():
+                  sha,name=line.split('  ',1);req(name in SOURCE_ASSETS and name!='SHA256SUMS-source-first' and name not in checks and sha==SOURCE_ASSETS[name][2],'public source checksum differs');checks[name]=sha
+              req(set(checks)==set(SOURCE_ASSETS)-{'SHA256SUMS-source-first'},'source checksum coverage differs')
+              with zipfile.ZipFile(directory/'Vocational-school-v1.0.1-third-party-sources.zip') as z:
+                  req(z.testzip() is None,'corresponding source ZIP CRC');idx=json.load(z.open('SOURCE-CORRESPONDENCE.json'));req(idx['sourceCommit']==S and idx['version']=='1.0.1' and idx['images']=={svc:EXPECTED_ARCHIVE[IMAGES[svc]['tag']]['configSHA256'] for svc in SERVICES} and len(idx['files'])==176,'source index identity differs');req(len(z.namelist())==177 and set(z.namelist())=={'SOURCE-CORRESPONDENCE.json',*[x['archivePath'] for x in idx['files']]},'source index member inventory differs')
+                  for x in idx['files']:
+                      with z.open(x['archivePath']) as f:sha,n=hashstream(f)
+                      req(sha==x['sha256'] and n==x['bytes'],'exact corresponding source bytes differ')
+              return manifest
+
+          IMAGES=json.loads('{"api":{"id":"sha256:ebb7fb57c62432f7f544e93ff18a779b32ec62378f9305a590c3d32c16e0a9e0","layers":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:de38a2a5c0455a6454129edce89b4ab601f28eecd72e0462256346f69ce14ecc","sha256:3d9550e3f1c34d7a24562f1ebc2442df58aeaf7c63a35806fd36f1036553bb12","sha256:602d68dacc4350fd99810d2b341228bdd0bbe6c6af147f2aee8019d0968a5d58","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"],"revision":"8499ffe5b0006c5c2e6c40ac6372cda25df050f9","tag":"vocschool-independent-candidate-202612258499-api:latest","user":"10001:10001","version":"1.0.1"},"db":{"id":"sha256:1c1f0e26a7425e993132b41c1a9945c10444d70872fac92acb2848e83ff69524","layers":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:56f8482bf2dbf5eaa36fa6626ddefcf1e0004a213ebc531785780b6b3b42b9ff","sha256:6b7f9f556bffa12ef14b63dba46b7b8193f29ec1425ffbb7ad4f1e587ab35e23","sha256:8aa0220be502395f7623b9beba74a3683ec2737a726be1ec27381dda9832ecb7","sha256:446eabeb34198d0000ed66dea9a4eae1bedc49ad869abedee22c51ba05ef0626","sha256:a3cc0fdf2b342b378f38c8506d0ee5302d88994fac9be3dc1c734e987adb8e7f","sha256:b5bd462055fbb14828ef6dae3fc6752b83e9c3d99b9820feba6e9325591ecf53","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"],"revision":"8499ffe5b0006c5c2e6c40ac6372cda25df050f9","tag":"vocschool-independent-candidate-202612258499-db:latest","user":"70:70","version":"1.0.1"},"web":{"id":"sha256:a0e3da996daeacf28cb42078a368f58fe00e9d64d57741cc2bde065e9c3b4ae6","layers":["sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064","sha256:7afe5194397259cd3aa9936415667f54c125e28a64fd17dd59d1ea4663fa5d97","sha256:fb4eeab0813d51496dc1bcfaf898de32864527993a44e2f1fba9b23d5a6cb00b","sha256:e5f074e6c5f71d390809b84370187f0ecccd557344e4b92769f1f2b9a7cf80a3","sha256:0adef21feb58d084d08edc797e7cebdb9f88b17657086e500035c25035241db4","sha256:182e0545671103b1b3f6655386efb7a83414b78a2c381b049590e703fcece80e","sha256:e9e58b736279395d00047bd82467e0323edc99e5e7bea9be8f1aa65172d07b2b","sha256:423793f2a8d4e3d88d62b89b9f786bcc1c999cd0b31aca92f761612c600935e1","sha256:13973194ef66b82d62c065ed97c1a378c9a013cbbbf444581e5bc7d14f05db74","sha256:631066a86028c4ee23092d8c84fc09372788e7681f9aad46c1d3db718b5a283f"],"revision":"8499ffe5b0006c5c2e6c40ac6372cda25df050f9","tag":"vocschool-independent-candidate-202612258499-web:latest","user":"nginx","version":"1.0.1"}}')
+          EXPECTED_ARCHIVE=json.loads('{"vocschool-independent-candidate-202612258499-api:latest":{"configSHA256":"sha256:ebb7fb57c62432f7f544e93ff18a779b32ec62378f9305a590c3d32c16e0a9e0","engineId":"sha256:ebb7fb57c62432f7f544e93ff18a779b32ec62378f9305a590c3d32c16e0a9e0","manifestSHA256":"sha256:939bfe3b27ab0d397a43f21258b5f1debf728f46a341a944f68639a9a075c543","orderedDiffIDs":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:de38a2a5c0455a6454129edce89b4ab601f28eecd72e0462256346f69ce14ecc","sha256:3d9550e3f1c34d7a24562f1ebc2442df58aeaf7c63a35806fd36f1036553bb12","sha256:602d68dacc4350fd99810d2b341228bdd0bbe6c6af147f2aee8019d0968a5d58","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"],"storedLayerSHA256":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:de38a2a5c0455a6454129edce89b4ab601f28eecd72e0462256346f69ce14ecc","sha256:3d9550e3f1c34d7a24562f1ebc2442df58aeaf7c63a35806fd36f1036553bb12","sha256:602d68dacc4350fd99810d2b341228bdd0bbe6c6af147f2aee8019d0968a5d58","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"]},"vocschool-independent-candidate-202612258499-db:latest":{"configSHA256":"sha256:1c1f0e26a7425e993132b41c1a9945c10444d70872fac92acb2848e83ff69524","engineId":"sha256:1c1f0e26a7425e993132b41c1a9945c10444d70872fac92acb2848e83ff69524","manifestSHA256":"sha256:4dba249b103b5de734ff5c574ac1a7336e87ab5e8a30de82e40de2b7a2bec086","orderedDiffIDs":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:56f8482bf2dbf5eaa36fa6626ddefcf1e0004a213ebc531785780b6b3b42b9ff","sha256:6b7f9f556bffa12ef14b63dba46b7b8193f29ec1425ffbb7ad4f1e587ab35e23","sha256:8aa0220be502395f7623b9beba74a3683ec2737a726be1ec27381dda9832ecb7","sha256:446eabeb34198d0000ed66dea9a4eae1bedc49ad869abedee22c51ba05ef0626","sha256:a3cc0fdf2b342b378f38c8506d0ee5302d88994fac9be3dc1c734e987adb8e7f","sha256:b5bd462055fbb14828ef6dae3fc6752b83e9c3d99b9820feba6e9325591ecf53","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"],"storedLayerSHA256":["sha256:192ef72f2d77ba1ab2ecf129e48326122398b53a3b67f8b5301e97c807a02eb3","sha256:56f8482bf2dbf5eaa36fa6626ddefcf1e0004a213ebc531785780b6b3b42b9ff","sha256:6b7f9f556bffa12ef14b63dba46b7b8193f29ec1425ffbb7ad4f1e587ab35e23","sha256:8aa0220be502395f7623b9beba74a3683ec2737a726be1ec27381dda9832ecb7","sha256:446eabeb34198d0000ed66dea9a4eae1bedc49ad869abedee22c51ba05ef0626","sha256:a3cc0fdf2b342b378f38c8506d0ee5302d88994fac9be3dc1c734e987adb8e7f","sha256:b5bd462055fbb14828ef6dae3fc6752b83e9c3d99b9820feba6e9325591ecf53","sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"]},"vocschool-independent-candidate-202612258499-web:latest":{"configSHA256":"sha256:a0e3da996daeacf28cb42078a368f58fe00e9d64d57741cc2bde065e9c3b4ae6","engineId":"sha256:a0e3da996daeacf28cb42078a368f58fe00e9d64d57741cc2bde065e9c3b4ae6","manifestSHA256":"sha256:d27d5f2748bb292cb162d00a3c710798c026c40d904864e92a087281f756ed26","orderedDiffIDs":["sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064","sha256:7afe5194397259cd3aa9936415667f54c125e28a64fd17dd59d1ea4663fa5d97","sha256:fb4eeab0813d51496dc1bcfaf898de32864527993a44e2f1fba9b23d5a6cb00b","sha256:e5f074e6c5f71d390809b84370187f0ecccd557344e4b92769f1f2b9a7cf80a3","sha256:0adef21feb58d084d08edc797e7cebdb9f88b17657086e500035c25035241db4","sha256:182e0545671103b1b3f6655386efb7a83414b78a2c381b049590e703fcece80e","sha256:e9e58b736279395d00047bd82467e0323edc99e5e7bea9be8f1aa65172d07b2b","sha256:423793f2a8d4e3d88d62b89b9f786bcc1c999cd0b31aca92f761612c600935e1","sha256:13973194ef66b82d62c065ed97c1a378c9a013cbbbf444581e5bc7d14f05db74","sha256:631066a86028c4ee23092d8c84fc09372788e7681f9aad46c1d3db718b5a283f"],"storedLayerSHA256":["sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064","sha256:7afe5194397259cd3aa9936415667f54c125e28a64fd17dd59d1ea4663fa5d97","sha256:fb4eeab0813d51496dc1bcfaf898de32864527993a44e2f1fba9b23d5a6cb00b","sha256:e5f074e6c5f71d390809b84370187f0ecccd557344e4b92769f1f2b9a7cf80a3","sha256:0adef21feb58d084d08edc797e7cebdb9f88b17657086e500035c25035241db4","sha256:182e0545671103b1b3f6655386efb7a83414b78a2c381b049590e703fcece80e","sha256:e9e58b736279395d00047bd82467e0323edc99e5e7bea9be8f1aa65172d07b2b","sha256:423793f2a8d4e3d88d62b89b9f786bcc1c999cd0b31aca92f761612c600935e1","sha256:13973194ef66b82d62c065ed97c1a378c9a013cbbbf444581e5bc7d14f05db74","sha256:631066a86028c4ee23092d8c84fc09372788e7681f9aad46c1d3db718b5a283f"]}}')
+
+          def archive_identity(path,images):
+              # One pass over the nested Docker save archive. The actual uncompressed
+              # layer hashes, ordered config diffIDs and config bytes must all agree.
+              records={};manifest=None
+              with tarfile.open(path,'r|*') as tf:
+                  for m in tf:
+                      if m.isdir():continue
+                      req(m.isfile() and m.name not in records and not pathlib.PurePosixPath(m.name).is_absolute() and '..' not in pathlib.PurePosixPath(m.name).parts)
+                      with tf.extractfile(m) as f:
+                          if m.size<=1024*1024:
+                              b=f.read();raw=hashlib.sha256(b).hexdigest();diff=raw;value=None
+                              if m.name=='manifest.json':manifest=json.loads(b)
+                              else:
+                                  try:value=json.loads(b)
+                                  except (ValueError,UnicodeError):pass
+                              if b.startswith(b'\x1f\x8b'):
+                                  with gzip.GzipFile(fileobj=io.BytesIO(b)) as g:diff=hashstream(g)[0]
+                              records[m.name]=(raw,diff,value,m.size)
+                          else:
+                              stream=io.BufferedReader(f);first=stream.peek(2)[:2]
+                              # For large layer blobs, the raw digest follows the archive
+                              # member content; the uncompressed digest is the layer diffID.
+                              if first==b'\x1f\x8b':
+                                  class HashReader:
+                                      def __init__(self,wrapped):self.wrapped=wrapped;self.h=hashlib.sha256()
+                                      def read(self,n=-1):b=self.wrapped.read(n);self.h.update(b);return b
+                                  source=HashReader(stream)
+                                  with gzip.GzipFile(fileobj=source) as g:diff=hashstream(g)[0]
+                                  req(not source.read(1));raw=source.h.hexdigest()
+                              else:raw=diff=hashstream(stream)[0]
+                              records[m.name]=(raw,diff,None,m.size)
+              req(isinstance(manifest,list) and len(manifest)==len(images));expected={v['tag']:v for v in images};seen=set();identities={};descriptors=[];used=set()
+              if 'index.json' in records:
+                  index=records['index.json'][2];layout=records.get('oci-layout',(None,None,None,None))[2];req(index['schemaVersion']==2 and layout=={'imageLayoutVersion':'1.0.0'} and len(index['manifests'])==len(images))
+                  for d in index['manifests']:
+                      req(d['mediaType'] in ('application/vnd.oci.image.manifest.v1+json','application/vnd.docker.distribution.manifest.v2+json') and DIGEST.fullmatch(d['digest']))
+                      path='blobs/sha256/'+d['digest'].split(':')[1];raw=records[path];req('sha256:'+raw[0]==d['digest'] and raw[3]==d['size'] and raw[2]['schemaVersion']==2);descriptors.append((d,raw[2]))
+              for item in manifest:
+                  tags=item['RepoTags'];req(len(tags)==1 and tags[0] in expected and tags[0] not in seen);tag=tags[0];seen.add(tag);i=expected[tag];cfg=records[item['Config']];config_sha='sha256:'+cfg[0];stored=['sha256:'+records[x][0] for x in item['Layers']]
+                  req(cfg[2]['rootfs']['diff_ids']==i['layers'] and ['sha256:'+records[x][1] for x in item['Layers']]==i['layers'] and cfg[2]['architecture']=='amd64' and cfg[2]['os']=='linux')
+                  req(cfg[2]['config']['User']==i['user'] and cfg[2]['config']['Labels']['org.opencontainers.image.revision']==i['revision'] and cfg[2]['config']['Labels']['org.opencontainers.image.version']==i['version'])
+                  manifest_sha=None
+                  if descriptors:
+                      matches=[(d,m) for d,m in descriptors if m['config']['digest']==config_sha and [x['digest'] for x in m['layers']]==stored];req(len(matches)==1);d,m=matches[0];manifest_sha=d['digest'];req(manifest_sha not in used);used.add(manifest_sha)
+                      req(m['config']['size']==cfg[3] and [x['size'] for x in m['layers']]==[records[x][3] for x in item['Layers']])
+                      name=d.get('annotations',{}).get('io.containerd.image.name');req(name is None or name in (tag,'docker.io/library/'+tag))
+                  req(i['id']==config_sha or (manifest_sha is not None and i['id']==manifest_sha))
+                  identities[tag]={'engineId':i['id'],'configSHA256':config_sha,'manifestSHA256':manifest_sha,'storedLayerSHA256':stored,'orderedDiffIDs':i['layers']}
+              req(seen==set(expected) and len(used)==len(descriptors));return identities
+
+          def docker(args,env,input=None):
+              p=subprocess.run(['docker',*args],env=env,input=input,stdout=subprocess.PIPE,stderr=subprocess.PIPE);req(p.returncode==0,'ordinary Docker command failed; stop');return p.stdout
+          def image_matches(i,svc):
+              e=EXPECTED_ARCHIVE[IMAGES[svc]['tag']];c=i['Config'];ls=c['Labels'];return i['Id'] in (e['configSHA256'],e['manifestSHA256']) and i['RootFS']['Layers']==e['orderedDiffIDs'] and i['Os']=='linux' and i['Architecture']=='amd64' and ls['org.opencontainers.image.revision']==S and ls['org.opencontainers.image.version']=='1.0.1' and c['User']==IMAGES[svc]['user']
+          def registry_token(svc,actor,token):
+              req(svc in SERVICES and actor==OWNER and bool(token),'unauthorized registry scope');scope='repository:'+package(svc)+':pull,push';auth=base64.b64encode((actor+':'+token).encode()).decode();url='https://ghcr.io/token?'+urllib.parse.urlencode({'service':'ghcr.io','scope':scope});code,b,_=http_bytes(url,{'Authorization':'Basic '+auth});req(code==200,'ordinary registry authorization failed; stop');j=json.loads(b);bearer=j.get('token') or j.get('access_token');req(isinstance(bearer,str) and len(bearer)>0,'registry authorization response missing');return bearer
+          def registry_url(svc,kind,ref):
+              req(svc in SERVICES and kind in ('manifests','blobs') and (ref in (TAG,'v1.0.0') or DIGEST.fullmatch(ref)),'unexpected fixed registry target');return 'https://ghcr.io/v2/'+package(svc)+'/'+kind+'/'+ref
+          def registry_get(svc,kind,ref,bearer):return http_bytes(registry_url(svc,kind,ref),{'Authorization':'Bearer '+bearer,'Accept':ACCEPT})
+          def require_absent_response(code,b):
+              req(code==404,'new tag not verified absent; no overwrite');j=json.loads(b);errs=j.get('errors',[]);req(isinstance(errs,list) and errs and all(x.get('code') in ('MANIFEST_UNKNOWN','NAME_UNKNOWN') for x in errs),'registry 404 not explicit manifest absence')
+          def require_absent(svc,bearer):
+              code,b,_=registry_get(svc,'manifests',TAG,bearer);require_absent_response(code,b)
+          def response_digest(b,hdr):
+              d=next((v for k,v in hdr.items() if k.lower()=='docker-content-digest'),None);req(DIGEST.fullmatch(d or '') and d=='sha256:'+hashlib.sha256(b).hexdigest(),'actual registry manifest digest mismatch');return d
+          def verify_old(svc,bearer):
+              code,b,h=registry_get(svc,'manifests','v1.0.0',bearer);req(code==200 and response_digest(b,h)==OLD_MANIFESTS[svc],'old v1.0.0 tag changed')
+          def verify_layer_stream(f,media,size,digest,diffid):
+              req(DIGEST.fullmatch(digest) and DIGEST.fullmatch(diffid) and isinstance(size,int) and size>0,'layer descriptor malformed')
+              gztypes={'application/vnd.oci.image.layer.v1.tar+gzip','application/vnd.docker.image.rootfs.diff.tar.gzip','application/vnd.oci.image.layer.nondistributable.v1.tar+gzip'};plain={'application/vnd.oci.image.layer.v1.tar','application/vnd.docker.image.rootfs.diff.tar','application/vnd.oci.image.layer.nondistributable.v1.tar'}
+              if media in gztypes:
+                  class HashReader:
+                      def __init__(self,wrapped):self.wrapped=wrapped;self.h=hashlib.sha256();self.n=0
+                      def read(self,n=-1):b=self.wrapped.read(n);self.h.update(b);self.n+=len(b);return b
+                  source=HashReader(f)
+                  with gzip.GzipFile(fileobj=source) as g:uncompressed=hashstream(g)[0]
+                  req(not source.read(1),'layer has unexpected trailing data');raw,n=source.h.hexdigest(),source.n
+              elif media in plain:raw,n=hashstream(f);uncompressed=raw
+              else:raise Blocked('unsupported layer representation; stop')
+              req(n==size and 'sha256:'+raw==digest and 'sha256:'+uncompressed==diffid,'registry layer raw bytes/size or uncompressed diffID differs');return {'actualStoredLayerSHA256':digest,'orderedDiffID':diffid,'bytes':size}
+          def verify_pushed(svc,bearer):
+              e=EXPECTED_ARCHIVE[IMAGES[svc]['tag']];code,b,hdr=registry_get(svc,'manifests',TAG,bearer);req(code==200,'published exact manifest unavailable');root=response_digest(b,hdr);m=json.loads(b);platform=root
+              if 'manifests' in m:
+                  matches=[x for x in m['manifests'] if x.get('platform',{}).get('os')=='linux' and x.get('platform',{}).get('architecture')=='amd64'];req(len(m['manifests'])==len(matches)==1,'unexpected published platform inventory');platform=matches[0]['digest'];code,b,hdr=registry_get(svc,'manifests',platform,bearer);req(code==200 and response_digest(b,hdr)==platform and len(b)==matches[0]['size'],'platform manifest digest differs');m=json.loads(b)
+              req(m['schemaVersion']==2 and m['config']['digest']==e['configSHA256'] and len(m['layers'])==len(e['orderedDiffIDs']),'published candidate configuration/layer count differs');code,config,_=registry_get(svc,'blobs',e['configSHA256'],bearer);req(code==200 and len(config)==m['config']['size'] and 'sha256:'+hashlib.sha256(config).hexdigest()==e['configSHA256'],'actual registry config bytes differ');c=json.loads(config);ls=c['config']['Labels'];req(c['rootfs']['diff_ids']==e['orderedDiffIDs'] and c['os']=='linux' and c['architecture']=='amd64' and ls['org.opencontainers.image.revision']==S and ls['org.opencontainers.image.version']=='1.0.1' and c['config']['User']==IMAGES[svc]['user'],'published actual source/runtime identity differs')
+              layers=[]
+              for desc,diff in zip(m['layers'],e['orderedDiffIDs']):
+                  with opened(registry_url(svc,'blobs',desc['digest']),{'Authorization':'Bearer '+bearer,'Accept':'application/octet-stream'}) as f:
+                      req(f.status==200,'registry layer unavailable');length=f.headers.get('Content-Length');req(length is None or int(length)==desc['size'],'registry layer response size differs');layers.append(verify_layer_stream(f,desc['mediaType'],desc['size'],desc['digest'],diff))
+              stored=[x['actualStoredLayerSHA256'] for x in layers];return {'package':package(svc),'tag':TAG,'actualRegistryManifest':root,'actualPlatformManifest':platform,'candidateManifest':e['manifestSHA256'],'configSHA256':e['configSHA256'],'candidateStoredLayerSHA256':e['storedLayerSHA256'],'actualRegistryStoredLayerSHA256':stored,'orderedUncompressedLayerDiffIDs':e['orderedDiffIDs'],'storedRepresentationExactlySame':stored==e['storedLayerSHA256'],'platformManifestExactlySame':platform==e['manifestSHA256']}
+          def main():
+              context_guard(os.environ);expected_assets();token=os.environ.get('GITHUB_TOKEN','');req(token,'normal workflow packages token missing');current='public-gates';done=[]
+              try:
+                  assets=public_gate();mainref=gh('/git/ref/heads/main');head=mainref['object']['sha'];req(head==os.environ.get('GITHUB_SHA') and mainref['object']['type']=='commit','actual dispatch main changed');d=gh('/compare/'+S+'...'+head);req(d['base_commit']['sha']==S and d['merge_base_commit']['sha']==S and len(d['files'])==1 and d['files'][0]['filename']=='.github/workflows/publish-verified-v1.0.1.yml' and d['files'][0]['status']=='added','dispatch main contains changes beyond fixed delivery workflow')
+                  with tempfile.TemporaryDirectory(prefix='vocschool-v101-reviewed-promotion-') as folder:
+                      directory=P(folder);current='anonymous-fixed-source-and-runtime'
+                      for n in expected_assets():download_checked(directory,n,assets)
+                      verify_source(directory,gh('/git/trees/'+TREE+'?recursive=1'));runtime=directory/RUNTIME;req(archive_identity(runtime,list(IMAGES.values()))==EXPECTED_ARCHIVE,'actual runtime OCI archive identity differs')
+                      env=dict(os.environ);cfg=directory/'docker-config';cfg.mkdir(mode=0o700);env['DOCKER_CONFIG']=str(cfg);current='docker-load-reviewed-runtime';docker(['load','--input',str(runtime)],env)
+                      for svc in SERVICES:req(image_matches(json.loads(docker(['image','inspect',IMAGES[svc]['tag']],env))[0],svc),'loaded exact image differs')
+                      current='authenticated-new-tag-absence';bearers={svc:registry_token(svc,OWNER,token) for svc in SERVICES}
+                      for svc in SERVICES:verify_old(svc,bearers[svc]);require_absent(svc,bearers[svc])
+                      current='registry-login';docker(['login','ghcr.io','--username',OWNER,'--password-stdin'],env,input=(token+'\n').encode())
+                      try:
+                          for svc in SERVICES:
+                              current='fixed-tag-'+svc;bearer=registry_token(svc,OWNER,token);require_absent(svc,bearer);verify_old(svc,bearer);docker(['tag',IMAGES[svc]['tag'],tagref(svc)],env);req(image_matches(json.loads(docker(['image','inspect',tagref(svc)],env))[0],svc),'local tagged image differs');docker(['push',tagref(svc)],env)
+                              current='registry-verify-'+svc;result=verify_pushed(svc,registry_token(svc,OWNER,token));done.append(result);print('AUTHENTICATED_EXACT_PROMOTION_VERIFIED',json.dumps(result,sort_keys=True),flush=True)
+                          current='final-old-and-source-state';
+                          for svc in SERVICES:verify_old(svc,registry_token(svc,OWNER,token))
+                          validate_release(gh('/releases/tags/'+TAG));req(gh('/releases/latest')['id']==OLD_RELEASE_ID,'old latest changed during candidate promotion')
+                      finally:subprocess.run(['docker','logout','ghcr.io'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+                  req(len(done)==3,'three exact images not verified');print('FIXED_V101_PROMOTION_COMPLETE_AUTHENTICATED_ONLY',flush=True)
+              except Exception as e:
+                  detail=str(e) if isinstance(e,Blocked) else f'official HTTP {e.code}; stop' if isinstance(e,urllib.error.HTTPError) else 'ordinary network error; stop' if isinstance(e,urllib.error.URLError) else 'ordinary timeout; stop' if isinstance(e,TimeoutError) else 'unexpected local/remote condition'
+                  print('PROMOTION_BLOCKED',current,'verified_images',len(done),detail,'no automatic retry/delete',flush=True);raise Blocked('publication stopped; independently review any partial state') from None
+              finally:
+                  if os.environ.get('GITHUB_STEP_SUMMARY'):
+                      with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as f:
+                          f.write('## Fixed v1.0.1 authenticated OCI delivery\n\n')
+                          for r in done:f.write('- '+r['package']+':'+TAG+' actual registry '+r['actualRegistryManifest']+'; config '+r['configSHA256']+'\n')
+                          f.write('\nAnonymous acquisition and private daily installation/upgrade are independent later gates. No promotion makes this prerelease Latest. Partial publication must not be blindly retried.\n')
+          if __name__=='__main__':
+              try:main()
+              except Blocked as e:print('PROMOTION_STOP',str(e),flush=True);sys.exit(1)
+              except Exception:print('PROMOTION_STOP unexpected local/remote condition',flush=True);sys.exit(1)
+          PY
