@@ -91,7 +91,7 @@ def verify_archive(folder):
         require(p.returncode==0 and any(x.startswith("[GNUPG:] VALIDSIG "+KEY_FP+" ") for x in status) and not any(any(y in x for y in ("BADSIG","ERRSIG","REVKEYSIG","EXPKEYSIG","EXPSIG")) for x in status),"official archive GPG signature invalid")
     print("OFFICIAL_SIGNED_JDK_VERIFIED",VERSION,ARCHIVE_SHA,KEY_FP,flush=True)
 
-def verify_tree(archive,home,root=ROOT):
+def verify_tree(archive,home,root=ROOT,*,_observed_cache_root_mode=None):
     expected=set();counts={"file":0,"dir":0,"link":0}
     home=home.resolve(strict=True)
     with tarfile.open(archive,"r:gz") as t:
@@ -103,7 +103,11 @@ def verify_tree(archive,home,root=ROOT):
             expected.add(rel);path=home/pathlib.Path(rel)
             st=path.lstat()
             if member.isdir():
-                require(stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==member.mode,"installed directory type/mode differs")
+                expected_mode=member.mode
+                if rel=="." and _observed_cache_root_mode is not None:
+                    require(member.mode==0o755 and _observed_cache_root_mode in (0o755,0o775,0o2755,0o2775),"unsigned cache-root mode not supported")
+                    expected_mode=_observed_cache_root_mode
+                require(stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==expected_mode,"installed directory type/mode differs")
                 counts["dir"]+=1
             elif member.issym():
                 require(stat.S_ISLNK(st.st_mode) and os.readlink(path)==member.linkname and path.resolve(strict=True).is_relative_to(home),"installed link differs from signed archive")
@@ -122,6 +126,31 @@ def verify_tree(archive,home,root=ROOT):
     require(actual==expected,"installed JDK file inventory differs from signed archive")
     return counts
 
+def normalize_toolcache_root(archive,home,cache,*,root=ROOT,expected_counts=None):
+    # setup-java's pinned local provider caches children, not the archive root.
+    # Verify every signed member before touching just that generated directory.
+    expected_counts=expected_counts or {"file":249,"dir":88,"link":205}
+    intended=cache/"Java_jdkfile_jdk"/"21.0.13-100000002.0.LTS"/"x64"
+    require(home==intended and cache==cache.resolve(strict=True),"unexpected exact setup-java cache root")
+    for parent in (cache, *[cache.joinpath(*intended.relative_to(cache).parts[:i]) for i in range(1,4)]):
+        require(stat.S_ISDIR(parent.lstat().st_mode) and parent==parent.resolve(strict=True),"setup-java cache path must be a real directory")
+    initial=home.lstat();mode=stat.S_IMODE(initial.st_mode)
+    require(initial.st_uid==os.geteuid() and mode in (0o755,0o775,0o2755,0o2775),"unexpected setup-java cache root owner/mode")
+    counts=verify_tree(archive,home,root,_observed_cache_root_mode=mode)
+    require(counts==expected_counts,"installed exact official tree count differs")
+    if mode!=0o755:
+        fd=os.open(home,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            current=os.fstat(fd)
+            require((current.st_dev,current.st_ino,current.st_uid,stat.S_IMODE(current.st_mode))==(initial.st_dev,initial.st_ino,initial.st_uid,mode),"setup-java cache root changed during validation")
+            os.fchmod(fd,0o755)
+        finally:
+            os.close(fd)
+        print("SIGNED_CACHE_ROOT_MODE_RESTORED",oct(mode),"0o755",flush=True)
+    else:
+        print("SIGNED_CACHE_ROOT_MODE_ALREADY_EXACT",flush=True)
+    return verify_tree(archive,home,root)
+
 def main(mode):
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("RUNNER_OS")=="Linux" and os.environ.get("RUNNER_ARCH")=="X64" and platform.machine()=="x86_64","official Linux x64 runner required")
     temp=pathlib.Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
@@ -134,10 +163,9 @@ def main(mode):
     elif mode=="verify-installed":
         require(folder.is_dir() and not folder.is_symlink(),"verified archive directory missing")
         verify_archive(folder)
-        home=pathlib.Path(os.environ["JAVA_HOME"]).resolve(strict=True)
-        cache=pathlib.Path(os.environ["RUNNER_TOOL_CACHE"]).resolve(strict=True)
-        require(home.is_relative_to(cache),"setup-java home not in runner tool cache")
-        counts=verify_tree(folder/NAME,home)
+        home=pathlib.Path(os.environ["JAVA_HOME"])
+        cache=pathlib.Path(os.environ["RUNNER_TOOL_CACHE"])
+        counts=normalize_toolcache_root(folder/NAME,home,cache)
         require(counts=={"file":249,"dir":88,"link":205},"installed exact official tree count differs")
         fields={line.split("=",1)[0]:line.split("=",1)[1].strip().strip('"') for line in (home/"release").read_text(encoding="utf8").splitlines() if "=" in line}
         require(fields.get("JAVA_VERSION")==VERSION and fields.get("JAVA_RUNTIME_VERSION")==RUNTIME and fields.get("IMPLEMENTOR")=="Eclipse Adoptium" and fields.get("OS_ARCH")=="x86_64","installed release metadata differs")

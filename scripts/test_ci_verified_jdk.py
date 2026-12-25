@@ -1,4 +1,4 @@
-import hashlib,importlib.util,io,json,pathlib,posixpath,stat,tarfile,tempfile,unittest
+import hashlib,importlib.util,io,json,os,pathlib,posixpath,stat,tarfile,tempfile,unittest
 from unittest.mock import Mock,patch
 P=pathlib.Path(__file__).parent
 spec=importlib.util.spec_from_file_location("verified_jdk",P/"ci-verified-jdk.py")
@@ -49,4 +49,39 @@ class Contract(unittest.TestCase):
         self.assertTrue(j.allowed(j.BASE+j.NAME));self.assertTrue(j.allowed(j.KEY_URL))
         for url in ("http://github.com/x","https://github.com.other.example/a","https://name:pass@github.com/a","https://github.com:444/a"):
             self.assertFalse(j.allowed(url))
+    @unittest.skipUnless(os.name=="posix","requires actual POSIX filesystem modes")
+    def test_only_signed_cache_root_mode_is_restored(self):
+        with tempfile.TemporaryDirectory() as t:
+            base=pathlib.Path(t).resolve();cache=base/"cache";cache.mkdir()
+            home=cache/"Java_jdkfile_jdk"/"21.0.13-100000002.0.LTS"/"x64";home.mkdir(parents=True);(home/"bin").mkdir();(home/"bin/tool").write_bytes(b"synthetic")
+            archive=base/"signed-structure.tar.gz"
+            with tarfile.open(archive,"w:gz") as tf:
+                for rel,mode in ((".",0o755),("bin",0o755),("bin/tool",0o644)):
+                    p=home/rel;p.chmod(mode);i=tarfile.TarInfo("sample" if rel=="." else "sample/"+rel);i.mode=mode
+                    if p.is_dir():i.type=tarfile.DIRTYPE;tf.addfile(i)
+                    else:i.size=p.stat().st_size;tf.addfile(i,io.BytesIO(p.read_bytes()))
+            counts={"file":1,"dir":2,"link":0}
+            for mode in (0o755,0o775,0o2755,0o2775):
+                home.chmod(mode)
+                if mode!=0o755:
+                    with self.assertRaises(j.Blocked):j.verify_tree(archive,home,"sample")
+                self.assertEqual(j.normalize_toolcache_root(archive,home,cache,root="sample",expected_counts=counts),counts)
+                self.assertEqual(stat.S_IMODE(home.stat().st_mode),0o755)
+                self.assertEqual(stat.S_IMODE((home/"bin").stat().st_mode),0o755)
+                self.assertEqual(stat.S_IMODE((home/"bin/tool").stat().st_mode),0o644)
+            for condition in ("unsafe-root","child-mode","content","wrong-home","symlink-home","wrong-owner"):
+                home.chmod(0o777 if condition=="unsafe-root" else 0o775)
+                if condition=="child-mode":(home/"bin").chmod(0o777)
+                if condition=="content":(home/"bin/tool").write_bytes(b"modified!")
+                try:
+                    selected=home
+                    if condition=="wrong-home":selected=home/"bin"
+                    if condition=="symlink-home":
+                        moved=home.with_name("moved");home.rename(moved);home.symlink_to(moved,target_is_directory=True)
+                    with patch.object(j.os,"geteuid",return_value=(home.stat().st_uid+1 if condition=="wrong-owner" else os.geteuid())):
+                        with self.assertRaises(j.Blocked):j.normalize_toolcache_root(archive,selected,cache,root="sample",expected_counts=counts)
+                    self.assertEqual(stat.S_IMODE(home.stat().st_mode),0o777 if condition=="unsafe-root" else 0o775)
+                finally:
+                    if condition=="symlink-home":home.unlink();moved.rename(home)
+                    (home/"bin").chmod(0o755);(home/"bin/tool").write_bytes(b"synthetic");(home/"bin/tool").chmod(0o644)
 if __name__=="__main__":unittest.main()
