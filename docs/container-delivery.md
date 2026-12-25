@@ -23,11 +23,25 @@ Actual build inputs are pinned in the [API Dockerfile](../deploy/Dockerfile.api)
 
 See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [actual version acceptance](releases/v1.0.0.md).
 
-## Formal release acquisition (not yet published)
+## Formal release acquisition
 
-The intended new independent public repository is `WangJinyangX/Vocational-school`; one product Release `v1.0.0` will identify the exact source, Linux amd64 API/Web/DB Packages, immutable digests, verified Compose release overlay and necessary checksums/third-party materials. Proposed package names are `ghcr.io/wangjinyangx/vocational-school-api`, `.../vocational-school-web` and `.../vocational-school-db`. These names and the release acquisition method remain subject to final registry conflict/permission and anonymous download checks. Do not pull old Preview images or presume these new package URLs are available.
+The independent [v1.0.0 Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.0) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public and independently verified. For a fresh deployment use the matching v1.0.0 source and a local Compose override that pins the actual published manifest digests, rather than rebuilding:
 
-Once the actual released overlay and image digests have been verified, a user can obtain the source/Compose plus release overlay, fill a fresh `.env`, and use the documented overlay with `docker compose pull` then `docker compose up -d --no-build --pull never --wait`. The actual overlay, its filename and exact immutable image digests must be included and validated in the Release; no placeholder image or alternative source rebuild substitutes for that public artifact test.
+```yaml
+services:
+  api:
+    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:8dd5be87c0b84dcba9fe3d9e48c99c8bedb6415c6376a96767eac3a54de705fe
+    pull_policy: never
+  web:
+    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:c7a3d3ed68c9c100097e41db3a7d7358fccbf6ef8bf687ae3fa82a7ab03ac36d
+    pull_policy: never
+  db:
+    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:179b1a77f38e3075173aaa5cc496019cd5cf8246621f540ff7ce27e7a86aec1f
+    pull_policy: never
+```
+
+Save as a local `compose.release.yaml` alongside the v1.0.0 Compose file, copy its environment example, configure unique strong local credentials, then pull each of the three exact digest references above with `docker pull <full-digest-reference>` followed by `docker compose -f compose.yaml -f compose.release.yaml up -d --no-build --pull never --wait`. Remove one-time bootstrap values after provisioning. For an existing local project, back up and independently restore before any upgrade. The v1.0.1 candidate must publish its own verified image identities; do not use these v1.0.0 digests as substitutes.
+
 
 ## Backup, restore, upgrading
 
@@ -36,6 +50,6 @@ Once the actual released overlay and image digests have been verified, a user ca
 3. Prepare a **new** separate restore project and volumes, initialize database roles and restore with the matching database tool version; restore media into the actual `/var/lib/vocschool/media` mount with the app UID/GID and permissions. Verify all relevant table counts/fingerprints and file sizes/hashes against DB metadata.
 4. Start the restored application with the matching version; check access permissions, readback, media playback and history. Keep the original volumes until the new environment is independently verified. Do not silently substitute a blank setup for migration of existing records.
 
-The actual v1.0.0 business candidate passed a fresh install, 24-table persistent restart and independent DB/media recovery with real synthetic browser readback. These are not proof of compatibility with historical or real data. No automatic older-project migration is provided. Existing data requires a separate explicitly authorized, verified export and compatibility plan.
+The formal v1.0.0 actual published images passed independent fresh installation, 39-table synthetic recovery and separate private real-data transfer/recovery verification. Individual real-user credentials were not used by the acceptance agent. No automatic older-project migration is provided. Existing data requires a separate explicitly authorized, verified export and compatibility plan.
 
 For security scanning, [scripts/scan-candidate.ps1](../scripts/scan-candidate.ps1) requires the independent current official Trivy DB and Java DB, exact four file hashes, validity and a separate candidate project. It scans clean source and actual image archives with no Docker socket inside the scanner. Do not borrow another project's cache, relax severities or remove package metadata.

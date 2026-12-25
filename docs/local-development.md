@@ -8,12 +8,12 @@ Prerequisites: maintained Java 21, Maven 3.9.16, PostgreSQL 16, Node 24 and npm.
 
 Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` to the fresh dedicated database, and `MEDIA_ROOT` to a non-public new directory. Provision an initial admin with `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD`, then clear them. Secure cookies default true; only for local same-origin loopback development set `COOKIE_SECURE=false`.
 
-- Backend: `mvn verify`, then locally `java -jar target/vocschool-1.0.0.jar --server.address=127.0.0.1`. The JAR is a build output for development, not a separately published Maven application package.
+- Backend: `mvn verify`, then locally `java -jar target/vocschool-1.0.1.jar --server.address=127.0.0.1`. The JAR is a build output for development, not a separately published Maven application package.
 - Frontend: from `web`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run build`, and `npm run dev`. Vite listens on local 18174 and proxies `/api` to 18173.
 
 ## Full verification
 
-To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full v1.0.0 run must have at least the expected 23 tests and zero failures/errors/skips, matching the actual CI gate. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
+To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full v1.0.1 run must have at least the expected 28 tests and zero failures/errors/skips, matching the actual CI gate. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
 
 Windows [verify-isolated-postgres.ps1](../scripts/verify-isolated-postgres.ps1) requires local initialized PostgreSQL tooling and the media-tool variables, accepts `-Maven <absolute-maven-cmd>` and optional `-RestoreDrill`, creates a unique ignored test cluster on the isolated local test port and stops it in finally. It is a host test route, not proof of production image acceptance.
 

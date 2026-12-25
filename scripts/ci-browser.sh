@@ -14,7 +14,7 @@ export VOC_E2E_ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD"
 export VOC_E2E_ISOLATED=true
 export VOC_E2E_MEDIA_FIXTURE="$RUNNER_TEMP/synthetic-silent.mp4"
 "$VOC_TEST_FIXTURE_FFMPEG" -nostdin -v error -f lavfi -i 'color=c=green:s=320x240:r=10:d=28' -f lavfi -i 'anullsrc=r=48000:cl=stereo:d=28' -c:v mpeg4 -c:a aac -threads 1 -pix_fmt yuv420p "$VOC_E2E_MEDIA_FIXTURE"
-java -Xmx512m -jar target/vocschool-1.0.0.jar --server.address=127.0.0.1 > "$RUNNER_TEMP/api.log" 2>&1 &
+java -Xmx512m -jar target/vocschool-1.0.1.jar --server.address=127.0.0.1 > "$RUNNER_TEMP/api.log" 2>&1 &
 api_pid=$!
 (cd web && exec node node_modules/vite/bin/vite.js --host 127.0.0.1) > "$RUNNER_TEMP/web.log" 2>&1 &
 web_pid=$!

@@ -42,7 +42,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # Only maintained Alpine 3.25 repositories; signed APK index/package validation is enabled.
 # The resulting exact resolved package inventory, source/licenses and security scan remain gates.
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.0 org.opencontainers.image.title=Vocational-school-independent-api
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.1 org.opencontainers.image.title=Vocational-school-independent-api
 ARG JAVA_VERSION=21.0.13.1_p2-r0
 ARG X264_VERSION=0.164.3108-r1
 ARG CURL_VERSION=8.24.0-r0
@@ -53,7 +53,7 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl
         "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}" \
     && addgroup -S -g 10001 voc && adduser -S -D -H -u 10001 -G voc -s /sbin/nologin voc \
     && mkdir -p /app /var/lib/vocschool/media && chown -R 10001:10001 /app /var/lib/vocschool
-COPY --from=build --chown=10001:10001 /work/target/vocschool-1.0.0.jar /app/vocschool.jar
+COPY --from=build --chown=10001:10001 /work/target/vocschool-1.0.1.jar /app/vocschool.jar
 COPY --from=media-build --chown=0:0 /opt/vocmedia /opt/vocmedia
 WORKDIR /app
 USER 10001:10001

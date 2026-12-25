@@ -46,7 +46,7 @@ class SecurityConfiguration {
     }
     @Bean SecurityFilterChain filterChain(HttpSecurity http,Accounts accounts) throws Exception{
         http.authorizeHttpRequests(a->a.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/csrf","/api/catalog","/api/catalog/**","/").permitAll()
-            .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/register","/api/session").permitAll()
+            .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/register","/api/session","/api/password-recovery/complete").permitAll()
             .requestMatchers("/api/**").authenticated().anyRequest().denyAll());
         http.csrf(c->c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
             .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()));

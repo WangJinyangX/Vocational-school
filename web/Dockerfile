@@ -7,7 +7,7 @@ COPY src ./src
 RUN npm run build
 FROM nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.0 org.opencontainers.image.title=Vocational-school-independent-web
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.1 org.opencontainers.image.title=Vocational-school-independent-web
 ARG BUSYBOX_VERSION=1.37.0-r35
 ARG ZLIB_VERSION=1.4-r0
 # Only signed maintenance updates from Alpine 3.24 main; no community additions.
