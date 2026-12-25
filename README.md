@@ -2,7 +2,7 @@
 
 一个面向职业技能课程和班级教学的原创全栈项目。学生可以发现课程、试学和学习；教师可以管理自己负责的课程及班级；管理员负责账号、课程审核与运营。项目重点是课程版本、学习权益和教务记录的完整业务闭环，而不是实际收款或已有教育资源的复制。
 
-**已正式发布：v1.0.0**，源提交 `2dd614b`。可以从 [Releases](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.0) 获取已公开并匿名核验的源码、第三方对应源及校验文件；[Packages](https://github.com/WangJinyangX/Vocational-school/packages) 提供实际对应的 API、Web、DB 三个镜像。当前开发中的 v1.0.1 增加管理员辅助密码恢复，尚须完整候选和正式交付验收，不能将 v1.0.0 的结果冒充新版本。
+**v1.0.1 已公开源码及三个实际验收通过的镜像**，源提交 `8499ffe`，新增[管理员辅助密码恢复](docs/password-recovery.md)。从 [v1.0.1 Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1) 获取源码、第三方对应源、校验与运行附件；[Packages](https://github.com/WangJinyangX/Vocational-school/packages) 提供对应 API、Web、DB。源码先行公开、匿名取得和本机验收均已完成；发行标记以 Release 页面为准。[历史 v1.0.0](docs/releases/v1.0.0.md) 及其源提交 `2dd614b` 保留独立记录。
 
 ## 核心功能
 
@@ -18,7 +18,7 @@
 
 - 已有账号：使用原用户名（区分大小写）或已迁入账号的原手机号和原密码登录。登录密码不要求满足新密码策略；匿名页面初始会话探测不是登录故障。
 - 新学生账号：选择“创建学生账号”，账号由3–80位小写字母、数字、下划线、点或横线组成，首位为小写字母或数字；新密码至少12字符且UTF-8不超过72字节。合法学生自主注册不需要管理员邀请。
-- v1.0.0 只有登录后的修改密码入口；v1.0.1 候选新增[管理员辅助密码恢复](docs/password-recovery.md)，必须先通过已有可信方式人工核验身份，不会发送短信或邮件，未验证手机号不能作为重置凭证。没有可信且可正常登录的管理员时，不具备自助重置条件。
+- v1.0.0 只有登录后的修改密码入口；v1.0.1 新增[管理员辅助密码恢复](docs/password-recovery.md)，必须先通过已有可信方式人工核验身份，不会发送短信或邮件，未验证手机号不能作为重置凭证。没有可信且可正常登录的管理员时，不具备自助重置条件。
 
 ## 架构
 
@@ -38,7 +38,7 @@ flowchart LR
 | 路径 | 职责 |
 | --- | --- |
 | [src/main/java/dev/vocschool](src/main/java/dev/vocschool) | identity、catalog、commerce、learning、media、teaching、operations、assessment、history 服务端模块 |
-| [src/main/resources/db/migration](src/main/resources/db/migration) | 12 个数据库迁移 |
+| [src/main/resources/db/migration](src/main/resources/db/migration) | 13 个数据库迁移 |
 | [web/src](web/src) | 三角色页面与 API 客户端 |
 | [compose.yaml](compose.yaml)、[deploy](deploy)、[web/Dockerfile](web/Dockerfile) | 独立本地编排及实际 API/DB/Web 镜像构建 |
 | [src/test](src/test)、[web/e2e](web/e2e)、[scripts](scripts) | 独立持久化、并发、媒体和浏览器测试及安全审计 |
@@ -64,7 +64,7 @@ docker compose up -d --no-build --wait
 
 ## 真实验收及边界
 
-v1.0.0 正式源提交 `2dd614b` 的远端持久化测试23/23（零失败、错误、跳过），真实三角色浏览器1/1，CodeQL 三语言/Actions检查通过。源/三个实际镜像全级安全扫描为零报告项；正式源先发与匿名取得均通过，三公开 OCI 镜像逐一核验平台、配置及24层实际内容。正式镜像独立全新安装、三角色和历史兼容浏览器通过；另有15项实际合成注册/登录/原账号兼容测试。实际本机数据迁移、逐表与逐媒体完整性、独立恢复和两轮日常启动亦已核验；真实用户资料和私有证据不随发行包公开。个人账户本人复核不应被描述为已实测。详见[正式 v1.0.0 记录](docs/releases/v1.0.0.md)。v1.0.1 候选新增13号迁移及密码恢复测试，必须另行完整验收；见[候选记录](docs/releases/v1.0.1.md)。
+v1.0.1 的实际源提交 `8499ffe` 独立持久化测试 28/28（零失败、错误、跳过），三角色业务和管理员辅助密码恢复浏览器 2/2。源与三实际候选镜像全级安全扫描无报告的漏洞、秘密或失败配置项（按当时官方扫描数据库）；136 个实际依赖坐标 OSV 核验无受影响项。源码先行公开并匿名完整核验，三公开 OCI 镜像实际匿名拉取、配置及 24 层完整验证。公开镜像在本机独立全新安装及 40 表、13 次迁移、合成媒体恢复均通过；经授权的独立真实恢复副本与原日常同样完成升级，原业务表、原迁移历史和全部已验证的私有媒体保持一致，两轮正常 Compose 直接启停后日常健康运行。新增密码恢复表为空，未实际重置个人账号、付款或发送通知。真实资料和私有证据不随发行包公开。详见 [v1.0.1 验收记录](docs/releases/v1.0.1.md)，以及 [历史 v1.0.0 独立记录](docs/releases/v1.0.0.md)（23/23 持久化、1/1 浏览器及 15 项原有合成登录/注册兼容检查）。
 
 该项目为个人开发和本地演示，默认不提供公网 TLS/生产多副本、支付、实际通知渠道或真实课程内容；学习时间是服务端观察值，不是注意力证明。需要公网部署时应另行设计认证、HTTPS、上传限额、备份与监控等措施。
 
