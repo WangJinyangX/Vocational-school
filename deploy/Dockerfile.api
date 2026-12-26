@@ -13,11 +13,29 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl
 WORKDIR /build
 ENV HOME=/build
 USER 10001:10001
-RUN curl --fail --show-error --silent --location --retry 2 --connect-timeout 20 --max-time 120 --output ffmpeg-9.1.tar.xz 'https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz' \
+# A dropped TLS stream can leave a partial archive. Restart from zero if Range is refused.
+RUN download() { \
+        offset=-; \
+        for attempt in 1 2 3; do \
+            http=$(curl --fail --write-out '%{response_code}' --show-error --silent --location --continue-at "$offset" --connect-timeout 20 --max-time 120 --output "$1" "$2"); \
+            status=$?; \
+            if [ "$http" = 416 ]; then status=33; fi; \
+            case "$status:$http" in \
+                0:*) return 0 ;; \
+                18:*|28:*|56:*) offset=- ;; \
+                33:*) offset=0 ;; \
+                22:408|22:429|22:500|22:502|22:503|22:504) ;; \
+                *) return "$status" ;; \
+            esac; \
+            if [ "$attempt" = 3 ]; then return "$status"; fi; \
+            sleep "$attempt"; \
+        done; \
+    }; \
+    download ffmpeg-9.1.tar.xz 'https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz' \
     && printf '%s  %s\n' '9f1578270ebe924fad8309d254b6adbef9a710d0d5a8a78628b94ef01ae0f8ce9286a780901d9aa37f663d26c685acffaa8f4c2d6ffce956a06b6a0928d2cf96' ffmpeg-9.1.tar.xz | sha512sum -c - \
     && printf '%s  %s\n' '1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433' ffmpeg-9.1.tar.xz | sha256sum -c - \
     && tar -xJf ffmpeg-9.1.tar.xz \
-    && curl --fail --show-error --silent --location --retry 2 --connect-timeout 20 --max-time 120 --output x264-source.tar.gz 'https://distfiles.alpinelinux.org/distfiles/v3.25/x264-31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz' \
+    && download x264-source.tar.gz 'https://distfiles.alpinelinux.org/distfiles/v3.25/x264-31e19f92f00c7003fa115047ce50978bc98c3a0d.tar.gz' \
     && printf '%s  %s\n' '707ff486677a1b5502d6d8faa588e7a03b0dee45491c5cba89341be4be23d3f2e48272c3b11d54cfc7be1b8bf4a3dfc3c3bb6d9643a6b5a2ed77539c85ecf294' x264-source.tar.gz | sha512sum -c - \
     && tar -xzf x264-source.tar.gz x264-31e19f92f00c7003fa115047ce50978bc98c3a0d/COPYING
 WORKDIR /build/ffmpeg-9.1
@@ -42,7 +60,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # Only maintained Alpine 3.25 repositories; signed APK index/package validation is enabled.
 # The resulting exact resolved package inventory, source/licenses and security scan remain gates.
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.1 org.opencontainers.image.title=Vocational-school-independent-api
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.2 org.opencontainers.image.title=Vocational-school-independent-api
 ARG JAVA_VERSION=21.0.13.1_p2-r0
 ARG X264_VERSION=0.164.3108-r1
 ARG CURL_VERSION=8.24.0-r0

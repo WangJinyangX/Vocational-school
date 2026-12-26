@@ -36,6 +36,28 @@ jobs:
         with:
           path: Vocational-school-independent
           persist-credentials: false
+      - name: Match the web package and OCI labels to the Maven project version
+        run: |
+          python3 - <<'PY'
+          import json, shlex
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          version = ET.parse("pom.xml").findtext("{*}version")
+          if not version:
+              raise SystemExit("Missing Maven project version")
+          lock = json.loads(Path("web/package-lock.json").read_text())
+          package = json.loads(Path("web/package.json").read_text())
+          if any(v != version for v in (package["version"], lock["version"], lock["packages"][""]["version"])):
+              raise SystemExit(f"Web version differs from Maven {version}")
+          for path in ("deploy/Dockerfile.api", "deploy/Dockerfile.db", "web/Dockerfile"):
+              labels = {}
+              for line in Path(path).read_text().splitlines():
+                  if line.startswith("LABEL "):
+                      labels.update(item.split("=", 1) for item in shlex.split(line)[1:])
+              if labels.get("org.opencontainers.image.version") != version:
+                  raise SystemExit(f"{path} version differs from Maven {version}")
+          print(f"Application version matched: {version}")
+          PY
       - name: Verify exact official Temurin archive
         run: python3 scripts/ci-verified-jdk.py download
       - name: Install exact signed Temurin archive into private runner directory

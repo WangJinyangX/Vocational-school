@@ -11,6 +11,10 @@ Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` to the fresh dedicated 
 - Backend: `mvn verify`, then locally `java -jar target/vocschool.jar --server.address=127.0.0.1`. On the current branch the [Maven build](../pom.xml) keeps the output name stable across project versions. The image build, [dependency audit](../scripts/audit-dependencies.ps1) and [browser tests](../scripts/ci-browser.sh) all use this executable. Rebuild after changing the version. Historical tags such as v1.0.1 use the versioned name `target/vocschool-1.0.1.jar`. Neither JAR is published separately.
 - Frontend: from `web`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run build`, and `npm run dev`. Vite listens on local 18174 and proxies `/api` to 18173.
 
+## Preparing a version change
+
+Use the project version in [pom.xml](../pom.xml), keeping the Spring Boot parent version separate. In `web/`, run `npm version <version> --no-git-tag-version --ignore-scripts` to update the package and lockfile. Match the three `org.opencontainers.image.version` labels in [API](../deploy/Dockerfile.api), [DB](../deploy/Dockerfile.db) and [Web](../web/Dockerfile). Verify compares those declarations before compiling. Check the resulting image labels and digests separately [before promotion](container-delivery.md#preparing-another-release).
+
 ## Full verification
 
 To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full v1.0.1 run must have at least the expected 28 tests and zero failures/errors/skips, matching the actual CI gate. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
