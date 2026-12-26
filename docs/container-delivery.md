@@ -28,6 +28,8 @@ Actual build inputs are pinned in the [API Dockerfile](../deploy/Dockerfile.api)
 
 See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [v1.0.1 actual acceptance](releases/v1.0.1.md).
 
+The API media build makes at most three attempts per source archive. Interrupted transfers can resume from the saved byte offset. If the server refuses the range, the next attempt starts from byte zero. A failed download or checksum mismatch stops the build. The FFmpeg SHA-512 and SHA-256 checks and the x264 SHA-512 check run before extraction.
+
 ## Published release acquisition
 
 ### Preparing another release
