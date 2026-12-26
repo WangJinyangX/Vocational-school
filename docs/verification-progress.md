@@ -1,5 +1,9 @@
 # Verification history
 
+## v1.0.2 public delivery and non-production acceptance
+
+[Release acceptance](releases/v1.0.2.md) binds the source, controlled R2 candidate and the actual published image digests. [Promotion](https://github.com/WangJinyangX/Vocational-school/actions/runs/51982153673), three anonymous pulls, actual clean installation, a separately restored old → new → old exercise, the existing-data upgrade and return to the original stopped state were verified. Earlier results below describe their own versions.
+
 ## v1.0.1 verified public delivery and local acceptance
 
 The exact source `8499ffe` and its reviewed three-image R3 candidate passed 28/28 complete persistent tests, two real synthetic browser workflows, official source/actual-image security scans, corresponding-source and actual image identity checks. Source-first anonymous acquisition, actual registry promotion without rebuilding, anonymous Docker pulls, Windows Docker Desktop fresh installation and 40-table/13-migration synthetic restore succeeded. The privately authorized independent restored copy and actual daily instance were then upgraded and verified against their existing real data and media, followed by two normal stop/start rounds and final running state. The v1.0.1 Release was subsequently finalized after the delivery gates. The recorded running state is a historical observation, not a statement about current runtime status. See [v1.0.1 acceptance](releases/v1.0.1.md). No personal identity verification or real account reset was performed. Private data, backups and actual private media are not published.

@@ -6,11 +6,11 @@
 
 职学堂把职业技能课程的制作、审核、学习和班级考核放在同一个系统里。教师编辑课程，管理员审核发布，学生可以先试看，再通过模拟购买或加入教学班获得学习权益。
 
-**推荐 [v1.0.1 正式版](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1)**（源提交 `8499ffe`）。源码、对应第三方材料及三个实际通过验收的 [GHCR 镜像](https://github.com/WangJinyangX/Vocational-school/packages) 已公开；安装不需要真实支付、邮件、短信或外部 AI 账号。
+**推荐 [v1.0.2 正式版](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.2)**（源提交 `7963932`）。源码、对应第三方材料及三个实际通过验收的 [GHCR 镜像](https://github.com/WangJinyangX/Vocational-school/packages) 已公开；安装不需要真实支付、邮件、短信或外部 AI 账号。
 
 [从正式镜像快速开始](#从正式镜像快速开始) · [三角色实拍](#一门课从草稿到学习笔记) · [架构](#架构与工程结构) · [开发与测试](docs/local-development.md)
 
-当前源码 **v1.0.2** 修复了切换班级、作业和学习小节时的操作问题。小节内容、笔记或进度读取失败时，页面会显示错误并隐藏笔记编辑框，避免把上节笔记保存到下一节。使用 v1.0.1 正式镜像时，请等详情加载完成再操作，遇到读取错误先重新打开目标小节。
+**v1.0.2** 修复了切换班级、作业和学习小节时的操作问题。小节内容、笔记或进度读取失败时，页面会显示错误并隐藏笔记编辑框，避免把上节笔记保存到下一节。[查看本版变更与验收](docs/releases/v1.0.2.md)。
 
 ## 一门课从草稿到学习笔记
 
@@ -45,7 +45,7 @@
 
 课程审核通过后生成独立发布快照；订单和班级分别授予权益，避免撤销一种来源时误撤另一种有效权益。学习、媒体、教务等请求的权限由服务端校验。独立课程考试、答疑及经授权的历史记录兼容本地私有迁入；未知历史题型不自动续考或编造分数，缺失试看也不以完整视频替代。[历史数据兼容边界](docs/legacy-data-compatibility.md)
 
-另有两项独立的[正式版浏览器验收](docs/releases/v1.0.1.md)。[三角色场景](web/e2e/learning.spec.ts)用原创合成视频验证独立试看、完整播放、学习进度和退款，并覆盖班级作业、考试、教师评分与学生查分。[密码恢复场景](web/e2e/password-recovery.spec.ts)验证管理员辅助恢复登录，真实身份仍需人工核验。
+另有两项独立的[正式版浏览器验收](docs/releases/v1.0.2.md)。[三角色场景](web/e2e/learning.spec.ts)用原创合成视频验证独立试看、完整播放、学习进度和退款，并覆盖班级作业、考试、教师评分与学生查分。[密码恢复场景](web/e2e/password-recovery.spec.ts)验证管理员辅助恢复登录，真实身份仍需人工核验。
 
 仓库不提供真实学生档案、原课程、教学视频或涉及私人资料的截图。
 
@@ -76,18 +76,20 @@ flowchart LR
 
 ## 从正式镜像快速开始
 
-适用于从零体验已验收的 v1.0.1。需要 Git、PowerShell 7、Docker Engine 和 Compose，已验证平台为 Windows Docker Desktop 上的 Linux/amd64 容器。首次需要访问 GitHub 与 GHCR。三个正式组件均可匿名拉取，无须登录，也无需在宿主安装 Java、Maven、PostgreSQL、Node 或 FFmpeg。
+适用于从零体验已验收的 v1.0.2。需要 Git、PowerShell 7、Docker Engine 和 Compose，已验证平台为 Windows Docker Desktop 上的 Linux/amd64 容器。首次需要访问 GitHub 与 GHCR。三个正式组件均可匿名拉取，无须登录，也无需在宿主安装 Java、Maven、PostgreSQL、Node 或 FFmpeg。
 
 以下示例为独立演示项目 `vocschool-release-demo`，使用端口 `28174`，不连接已有数据库或媒体卷。确认端口和项目名可用。
 
 ### 1. 获取同版源码并配置
 
+正式标签固定的是源码快照；其中的 README 早于镜像发布。请沿用本页或 [v1.0.2 交付记录](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.2) 给出的新版镜像摘要，不要沿用旧版示例。
+
 在新的父目录执行：
 
 ```powershell
-git clone --depth 1 --branch v1.0.1 https://github.com/WangJinyangX/Vocational-school.git Vocational-school-v1.0.1-demo
+git clone --depth 1 --branch v1.0.2 https://github.com/WangJinyangX/Vocational-school.git Vocational-school-v1.0.2-demo
 if ($LASTEXITCODE -ne 0) { throw '无法取得正式版本源码。' }
-Set-Location Vocational-school-v1.0.1-demo
+Set-Location Vocational-school-v1.0.2-demo
 if (Test-Path -LiteralPath .env) { throw '配置已存在，请保留原配置。' }
 Copy-Item .env.example .env -ErrorAction Stop
 ```
@@ -96,19 +98,19 @@ Copy-Item .env.example .env -ErrorAction Stop
 
 ### 2. 固定实际发布的三个镜像
 
-以下三个不可变摘要来自 [v1.0.1 正式验收及 Release](docs/releases/v1.0.1.md#actual-published-images)，从 `v1.0.1` 源码检出根目录创建仅供本地使用的覆盖文件：
+以下三个不可变摘要来自 [v1.0.2 正式验收及 Release](docs/releases/v1.0.2.md#actual-published-images)，从 `v1.0.2` 源码检出根目录创建仅供本地使用的覆盖文件：
 
 ```powershell
 $override = @'
 services:
   api:
-    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:53dcc478a41d35a081514e7c1b24b5fd1e0432babab7fd9076c4ff53a787fdf1
+    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:a30e5798677f9d2ebf9e37c02ee7f5906236a56010a0a2c3e5f669f1b97f882a
     pull_policy: never
   web:
-    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:6a67486364f83aa19f959ba74f93f3a776f55e74c9daee5024ec523b79b29515
+    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:5deadc422e3c43d28aa14eefcc534bbd8deb3f7be46d34eeec6bbd7e2af2b1c7
     pull_policy: never
   db:
-    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:196c03aba9cfb87b15c11912bb2141404088967661c8e710afbd1227173078bc
+    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:0a51eecf31cbce5d19599bb6f4d5157a8bca80cadde5c1fcc325021066a4c9be
     pull_policy: never
 '@
 if (Test-Path -LiteralPath .local/compose.release.yaml) { throw '覆盖文件已存在，请沿用已核实的原配置。' }
@@ -163,14 +165,14 @@ docker @composeArgs start --wait
 
 ## 真实验收及边界
 
-| v1.0.1 可核验范围 | 实际结果 |
+| v1.0.2 可核验范围 | 实际结果 |
 | --- | --- |
-| 工程与安全 | 28/28 独立持久化测试，无失败、错误、跳过；锁定依赖/Web 构建及四项 CodeQL 适用检查通过；候选源和三镜像全级扫描在当时的实际扫描范围内无报告发现 |
+| 工程与安全 | 24 项 PostgreSQL 集成测试和 4 项单元测试，无失败、错误、跳过；锁定依赖/Web 构建及四项 CodeQL 适用检查通过；候选源和三镜像全级扫描在当时的实际扫描范围内无报告发现 |
 | 合成业务 | 浏览器 2/2，覆盖三角色业务、媒体试看/播放、模拟退款、学习权益、教务和管理员辅助密码恢复 |
 | 正式交付 | 源码及第三方材料实际匿名核验；三正式镜像匿名取得并核验全部 24 层，独立全新安装通过 |
-| 数据与启停 | 40 表、13 次迁移及 2 个合成媒体文件的独立恢复通过；经授权的私有数据独立恢复副本及实际日常升级中，原业务表、原迁移历史及全部已验证私有媒体保留一致；原验收两轮正常直接启停通过 |
+| 数据与启停 | 40 表、13 次迁移及 2 个合成媒体文件的独立恢复通过；经授权的私有数据独立恢复副本及实际日常升级中，原业务表、原迁移历史及全部已验证私有媒体保留一致；新容器首次启动及一次原容器直接停启复验通过 |
 
-这些是对应正式版本的历史实测，不代表现在某台电脑的运行状态，也不代表实际验证了公网部署、真实通知或身份确认。未实际重置个人账号、付款或发送通知；学习时长是服务端观察值，不是注意力证明。公网部署的 HTTPS、限额、备份、监控与生产多副本需要另行设计和验收。详见 [v1.0.1 验收](docs/releases/v1.0.1.md)和 [历史 v1.0.0 验收](docs/releases/v1.0.0.md)。
+这些是对应正式版本的历史实测，不代表现在某台电脑的运行状态，也不代表实际验证了公网部署、真实通知或身份确认。未实际重置个人账号、付款或发送通知；学习时长是服务端观察值，不是注意力证明。公网部署的 HTTPS、限额、备份、监控与生产多副本需要另行设计和验收。详见 [v1.0.2 验收](docs/releases/v1.0.2.md)；历史记录：[v1.0.1](docs/releases/v1.0.1.md)、[v1.0.0](docs/releases/v1.0.0.md)。
 
 ## 源码开发、部署与参与
 
