@@ -53,7 +53,7 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl
         "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}" \
     && addgroup -S -g 10001 voc && adduser -S -D -H -u 10001 -G voc -s /sbin/nologin voc \
     && mkdir -p /app /var/lib/vocschool/media && chown -R 10001:10001 /app /var/lib/vocschool
-COPY --from=build --chown=10001:10001 /work/target/vocschool-1.0.1.jar /app/vocschool.jar
+COPY --from=build --chown=10001:10001 /work/target/vocschool.jar /app/vocschool.jar
 COPY --from=media-build --chown=0:0 /opt/vocmedia /opt/vocmedia
 WORKDIR /app
 USER 10001:10001

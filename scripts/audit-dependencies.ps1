@@ -6,7 +6,7 @@ $independentMarker=Join-Path $root 'docs/engineering-plan.md'
 if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
 $report=Join-Path $root '.local/audit'
 New-Item -ItemType Directory -Path $report -Force|Out-Null
-$jar=Join-Path $root 'target/vocschool-1.0.1.jar'
+$jar=Join-Path $root 'target/vocschool.jar'
 $roots=@((Join-Path $root '.local/m2'),(Join-Path $report 'material'))
 $index=@{}
 foreach($base in $roots){
@@ -20,6 +20,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive=[IO.Compression.ZipFile]::OpenRead($jar)
 $components=[System.Collections.Generic.List[object]]::new()
 try{
+ # The executable name is stable, so check that it was built for this POM before auditing its libraries.
+ $project=([xml](Get-Content -LiteralPath (Join-Path $root 'pom.xml') -Raw)).project
+ $metadata=$archive.GetEntry("META-INF/maven/$($project.groupId)/$($project.artifactId)/pom.properties")
+ if(!$metadata){throw 'Missing application Maven coordinates in executable JAR'}
+ $reader=[IO.StreamReader]::new($metadata.Open())
+ try{$properties=ConvertFrom-StringData $reader.ReadToEnd()}finally{$reader.Dispose()}
+ if($properties.version -cne $project.version){throw 'Executable JAR version differs from pom.xml. Rebuild before auditing.'}
  foreach($e in $archive.Entries|Where-Object {$_.FullName -match '^BOOT-INF/lib/[^/]+\.jar$'}){
   $sha=[Security.Cryptography.SHA256]::Create();$stream=$e.Open()
   try{$hash=[Convert]::ToHexString($sha.ComputeHash($stream))}finally{$stream.Dispose();$sha.Dispose()}
