@@ -8,7 +8,7 @@ Prerequisites: maintained Java 21, Maven 3.9.16, PostgreSQL 16, Node 24 and npm.
 
 Set `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` to the fresh dedicated database, and `MEDIA_ROOT` to a non-public new directory. Provision an initial admin with `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD`, then clear them. Secure cookies default true; only for local same-origin loopback development set `COOKIE_SECURE=false`.
 
-- Backend: `mvn verify`, then locally `java -jar target/vocschool-1.0.1.jar --server.address=127.0.0.1`. The JAR is a build output for development, not a separately published Maven application package.
+- Backend: `mvn verify`, then locally `java -jar target/vocschool.jar --server.address=127.0.0.1`. On the current branch the [Maven build](../pom.xml) keeps the output name stable across project versions. The image build, [dependency audit](../scripts/audit-dependencies.ps1) and [browser tests](../scripts/ci-browser.sh) all use this executable. Rebuild after changing the version. Historical tags such as v1.0.1 use the versioned name `target/vocschool-1.0.1.jar`. Neither JAR is published separately.
 - Frontend: from `web`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run build`, and `npm run dev`. Vite listens on local 18174 and proxies `/api` to 18173.
 
 ## Full verification

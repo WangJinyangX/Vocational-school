@@ -30,6 +30,14 @@ See [media build](media-source-candidate.md), [database build](postgresql-source
 
 ## Published release acquisition
 
+### Preparing another release
+
+The [v1.0.0 publisher](https://github.com/WangJinyangX/Vocational-school/blob/bc49dfd8c581627d2f098cb11d6a213dd8640a72/.github/workflows/publish-verified-v1.0.0.yml) and [v1.0.1 publisher](https://github.com/WangJinyangX/Vocational-school/blob/4b26ef5985a1083ea91c881126af9469a0dcd640/.github/workflows/publish-verified-v1.0.1.yml) were manual, single-use workflows tied to those exact releases. They are preserved in Git history. The [verification workflow](../.github/workflows/verify.yml) checks pull requests and pushes to main without publishing.
+
+For a new version, review a fresh source revision and build all three images from that revision. Check the version labels, run the verification and [scan gates](../scripts/scan-candidate.ps1), and test the actual candidate images with isolated data, including recovery. Publish the approved source, notices and corresponding source first. After checking anonymous access, use a separately reviewed promotion for those exact image archives under unused version tags. Compare configuration digests and ordered layer diffIDs before and after the push, record the registry digests, then verify anonymous installation. Never overwrite an existing version.
+
+### Installing an existing release
+
 The independent [v1.0.1 formal Release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.1) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public. Use the matching v1.0.1 source (8499ffe) and the digest-pinned no-rebuild [complete installation in the README](../README.md#从正式镜像快速开始). The actual manifest and configuration digests of the API, Web and DB images are listed in the [release acceptance record](releases/v1.0.1.md#actual-published-images). v1.0.0 remains a separate historical release, not a substitute for the v1.0.1 image digests.
 
 The quickstart uses a separate Compose project and port, with the original tag's compose.yaml, .env.example and a local .local/compose.release.yaml override; preserve both Compose files and the same project name for subsequent stops and starts. Do not source-build over this published-image profile. A developer who deliberately needs to rebuild should use the independent source-demo route above.
