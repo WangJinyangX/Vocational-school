@@ -3,14 +3,25 @@ const password='Synthetic-pass-123'
 const admin=process.env.VOC_E2E_ADMIN_USERNAME??''
 const adminPassword=process.env.VOC_E2E_ADMIN_PASSWORD??''
 test.skip(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword,'Requires a newly provisioned independent synthetic database and bootstrap admin')
-type HeldRead={entered:()=>void;held:Promise<void>}
+type HeldRead={path:RegExp;entered:()=>void;held:Promise<void>}
 const pendingRead=new WeakMap<BrowserContext,HeldRead>()
+async function duringRead(context:BrowserContext,path:RegExp,start:()=>Promise<void>,check:()=>Promise<void>){
+  let release!:()=>void,entered!:()=>void
+  const held=new Promise<void>(resolve=>release=resolve)
+  const reading=new Promise<void>(resolve=>entered=resolve)
+  pendingRead.set(context,{path,entered,held})
+  try{
+    await start()
+    await reading
+    await check()
+  }finally{release();pendingRead.delete(context)}
+}
 async function isolate(context:BrowserContext){
   await context.route('**/*',async route=>{
     const u=new URL(route.request().url())
     if(u.hostname!=='127.0.0.1'||u.port!=='18174'){await route.abort();return}
     const gate=pendingRead.get(context)
-    if(gate&&u.protocol==='http:'&&/^\/api\/teaching\/courses\/[^/]+\/import-context$/.test(u.pathname)){
+    if(gate&&u.protocol==='http:'&&route.request().method()==='GET'&&gate.path.test(u.pathname)){
       pendingRead.delete(context);gate.entered();await gate.held
     }
     await route.continue()
@@ -71,17 +82,12 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await a.reload()
     await a.getByRole('button',{name:'课程管理'}).click()
     // Prove an in-flight compatibility read cannot silently drop the review action.
-    let releaseRead!:()=>void, enteredRead!:()=>void
-    const heldRead=new Promise<void>(resolve=>releaseRead=resolve)
-    const readEntered=new Promise<void>(resolve=>enteredRead=resolve)
-    pendingRead.set(ac,{entered:enteredRead,held:heldRead})
-    try{
-      await a.getByRole('button',{name:new RegExp(title)}).click()
-      await readEntered
-      await expect(a.getByRole('button',{name:'审核发布'})).toBeDisabled()
-      await expect(a.getByRole('button',{name:'送审'})).toBeDisabled()
-      await expect(a.getByLabel('课程标题')).toBeDisabled()
-    }finally{releaseRead();pendingRead.delete(ac)}
+    await duringRead(ac,/^\/api\/teaching\/courses\/[^/]+\/import-context$/,
+      ()=>a.getByRole('button',{name:new RegExp(title)}).click(),async()=>{
+        await expect(a.getByRole('button',{name:'审核发布'})).toBeDisabled()
+        await expect(a.getByRole('button',{name:'送审'})).toBeDisabled()
+        await expect(a.getByLabel('课程标题')).toBeDisabled()
+      })
     await a.getByRole('button',{name:'审核发布'}).click()
     await expect(a.getByText('状态已更新')).toBeVisible()
     await s.getByRole('button',{name:'查询'}).click()
@@ -137,7 +143,12 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await a.getByRole('button',{name:'加入 / 转班'}).click()
     await expect(a.getByText('学生已加入或转班')).toBeVisible()
     await t.getByRole('button',{name:'班级教学'}).click()
-    await t.getByRole('button',{name:new RegExp(className)}).click()
+    const teacherClass=t.getByRole('button',{name:new RegExp(className)})
+    await duringRead(tc,/^\/api\/classroom\/classes\/[^/]+\/questions$/,
+      ()=>teacherClass.click(),async()=>{
+        await expect(teacherClass).toBeDisabled()
+        await expect(t.getByRole('button',{name:'发布任务'})).toHaveCount(0)
+      })
     await t.getByLabel('任务名称').fill(assignment)
     await t.getByLabel('截止时间',{exact:true}).fill(due)
     await t.getByLabel('任务说明').fill('提交合成作业')
@@ -190,7 +201,14 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await s.getByRole('button',{name:'提交',exact:true}).click()
     await expect(s.locator('.success')).toHaveText('已提交')
     await expect(s.getByRole('paragraph').filter({hasText:'已提交'})).toBeVisible()
-    await t.locator('.row').filter({hasText:exam}).getByRole('button',{name:'进入'}).click()
+    const openExam=t.locator('.row').filter({hasText:exam}).getByRole('button',{name:'进入'})
+    await duringRead(tc,/^\/api\/classroom\/tasks\/[^/]+\/submissions$/,
+      ()=>openExam.click(),async()=>{
+        await expect(openExam).toBeDisabled()
+        await expect(t.getByText(/合成学生答案/)).toHaveCount(0)
+        await expect(t.getByRole('button',{name:'批改'})).toHaveCount(0)
+        await expect(t.getByRole('button',{name:'保存评阅'})).toHaveCount(0)
+      })
     await t.getByRole('button',{name:'批改'}).click()
     await t.getByLabel('反馈').fill('合成考试反馈')
     await t.getByRole('button',{name:'保存评阅'}).click()
