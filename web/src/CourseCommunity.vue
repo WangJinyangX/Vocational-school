@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useAction} from './useAction'
 import {onMounted,ref,computed} from 'vue'
 import {api,type Account} from './api'
 type Paper={id:string;title:string;state:string;revision:number;total:number}
@@ -14,29 +15,32 @@ type ArchiveQuestion={id:string;prompt:string;sourceKind:string;options:string[]
 type HistoricalGrader={id:string;username:string}
 type CourseChoice={id?:string;course?:string;title:string;canStudy?:boolean}
 const props=defineProps<{user:Account}>(),student=computed(()=>props.user.role==='STUDENT')
-const error=ref(''),busy=ref(false),courses=ref<CourseChoice[]>([]),course=ref(''),papers=ref<Paper[]>([]),attempts=ref<Attempt[]>([]),view=ref<View|null>(null)
+const courses=ref<CourseChoice[]>([]),course=ref(''),papers=ref<Paper[]>([]),attempts=ref<Attempt[]>([]),view=ref<View|null>(null)
 const archive=ref<ArchiveQuestion[]>([]),graders=ref<HistoricalGrader[]>([])
 const responses=ref<Record<string,Answer>>({}),grades=ref<Record<string,{question:string;score:number;feedback:string}>>({})
 const threads=ref<Discussion[]>([]),detail=ref<Detail|null>(null),title=ref(''),body=ref(''),replyBody=ref(''),anonymous=ref(false)
 const paperTitle=ref(''),pass=ref(60),newQuestions=ref<{prompt:string;kind:string;maxScore:number;optionsText:string;keyText:string}[]>([])
-async function run(f:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';try{await f()}catch(e){error.value=e instanceof Error?e.message:'操作失败'}finally{busy.value=false}}
+const {busy,error,run}=useAction()
 async function load(){courses.value=(await api<CourseChoice[]>(student.value?'/study':'/teaching/courses')).filter(x=>x.canStudy!==false);if(student.value){attempts.value=await api('/course-assessments/mine');threads.value=await api('/course-discussions/mine')}}
-async function selectCourse(){await run(async()=>{view.value=null;detail.value=null;papers.value=[];archive.value=[];graders.value=[];if(course.value){papers.value=await api('/course-assessments/course/'+course.value);threads.value=await api('/course-discussions/course/'+course.value);if(!student.value)archive.value=await api('/course-assessments/course/'+course.value+'/archive')}else await load()})}
+async function selectCourse(){await run(async()=>{view.value=null;detail.value=null;papers.value=[];archive.value=[];graders.value=[]
+  threads.value=[];replyBody.value='';title.value='';body.value='';anonymous.value=false
+  if(!student.value){attempts.value=[];paperTitle.value='';newQuestions.value=[];pass.value=60}
+  if(course.value){papers.value=await api('/course-assessments/course/'+course.value);threads.value=await api('/course-discussions/course/'+course.value);if(!student.value)archive.value=await api('/course-assessments/course/'+course.value+'/archive')}else await load()})}
 function apply(v:View){view.value=v;responses.value={};grades.value={};for(const q of v.questions){const r=v.responses.find(x=>x.question===q.id);responses.value[q.id]={question:q.id,text:r?.draft??r?.submitted??(q.kind==='TEXT'?'':null),selected:r?.selected??[]};grades.value[q.id]={question:q.id,score:0,feedback:''}}}
-async function readAttempt(id:string){await run(async()=>apply(await api('/course-assessments/attempt/'+id)))}
-async function selectPaper(id:string){await run(async()=>{if(student.value){const a=await api<{id:string}>('/course-assessments/paper/'+id+'/start','POST');apply(await api('/course-assessments/attempt/'+a.id));attempts.value=await api('/course-assessments/mine')}else{attempts.value=await api('/course-assessments/paper/'+id+'/attempts');graders.value=await api('/course-assessments/paper/'+id+'/historical-graders');view.value=null}})}
+async function readAttempt(id:string){await run(async()=>{view.value=null;apply(await api('/course-assessments/attempt/'+id))})}
+async function selectPaper(id:string){await run(async()=>{view.value=null;if(student.value){const a=await api<{id:string}>('/course-assessments/paper/'+id+'/start','POST');apply(await api('/course-assessments/attempt/'+a.id));attempts.value=await api('/course-assessments/mine')}else{attempts.value=[];graders.value=[];attempts.value=await api('/course-assessments/paper/'+id+'/attempts');graders.value=await api('/course-assessments/paper/'+id+'/historical-graders')}})}
 async function save(submit:boolean){if(!view.value)return;await run(async()=>{const v=view.value!;apply(await api('/course-assessments/attempt/'+v.attempt.id+(submit?'/submit':'/draft'),submit?'POST':'PUT',{revision:v.attempt.revision,answers:Object.values(responses.value)}))})}
 function toggle(q:Question,i:number){const a=responses.value[q.id];if(!a)return;a.selected=q.kind==='SINGLE_CHOICE'?[i]:a.selected.includes(i)?a.selected.filter(x=>x!==i):[...a.selected,i]}
 async function grade(q:Question){if(!view.value)return;await run(async()=>{const v=view.value!;apply(await api('/course-assessments/attempt/'+v.attempt.id+'/grade','POST',{revision:v.attempt.revision,grades:[grades.value[q.id]]}))})}
 function addQuestion(){newQuestions.value.push({prompt:'',kind:'TEXT',maxScore:10,optionsText:'',keyText:''})}
 async function createPaper(){await run(async()=>{await api('/course-assessments/course/'+course.value,'POST',{title:paperTitle.value,lesson:null,passPercent:pass.value,questions:newQuestions.value.map(q=>({prompt:q.prompt,kind:q.kind,maxScore:q.maxScore,options:q.kind==='TEXT'?[]:q.optionsText.split('\n').map(x=>x.trim()).filter(Boolean),correct:q.kind==='TEXT'?[]:q.keyText.split(',').map(x=>Number(x.trim())-1)}))});papers.value=await api('/course-assessments/course/'+course.value);paperTitle.value='';newQuestions.value=[]})}
-async function readThread(id:string){await run(async()=>{detail.value=await api('/course-discussions/'+id)})}
-async function ask(){await run(async()=>{const r=await api<{id:string}>('/course-discussions/course/'+course.value,'POST',{lesson:null,title:title.value,body:body.value,anonymous:anonymous.value});detail.value=await api('/course-discussions/'+r.id);threads.value=await api('/course-discussions/course/'+course.value);title.value='';body.value=''})}
+async function readThread(id:string){await run(async()=>{detail.value=null;replyBody.value='';detail.value=await api('/course-discussions/'+id)})}
+async function ask(){await run(async()=>{const r=await api<{id:string}>('/course-discussions/course/'+course.value,'POST',{lesson:null,title:title.value,body:body.value,anonymous:anonymous.value});replyBody.value='';detail.value=await api('/course-discussions/'+r.id);threads.value=await api('/course-discussions/course/'+course.value);title.value='';body.value=''})}
 async function reply(){if(!detail.value)return;await run(async()=>{const id=detail.value!.question.id;await api('/course-discussions/'+id+'/reply','POST',{body:replyBody.value,parent:null,anonymous:anonymous.value});detail.value=await api('/course-discussions/'+id);replyBody.value=''})}
 async function accept(id:string){if(!detail.value)return;await run(async()=>{detail.value=await api('/course-discussions/'+detail.value!.question.id+'/accept','POST',{reply:id})})}
 onMounted(()=>void run(load))
 </script>
-<template>
+<template><fieldset class="workspace" :disabled="busy" :aria-busy="busy" aria-label="课程考试与问答">
   <section class="panel">
     <div v-if="error" class="alert" role="alert">{{error}}</div>
     <label>课程<select v-model="course" @change="selectCourse"><option value="">我的历史记录</option><option v-for="c in courses" :key="c.id??c.course" :value="c.id??c.course">{{c.title}}</option></select></label>
@@ -70,4 +74,4 @@ onMounted(()=>void run(load))
       <template v-if="detail.canReply"><label>回复<textarea v-model="replyBody"></textarea></label><button :disabled="!replyBody||busy" @click="reply">回复</button></template><p v-else class="muted">历史记录，仅供阅读。</p>
     </div>
   </section>
-</template>
+</fieldset></template>

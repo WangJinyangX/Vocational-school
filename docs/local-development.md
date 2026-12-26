@@ -17,7 +17,9 @@ Use the project version in [pom.xml](../pom.xml), keeping the Spring Boot parent
 
 ## Full verification
 
-To count persistent tests, set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance; without this flag the JUnit environment condition skips persistent tests. Media tests additionally require all three executable variables above. A full v1.0.1 run must have at least the expected 28 tests and zero failures/errors/skips, matching the actual CI gate. The version's real formal-candidate run used a one-time dedicated loopback PostgreSQL test instance, not the daily or restored business environment.
+Set `VOC_INTEGRATION_DATABASE=true` against a fresh synthetic PostgreSQL instance. Without this flag JUnit skips the database tests. Media tests additionally require all three executable variables above. CI requires at least 28 backend tests and zero failures, errors or skips. The current suite contains 24 database integration tests and four unit tests covering course inputs and password-recovery redaction.
+
+The [three-role browser scenario](../web/e2e/learning.spec.ts) uses a real isolated application and database. It delays selected reads to check that controls cannot submit against an incomplete selection. It also injects one failed note read and a synthetic history row followed by a failed filter request. These cases check how the browser clears stale state. The subsequent note reads use the application again to verify the original note and the empty second lesson.
 
 Windows [verify-isolated-postgres.ps1](../scripts/verify-isolated-postgres.ps1) requires local initialized PostgreSQL tooling and the media-tool variables, accepts `-Maven <absolute-maven-cmd>` and optional `-RestoreDrill`, creates a unique ignored test cluster on the isolated local test port and stops it in finally. It is a host test route, not proof of production image acceptance.
 
