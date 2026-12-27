@@ -50,7 +50,13 @@ class Contracts(unittest.TestCase):
                 c.scan_count(report, code, "api")
 
     def test_base_inventory_keeps_findings_distinct_from_runtime(self):
-        self.assertEqual(len(c.base_images(c.ROOT)), 4)
+        ref = "example:3@sha256:" + "b" * 64
+        images, stages = c.recipe_images([f"FROM {ref} AS tools", "FROM tools AS build", f"FROM {ref}"])
+        self.assertEqual(images, {ref})
+        self.assertEqual(stages, {"tools", "build"})
+        for bad in (["FROM typo"], ["FROM example:latest"], ["FROM future", f"FROM {ref} AS future"]):
+            self.assertRaises(c.Blocked, c.recipe_images, bad)
+        self.assertTrue(c.base_images(c.ROOT))
         item = dict(VulnerabilityID="example", PkgName="busybox", InstalledVersion="1", Severity="LOW")
         data = {"Results": [{"Class": "os-pkgs", "Target": "Alpine", "Vulnerabilities": [item]}]}
         self.assertEqual(c.scan_count(data, 1, "base-0")["findings"], [item])

@@ -13,7 +13,7 @@
 ## 验证
 
 - 所有验证使用独立全新合成数据库、单独端口和媒体目录，不连接已有业务数据库，不调用真实支付、实际通知或外部服务。
-- 后端：Java 21、Maven 3.9.16；`mvn verify`，设置 `VOC_INTEGRATION_DATABASE=true` 和合成 PostgreSQL 环境变量。[具名测试门禁](scripts/verify_results.py) 分别核对数据库、媒体、密码恢复、普通单元及脱敏用例，失败、错误、跳过均须为零。媒体测试另设置 `FFMPEG_PATH`、`FFPROBE_PATH` 和验证过的独立宿主 `VOC_TEST_FIXTURE_FFMPEG`。原有测试不可悄悄跳过。
+- 后端：Java 21、Maven 3.10.3；`mvn verify`，设置 `VOC_INTEGRATION_DATABASE=true` 和合成 PostgreSQL 环境变量。[具名测试门禁](scripts/verify_results.py) 分别核对数据库、媒体、密码恢复、普通单元及脱敏用例，失败、错误、跳过均须为零。媒体测试另设置 `FFMPEG_PATH`、`FFPROBE_PATH` 和验证过的独立宿主 `VOC_TEST_FIXTURE_FFMPEG`。原有测试不可悄悄跳过。
 - 前端：在 `web/` 中执行 `npm ci --ignore-scripts --no-audit --no-fund`、`npm run build`；`npm run test:e2e` 仅在已知独立合成服务、合成管理员及锁定 Chromium 的条件下执行。实际三角色验收应使用独立浏览器会话与本机环回访问。
 - 媒体处理验证需区分宿主合成 fixture 工具与正式窄运行时。验证真实播放、Range、权限、缺独立试看、文件边界和哈希，不能把缺失试看替换为完整媒体，不使用私人原始素材作为测试 fixture。
 - 同时执行 [CI 工作流](.github/workflows/verify.yml) 中的锁定依赖审计和实际测试。源码、构建、CI、业务/恢复以及正式制品身份属于不同门禁；无实测不得宣称通过。

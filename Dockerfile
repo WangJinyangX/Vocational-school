@@ -1,16 +1,28 @@
-FROM maven:3.9.16-eclipse-temurin-21-noble@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS java-tools
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' \
+    'openjdk21-jdk=21.0.13.1_p2-r0' 'curl=8.24.0-r0' 'ca-certificates=20261020-r0' 'zlib=1.4-r0'
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+COPY scripts/ci-maven.sh /opt/ci-maven.sh
+RUN --mount=type=tmpfs,target=/tmp TMPDIR=/tmp RUNNER_TEMP=/opt sh /opt/ci-maven.sh
+ENV PATH="/opt/maven/bin:${PATH}"
+RUN mvn --version
+
+FROM java-tools AS build
 WORKDIR /work
 COPY pom.xml .
 COPY src ./src
 RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked mvn -B -ntp -U package \
     && test "$(find target -maxdepth 1 -name '*.jar' -type f)" = target/vocschool.jar
 
-FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-build
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-tools
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/community' > /etc/apk/repositories \
     && apk add --no-cache 'build-base=0.5-r4' 'linux-headers=7.2.1-r0' 'nasm=3.01-r0' 'pkgconf=3.0.11-r0' 'xz=5.8.5-r0' \
         'curl=8.24.0-r0' 'ca-certificates=20261020-r0' 'zlib-dev=1.4-r0' 'x264-dev=0.164.3108-r1' \
     && addgroup -S -g 10001 mediabuild && adduser -S -D -H -u 10001 -G mediabuild -h /build mediabuild \
     && mkdir -p /build /opt/vocmedia && chown -R 10001:10001 /build /opt/vocmedia
+FROM media-tools AS media-build
 WORKDIR /build
 ENV HOME=/build
 USER 10001:10001

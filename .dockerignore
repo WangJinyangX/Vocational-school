@@ -3,3 +3,4 @@
 !src/
 !src/**
 !Dockerfile
+!scripts/ci-maven.sh
