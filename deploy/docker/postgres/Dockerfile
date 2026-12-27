@@ -6,7 +6,6 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' > /etc/apk/
         'readline-dev=8.3.3-r1' 'zlib-dev=1.4-r0' 'openssl-dev=3.5.10-r0' 'icu-dev=78.3-r0' 'icu-data-full=78.3-r0' 'tzdata=2026f-r0' \
     && addgroup -S -g 10001 pgbuild && adduser -S -D -H -u 10001 -G pgbuild -h /build pgbuild \
     && mkdir -p /build /opt/postgresql && chown -R 10001:10001 /build /opt/postgresql
-FROM postgres-tools AS build
 ARG PG_VERSION=16.16
 ARG PG_SOURCE_SHA256=9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a
 WORKDIR /build
@@ -34,8 +33,8 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' > /etc/apk/
     && addgroup -S -g 70 postgres && adduser -S -D -H -u 70 -G postgres -h /var/lib/postgresql postgres \
     && mkdir -p /var/lib/postgresql/data /usr/share/licenses/postgresql /usr/share/doc/postgresql /usr/local/lib/vocschool \
     && chown -R 70:70 /var/lib/postgresql && chmod 0700 /var/lib/postgresql/data
-COPY --from=build --chown=0:0 /opt/postgresql /opt/postgresql
-COPY --from=build --chown=0:0 /build/postgresql-16.16/COPYRIGHT /usr/share/licenses/postgresql/COPYRIGHT
+COPY --from=postgres-tools --chown=0:0 /opt/postgresql /opt/postgresql
+COPY --from=postgres-tools --chown=0:0 /build/postgresql-16.16/COPYRIGHT /usr/share/licenses/postgresql/COPYRIGHT
 COPY db-entrypoint.sh /usr/local/bin/voc-db-entrypoint
 COPY init-db.sh /usr/local/lib/vocschool/init-db.sh
 RUN chmod 0755 /usr/local/bin/voc-db-entrypoint /usr/local/lib/vocschool/init-db.sh \

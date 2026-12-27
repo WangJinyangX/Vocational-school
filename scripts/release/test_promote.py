@@ -15,6 +15,36 @@ class PublicationTests(unittest.TestCase):
             with self.assertRaises(p.Blocked):
                 p.require_absent_response(status, body)
 
+    def test_stage_reports_bound_to_reviewed_images(self):
+        sha = "a" * 64
+        image = "sha256:" + sha
+        info = dict(reportSHA256=sha, checkedAt="2026-01-01T00:00:00Z",
+                    resultRecords=1, imageID=image, archiveSHA256=sha)
+        clean = dict(info, vulnerabilities=0, secrets=0, failedMisconfigurations=0)
+        closure = dict(images={n: image for n in p.SERVICES}, appJarSHA256=sha,
+                       webActualAssets={"index.html": sha},
+                       nativeSourceBuildEvidence={
+                           "api": {"/opt/vocmedia/bin/ffmpeg": sha},
+                           "db": {"/opt/postgresql/bin/postgres": sha}})
+        receipt = dict(
+            baseImages={n: dict(info, findings=[]) for n in p.base_images(p.ROOT)},
+            toolchains={n: dict(clean, outputs=v) for n, v in p.build_outputs(closure).items()},
+            fullScans={n: clean.copy() for n in [*p.SERVICES, "source"]},
+            images={n: dict(id=image, tag=n) for n in p.SERVICES},
+            archiveIdentity={n: dict(configSHA256=image) for n in p.SERVICES})
+        with patch.object(p, "SOURCE_RECEIPT_AT", "2026-01-01T00:01:00Z", create=True):
+            p.validate_reports(receipt, closure)
+            for target, change in (
+                (next(iter(receipt["baseImages"].values())), dict(resultRecords=0)),
+                (receipt["toolchains"]["java-tools"], dict(outputs={})),
+                (receipt["fullScans"]["db"], dict(archiveSHA256="")),
+                (receipt["fullScans"]["api"], dict(checkedAt="2026-01-02T00:00:00Z")),
+                (receipt["archiveIdentity"]["web"], dict(configSHA256="sha256:" + "b"*64)),
+                (receipt["toolchains"]["media-tools"], dict(secrets=1)),
+            ):
+                with patch.dict(target, change):
+                    self.assertRaises(p.Blocked, p.validate_reports, receipt, closure)
+
     def test_source_available_before_runtime(self):
         def time(n):
             return f"2026-01-01T00:00:0{n}Z"

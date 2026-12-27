@@ -36,7 +36,8 @@ jobs:
           if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
               raise ValueError('Unexpected candidate archive')
           with zipfile.ZipFile(io.BytesIO(data)) as archive:
-              pathlib.Path('candidate-receipt.json').write_bytes(archive.read('candidate-receipt.json'))
+              for name in ('candidate-receipt.json','actual-closure.json'):
+                  pathlib.Path(name).write_bytes(archive.read(name))
           PY
       - name: Verify public sources and publish the accepted images
         env:

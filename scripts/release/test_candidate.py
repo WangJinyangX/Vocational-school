@@ -1,5 +1,7 @@
 import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest
 
+from unittest.mock import patch
+
 P = pathlib.Path(__file__).parent
 sp = importlib.util.spec_from_file_location("candidate", P / "candidate.py")
 c = importlib.util.module_from_spec(sp)
@@ -48,6 +50,63 @@ class Contracts(unittest.TestCase):
         ):
             with self.assertRaises(c.Blocked):
                 c.scan_count(report, code, "api")
+
+    def test_stage_outputs_must_match_delivered_contents(self):
+        sha = "b" * 64
+        expected = c.build_outputs({
+            "appJarSHA256": sha,
+            "webActualAssets": {"index.html": sha, "50x.html": "c" * 64},
+            "nativeSourceBuildEvidence": {
+                "api": {"/opt/vocmedia/bin/ffmpeg": sha},
+                "db": {"/opt/postgresql/bin/postgres": sha},
+            },
+        })
+        for name, path in (
+            ("java-tools", "/work/target/vocschool.jar"),
+            ("web-tools", "/work/dist/index.html"),
+            ("media-tools", "/opt/vocmedia/bin/ffmpeg"),
+            ("postgres-tools", "/opt/postgresql/bin/postgres"),
+        ):
+            c.verify_outputs(expected[name], [sha + "  " + path])
+            for lines in ([], ["a" * 64 + "  " + path], [sha + "  wrong"]):
+                self.assertRaises(c.Blocked, c.verify_outputs, expected[name], lines)
+        self.assertRaises(c.Blocked, c.verify_outputs, {}, [])
+
+    def test_rejected_target_still_collects_remaining_reports_and_blocks_delivery(self):
+        names = ["java-tools", "media-tools", "postgres-tools", "web-tools"]
+        outputs = {name: {"/compiled": "a" * 64} for name in names}
+        inspected = []
+
+        def docker(args, **kwargs):
+            if args[1:3] == ["image", "save"]:
+                pathlib.Path(args[4]).touch()
+            if args[1] == "run":
+                return ("a" * 64 + "  /compiled").encode()
+
+        def check(cache, work, name, archive, tag):
+            self.assertTrue(archive.is_file())
+            inspected.append(name)
+            if name == "java-tools":
+                raise c.Blocked()
+            return {}
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(c, "run", docker), \
+                patch.object(c, "scan", check), patch.object(c, "build_outputs", return_value=outputs):
+            work = pathlib.Path(folder)
+            self.assertRaises(c.Blocked, c.audit_toolchains, c.ROOT, None, work, {})
+            self.assertCountEqual(inspected, names)
+            self.assertEqual(list(work.iterdir()), [])
+
+    def test_failed_report_omits_match_and_path(self):
+        report = {"Results": [{
+            "Target": "/usr/lib/jvm/synthetic-file",
+            "Secrets": [{"RuleID": "synthetic-rule", "Match": "private fixture"}],
+        }]}
+        evidence, = c.report_summary(report)
+        self.assertEqual(evidence, {
+            "component": "usr/lib/jvm/", "rule": "synthetic-rule",
+            "pathSHA256": hashlib.sha256(b"usr/lib/jvm/synthetic-file").hexdigest(),
+        })
 
     def test_base_inventory_keeps_findings_distinct_from_runtime(self):
         ref = "example:3@sha256:" + "b" * 64

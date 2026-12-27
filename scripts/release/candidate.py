@@ -421,28 +421,59 @@ def base_images(source):
     images = set()
     for recipe, mandatory in TOOL_STAGES.items():
         refs, stages = recipe_images((source / recipe).read_text().splitlines())
-        req(set(mandatory) <= stages)
+        req(set(mandatory) == stages)
         images.update(refs)
     return sorted(images)
 
 
-def audit_toolchains(source, cache, work):
+def build_outputs(closure):
+    paths = {
+        "java-tools": {"/work/target/vocschool.jar": closure["appJarSHA256"]},
+        "web-tools": {
+            "/work/dist/" + name: sha
+            for name, sha in closure["webActualAssets"].items()
+            if name != "50x.html"  # Shipped by nginx, outside the Vite output.
+        },
+    }
+    for stage_name, service in (("postgres-tools", "db"), ("media-tools", "api")):
+        files = closure["nativeSourceBuildEvidence"][service]
+        paths[stage_name] = {path: sha for path, sha in files.items() if "/bin/" in path}
+    return paths
+
+
+def verify_outputs(expected, lines):
+    req(expected and len(lines) == len(expected))
+    for line, (path, sha) in zip(lines, expected.items()):
+        req(HEX.fullmatch(sha) and line.split(maxsplit=1) == [sha, path])
+
+
+def audit_toolchains(source, cache, work, closure):
+    expected = build_outputs(closure)
+    blocked = False
     results = {}
     for recipe, stages in TOOL_STAGES.items():
         for name in stages:
             print("Verifying tool stage", name, flush=True)
             tag = f"{PROJECT}-{name}:latest"
             archive = work / (name + ".tar")
-            run(["docker", "build", "--target", name, "--tag", tag,
-                 str((source / recipe).parent)], output=work / (name + "-build.log"))
-            run(["docker", "image", "save", "--output", str(archive), tag])
-            results[name] = scan(cache, work, name, archive)
-            results[name]["archiveSHA256"] = filehash(archive)[0]
-            results[name]["imageID"] = run(
-                ["docker", "image", "inspect", "--format", "{{.Id}}", tag]
-            ).decode().strip()
-            req(DIGEST.fullmatch(results[name]["imageID"]))
-            archive.unlink()
+            try:
+                run(["docker", "build", "--target", name, "--tag", tag,
+                     str((source / recipe).parent)], output=work / (name + "-build.log"))
+                run(["docker", "image", "save", "--output", str(archive), tag])
+                results[name] = scan(cache, work, name, archive, tag)
+                outputs = expected[name]
+                actual = run([
+                    "docker", "run", "--rm", "--network", "none", "--entrypoint",
+                    "sha256sum", tag, *outputs,
+                ]).decode().splitlines()
+                verify_outputs(outputs, actual)
+                results[name]["outputs"] = outputs
+            except Blocked:
+                print("CANDIDATE_TOOL_REJECTED", name, flush=True)
+                blocked = True
+            finally:
+                archive.unlink(missing_ok=True)
+    req(not blocked and results.keys() == expected.keys())
     return results
 
 
@@ -455,12 +486,31 @@ def audit_inputs(source, cache, work):
         archive = work / (name + ".tar")
         run(["docker", "pull", ref], output=work / (name + "-pull.log"))
         run(["docker", "image", "save", "--output", str(archive), ref])
-        inputs[ref] = scan(cache, work, name, archive)
+        inputs[ref] = scan(cache, work, name, archive, ref)
         archive.unlink()
     return inputs
 
 
-def scan(cache, work, kind, inputfile):
+def report_summary(data):
+    # Never log source lines, matches or raw file paths, even when a gate fails.
+    matches = []
+    for row in data.get("Results") or []:
+        for item in row.get("Secrets") or []:
+            path = row["Target"].lstrip("/")
+            group = next((p for p in (
+                "usr/lib/jvm/", "opt/apache-maven-", "work/node_modules/", "work/src/",
+                "build/postgresql-", "build/ffmpeg-", "etc/", "usr/share/", "opt/",
+            ) if path.startswith(p)), "other")
+            rule = item.get("RuleID", "")
+            matches.append({
+                "component": group,
+                "pathSHA256": hashlib.sha256(path.encode()).hexdigest(),
+                "rule": rule if re.fullmatch(r"[a-z0-9-]{1,60}", rule) else "other",
+            })
+    return matches
+
+
+def scan(cache, work, kind, inputfile, image=None):
     for n in ("db", "java-db"):
         metadata_ok(json.loads((cache / n / "metadata.json").read_text()))
     report = work / (kind + "-scan.json")
@@ -528,9 +578,15 @@ def scan(cache, work, kind, inputfile):
         )
     status = run(args, output=work / (kind + "-scanner.log"), check=False)
     req(report.is_file())
-    result = scan_count(json.loads(report.read_text()), status, kind)
-    result["reportSHA256"] = filehash(report)[0]
-    return result
+    data = json.loads(report.read_bytes())
+    identity = {"reportSHA256": filehash(report)[0], "checkedAt": stamp().isoformat()}
+    if image:
+        image_id = run(["docker", "image", "inspect", "--format", "{{.Id}}", image]).decode().strip()
+        req(DIGEST.fullmatch(image_id))
+        identity.update(imageID=image_id, archiveSHA256=filehash(inputfile)[0])
+    event = dict(identity, target=kind, status=status, secretRules=report_summary(data))
+    print("CANDIDATE_REPORT", js(event).decode(), flush=True)
+    return scan_count(data, status, kind) | identity
 
 
 def apk_inventory(data, image):
@@ -1245,15 +1301,15 @@ def candidate():
             archive = work / (n + ".tar")
             run(["docker", "image", "save", "--output", str(archive), images[n]["tag"]])
             identities.update(archive_identity(archive, [images[n]]))
-            scans[n] = scan(cache, work, n, archive)
-            scans[n]["archiveSHA256"] = filehash(archive)[0]
+            scans[n] = scan(cache, work, n, archive, images[n]["tag"])
+            req(scans[n]["imageID"] == images[n]["id"])
             archive.unlink()
         current = "base-images"
         stage(current)
         inputs = audit_inputs(source, cache, work)
         current = "toolchains"
         stage(current)
-        tools = audit_toolchains(source, cache, work)
+        tools = audit_toolchains(source, cache, work, closure)
         current = "browser-setup"
         stage(current)
         run(["sudo", "apt-get", "update"], output=work / "apt-update.log")
