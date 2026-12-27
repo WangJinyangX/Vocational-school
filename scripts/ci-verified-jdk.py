@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -57,13 +58,25 @@ def stream_hash(f):
 def hash_file(path):
     with path.open("rb") as f:
         return stream_hash(f)
+def open_asset(url,name):
+    # Retry only an unavailable response before any local file has been opened.
+    for attempt in range(3):
+        try:
+            return OPENER.open(urllib.request.Request(url,headers={"User-Agent":"Vocational-school-pinned-CI-JDK","Accept-Encoding":"identity"}),timeout=90)
+        except urllib.error.HTTPError as error:
+            error.close()
+            print("OFFICIAL_JDK_HTTP_ERROR",name,error.code,"attempt",attempt+1,flush=True)
+            if error.code!=503 or attempt==2:
+                raise
+            time.sleep((2,5)[attempt])
+
 def fetch(folder,name):
     require(name in ASSETS,"unapproved asset")
     url=KEY_URL if name=="adoptium-key.ts" else BASE+name
     require(allowed(url),"unapproved official URL")
     size,expected=ASSETS[name]
     dest=folder/name
-    with OPENER.open(urllib.request.Request(url,headers={"User-Agent":"Vocational-school-pinned-CI-JDK","Accept-Encoding":"identity"}),timeout=90) as r:
+    with open_asset(url,name) as r:
         require(r.status==200 and r.headers.get("Content-Length") in (None,str(size)),"official asset HTTP/length mismatch")
         n=0
         with dest.open("xb") as f:
@@ -215,7 +228,7 @@ if __name__=="__main__":
         require(len(sys.argv)==2,"one fixed operation required")
         main(sys.argv[1])
     except urllib.error.HTTPError as e:
-        print("OFFICIAL_JDK_HTTP_BLOCKED",e.code,"no automatic retry")
+        print("OFFICIAL_JDK_HTTP_BLOCKED",e.code)
         sys.exit(1)
     except Exception as e:
         print("VERIFIED_JDK_BLOCKED",str(e) if isinstance(e,Blocked) else type(e).__name__)
