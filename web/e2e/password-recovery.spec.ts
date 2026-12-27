@@ -1,12 +1,13 @@
+import {origin} from './origin'
 import {test,expect,type BrowserContext,type Page} from '@playwright/test'
 const admin=process.env.VOC_E2E_ADMIN_USERNAME??''
 const adminPassword=process.env.VOC_E2E_ADMIN_PASSWORD??''
-test.skip(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword,'Requires a new isolated synthetic instance')
+if(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword)throw new Error('Requires an isolated synthetic instance and administrator')
 const original='Synthetic-pass-123',next='Synthetic-recovered-456'
 async function isolated(context:BrowserContext){
   await context.route('**/*',route=>{
     const url=new URL(route.request().url())
-    return url.origin==='http://127.0.0.1:18174'?route.continue():route.abort()
+    return url.origin===origin?route.continue():route.abort()
   })
 }
 async function signIn(page:Page,username:string,password:string,register=false){

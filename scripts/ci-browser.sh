@@ -26,4 +26,5 @@ for i in $(seq 1 60); do
 done
 [[ "$ready" == true ]]
 cd web
-npm run test:e2e
+node node_modules/playwright/cli.js test --reporter=json > "$RUNNER_TEMP/browser.json"
+python3 ../scripts/verify_results.py browser "$RUNNER_TEMP/browser.json"

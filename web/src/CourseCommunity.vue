@@ -18,15 +18,28 @@ const props=defineProps<{user:Account}>(),student=computed(()=>props.user.role==
 const courses=ref<CourseChoice[]>([]),course=ref(''),papers=ref<Paper[]>([]),attempts=ref<Attempt[]>([]),view=ref<View|null>(null)
 const archive=ref<ArchiveQuestion[]>([]),graders=ref<HistoricalGrader[]>([])
 const responses=ref<Record<string,Answer>>({}),grades=ref<Record<string,{question:string;score:number;feedback:string}>>({})
-const threads=ref<Discussion[]>([]),detail=ref<Detail|null>(null),title=ref(''),body=ref(''),replyBody=ref(''),anonymous=ref(false)
+const threads=ref<Discussion[]>([]),detail=ref<Detail|null>(null),title=ref(''),body=ref(''),replyBody=ref(''),anonymous=ref(false),anonymousReply=ref(false)
 const paperTitle=ref(''),pass=ref(60),newQuestions=ref<{prompt:string;kind:string;maxScore:number;optionsText:string;keyText:string}[]>([])
 const {busy,error,run}=useAction()
 async function load(){courses.value=(await api<CourseChoice[]>(student.value?'/study':'/teaching/courses')).filter(x=>x.canStudy!==false);if(student.value){attempts.value=await api('/course-assessments/mine');threads.value=await api('/course-discussions/mine')}}
 async function selectCourse(){await run(async()=>{view.value=null;detail.value=null;papers.value=[];archive.value=[];graders.value=[]
-  threads.value=[];replyBody.value='';title.value='';body.value='';anonymous.value=false
+  threads.value=[];replyBody.value='';anonymousReply.value=false;title.value='';body.value='';anonymous.value=false
   if(!student.value){attempts.value=[];paperTitle.value='';newQuestions.value=[];pass.value=60}
   if(course.value){papers.value=await api('/course-assessments/course/'+course.value);threads.value=await api('/course-discussions/course/'+course.value);if(!student.value)archive.value=await api('/course-assessments/course/'+course.value+'/archive')}else await load()})}
-function apply(v:View){view.value=v;responses.value={};grades.value={};for(const q of v.questions){const r=v.responses.find(x=>x.question===q.id);responses.value[q.id]={question:q.id,text:r?.draft??r?.submitted??(q.kind==='TEXT'?'':null),selected:r?.selected??[]};grades.value[q.id]={question:q.id,score:0,feedback:''}}}
+function apply(v:View){
+  const pending=view.value?.attempt.id===v.attempt.id?grades.value:{}
+  view.value=v
+  attempts.value=attempts.value.map(a=>a.id===v.attempt.id?v.attempt:a)
+  responses.value={}
+  grades.value={}
+  for(const q of v.questions){
+    const r=v.responses.find(x=>x.question===q.id)
+    responses.value[q.id]={question:q.id,text:r?.draft??r?.submitted??(q.kind==='TEXT'?'':null),selected:r?.selected??[]}
+    if(q.kind==='TEXT'&&r?.score==null){
+      grades.value[q.id]=pending[q.id]??{question:q.id,score:0,feedback:''}
+    }
+  }
+}
 async function readAttempt(id:string){await run(async()=>{view.value=null;apply(await api('/course-assessments/attempt/'+id))})}
 async function selectPaper(id:string){await run(async()=>{view.value=null;if(student.value){const a=await api<{id:string}>('/course-assessments/paper/'+id+'/start','POST');apply(await api('/course-assessments/attempt/'+a.id));attempts.value=await api('/course-assessments/mine')}else{attempts.value=[];graders.value=[];attempts.value=await api('/course-assessments/paper/'+id+'/attempts');graders.value=await api('/course-assessments/paper/'+id+'/historical-graders')}})}
 async function save(submit:boolean){if(!view.value)return;await run(async()=>{const v=view.value!;apply(await api('/course-assessments/attempt/'+v.attempt.id+(submit?'/submit':'/draft'),submit?'POST':'PUT',{revision:v.attempt.revision,answers:Object.values(responses.value)}))})}
@@ -34,9 +47,9 @@ function toggle(q:Question,i:number){const a=responses.value[q.id];if(!a)return;
 async function grade(q:Question){if(!view.value)return;await run(async()=>{const v=view.value!;apply(await api('/course-assessments/attempt/'+v.attempt.id+'/grade','POST',{revision:v.attempt.revision,grades:[grades.value[q.id]]}))})}
 function addQuestion(){newQuestions.value.push({prompt:'',kind:'TEXT',maxScore:10,optionsText:'',keyText:''})}
 async function createPaper(){await run(async()=>{await api('/course-assessments/course/'+course.value,'POST',{title:paperTitle.value,lesson:null,passPercent:pass.value,questions:newQuestions.value.map(q=>({prompt:q.prompt,kind:q.kind,maxScore:q.maxScore,options:q.kind==='TEXT'?[]:q.optionsText.split('\n').map(x=>x.trim()).filter(Boolean),correct:q.kind==='TEXT'?[]:q.keyText.split(',').map(x=>Number(x.trim())-1)}))});papers.value=await api('/course-assessments/course/'+course.value);paperTitle.value='';newQuestions.value=[]})}
-async function readThread(id:string){await run(async()=>{detail.value=null;replyBody.value='';detail.value=await api('/course-discussions/'+id)})}
-async function ask(){await run(async()=>{const r=await api<{id:string}>('/course-discussions/course/'+course.value,'POST',{lesson:null,title:title.value,body:body.value,anonymous:anonymous.value});replyBody.value='';detail.value=await api('/course-discussions/'+r.id);threads.value=await api('/course-discussions/course/'+course.value);title.value='';body.value=''})}
-async function reply(){if(!detail.value)return;await run(async()=>{const id=detail.value!.question.id;await api('/course-discussions/'+id+'/reply','POST',{body:replyBody.value,parent:null,anonymous:anonymous.value});detail.value=await api('/course-discussions/'+id);replyBody.value=''})}
+async function readThread(id:string){await run(async()=>{detail.value=null;replyBody.value='';anonymousReply.value=false;detail.value=await api('/course-discussions/'+id)})}
+async function ask(){await run(async()=>{const r=await api<{id:string}>('/course-discussions/course/'+course.value,'POST',{lesson:null,title:title.value,body:body.value,anonymous:anonymous.value});replyBody.value='';anonymousReply.value=false;detail.value=await api('/course-discussions/'+r.id);threads.value=await api('/course-discussions/course/'+course.value);title.value='';body.value='';anonymous.value=false})}
+async function reply(){if(!detail.value)return;await run(async()=>{const id=detail.value!.question.id;await api('/course-discussions/'+id+'/reply','POST',{body:replyBody.value,parent:null,anonymous:anonymousReply.value});detail.value=await api('/course-discussions/'+id);replyBody.value='';anonymousReply.value=false})}
 async function accept(id:string){if(!detail.value)return;await run(async()=>{detail.value=await api('/course-discussions/'+detail.value!.question.id+'/accept','POST',{reply:id})})}
 onMounted(()=>void run(load))
 </script>
@@ -71,7 +84,7 @@ onMounted(()=>void run(load))
     <div v-if="course" class="panel inner"><label>问题标题<input v-model="title"></label><label>描述<textarea v-model="body"></textarea></label><label><input type="checkbox" v-model="anonymous">匿名展示</label><button @click="ask" :disabled="!title||!body||busy">发布课程问题</button></div>
     <div v-if="detail" class="panel inner"><h3>{{detail.question.title}}</h3><p>{{detail.question.body}}</p>
       <div v-for="r in detail.replies" :key="r.id" class="row"><span>{{r.author??'匿名'}}：{{r.body}} <small v-if="r.historicalLikes!=null">原点赞 {{r.historicalLikes}}</small> <strong v-if="detail.question.accepted===r.id">已采纳</strong></span><button v-if="detail.canAccept&&!r.hidden" @click="accept(r.id)">采纳</button></div>
-      <template v-if="detail.canReply"><label>回复<textarea v-model="replyBody"></textarea></label><button :disabled="!replyBody||busy" @click="reply">回复</button></template><p v-else class="muted">历史记录，仅供阅读。</p>
+      <template v-if="detail.canReply"><label>回复<textarea v-model="replyBody"></textarea></label><label><input type="checkbox" v-model="anonymousReply">匿名回复</label><button :disabled="!replyBody||busy" @click="reply">回复</button></template><p v-else class="muted">历史记录，仅供阅读。</p>
     </div>
   </section>
 </fieldset></template>

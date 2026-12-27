@@ -1,5 +1,6 @@
 package dev.vocschool.assessment;
 
+import dev.vocschool.learning.LearningAccess;
 import dev.vocschool.identity.Accounts;
 import dev.vocschool.identity.Accounts.Account;
 import dev.vocschool.identity.Accounts.Role;
@@ -26,18 +27,13 @@ public class CourseAssessments {
     public record Answer(UUID question,String text,List<Integer> selected){}
     public record Grade(UUID question,int score,String feedback){}
     private final JdbcClient db; private final Accounts accounts;
-    public CourseAssessments(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private final LearningAccess access;
+    public CourseAssessments(JdbcClient db,Accounts accounts,LearningAccess access){
+        this.db=db;this.accounts=accounts;this.access=access;
+    }
     static ResponseStatusException fail(HttpStatus s,String detail){return new ResponseStatusException(s,detail);}
     static void check(boolean ok,HttpStatus s,String m){if(!ok)throw fail(s,m);}
     static boolean text(String v,int max){return v!=null&&!v.isBlank()&&v.length()<=max;}
-    boolean entitled(UUID learner,UUID course){
-        return db.sql("""
-          SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
-            WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND
-              (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
-                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')) AND c.public_state='PUBLISHED')
-          """).param("u",learner).param("c",course).query(Boolean.class).single();
-    }
     void teacher(Account actor,UUID course){
         check(actor.role()==Role.ADMIN||actor.role()==Role.TEACHER,HttpStatus.FORBIDDEN,"Teaching role required");
         check(db.sql("SELECT EXISTS(SELECT 1 FROM course WHERE id=:c AND (:admin OR owner_id=:u))")
@@ -68,7 +64,7 @@ public class CourseAssessments {
     public List<Paper> list(String principal,UUID course){
         Account a=accounts.require(principal,Role.STUDENT,Role.TEACHER,Role.ADMIN);
         if(a.role()==Role.STUDENT){
-            check(entitled(a.id(),course),HttpStatus.FORBIDDEN,"Current learning entitlement required");
+            check(access.entitled(a.id(),course),HttpStatus.FORBIDDEN,"Current learning entitlement required");
             return db.sql(PAPERS+" WHERE course_id=:c AND state='AVAILABLE' ORDER BY revision DESC,id").param("c",course).query(CourseAssessments::paper).list();
         }
         teacher(a,course);return db.sql(PAPERS+" WHERE course_id=:c ORDER BY revision DESC,id").param("c",course).query(CourseAssessments::paper).list();
@@ -101,7 +97,7 @@ public class CourseAssessments {
         if(a.role()==Role.STUDENT)check(a.id().equals(t.learner()),HttpStatus.FORBIDDEN,"Attempt belongs to another learner");else teacher(a,p.course());
         List<Question> q=questions(p.id());
         boolean can=a.role()==Role.STUDENT&&t.state().equals("IN_PROGRESS")&&t.blocked()==null&&p.state().equals("AVAILABLE")
-            &&entitled(a.id(),p.course())&&q.stream().noneMatch(x->x.kind().equals("UNSUPPORTED"));
+            &&access.entitled(a.id(),p.course())&&q.stream().noneMatch(x->x.kind().equals("UNSUPPORTED"));
         return new View(p,t,q,a.role()!=Role.STUDENT&&t.state().equals("IN_PROGRESS")?List.of():responses(id),can);
     }
     @Transactional
@@ -137,7 +133,7 @@ public class CourseAssessments {
     @Transactional
     public UUID start(String principal,UUID paperId){
         UUID learner=accounts.require(principal,Role.STUDENT).id();Paper p=paper(paperId);
-        check(p.state().equals("AVAILABLE")&&entitled(learner,p.course()),HttpStatus.FORBIDDEN,"Current learning entitlement required");
+        check(p.state().equals("AVAILABLE")&&access.entitled(learner,p.course()),HttpStatus.FORBIDDEN,"Current learning entitlement required");
         check(questions(p.id()).stream().noneMatch(q->q.kind().equals("UNSUPPORTED")),HttpStatus.CONFLICT,"Assessment requires teacher confirmation");
         db.sql("SELECT id FROM course_assessment WHERE id=:p FOR UPDATE").param("p",paperId).query(UUID.class).single();
         var existing=db.sql("SELECT id FROM course_assessment_attempt WHERE assessment_id=:p AND learner_id=:u AND state IN ('IN_PROGRESS','SUBMITTED')")
@@ -150,7 +146,7 @@ public class CourseAssessments {
         UUID learner=accounts.require(principal,Role.STUDENT).id();Attempt t=attempt(id,true);Paper p=paper(t.assessment());
         check(learner.equals(t.learner()),HttpStatus.FORBIDDEN,"Attempt belongs to another learner");
         check(t.state().equals("IN_PROGRESS")&&t.revision()==revision&&t.blocked()==null&&p.state().equals("AVAILABLE"),HttpStatus.CONFLICT,"Attempt not editable");
-        check(entitled(learner,p.course()),HttpStatus.FORBIDDEN,"Current learning entitlement required");
+        check(access.entitled(learner,p.course()),HttpStatus.FORBIDDEN,"Current learning entitlement required");
         List<Question> qs=questions(p.id());Map<UUID,Question> lookup=new HashMap<>();qs.forEach(q->lookup.put(q.id(),q));
         check(answers!=null&&answers.size()<=qs.size()&&qs.stream().noneMatch(q->q.kind().equals("UNSUPPORTED")),HttpStatus.BAD_REQUEST,"Invalid responses");
         Set<UUID> seen=new HashSet<>();

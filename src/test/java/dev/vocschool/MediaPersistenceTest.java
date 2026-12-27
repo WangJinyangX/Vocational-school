@@ -38,7 +38,8 @@ class MediaPersistenceTest {
         try{
             Process p=new ProcessBuilder(fixtureFfmpeg,"-nostdin","-v","error","-y","-f","lavfi","-i","color=c=green:s=320x240:r=10:d=8",
                 "-an","-c:v","libx264","-threads","1","-pix_fmt","yuv420p",fixture.toString()).redirectErrorStream(true).start();
-            assertTrue(p.waitFor(30,TimeUnit.SECONDS));assertEquals(0,p.exitValue());
+            try{assertTrue(p.waitFor(30,TimeUnit.SECONDS));assertEquals(0,p.exitValue());}
+            finally{if(p.isAlive())p.destroyForcibly();}
             String suffix=UUID.randomUUID().toString().substring(0,8);
             String admin="admin-"+suffix,teacher="teacher-"+suffix,student="student-"+suffix;
             accounts.create(admin,"Synthetic-pass-123",Accounts.Role.ADMIN);
@@ -67,9 +68,8 @@ class MediaPersistenceTest {
                 assertEquals("h264",probe(probe,video,"-select_streams","v","-show_entries","stream=codec_name","-of","default=noprint_wrappers=1:nokey=1"));
                 assertEquals("",probe(probe,video,"-select_streams","a","-show_entries","stream=codec_name","-of","default=noprint_wrappers=1:nokey=1"));
             }
-            Process duration=new ProcessBuilder(probe,"-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",preview.getFile().getAbsolutePath()).redirectErrorStream(true).start();
-            String output=new String(duration.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8).strip();
-            assertTrue(duration.waitFor(10,TimeUnit.SECONDS));assertEquals(0,duration.exitValue());assertTrue(Double.parseDouble(output)<asset.durationSeconds());
+            String output=probe(probe,preview.getFile().toPath(),"-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1");
+            assertTrue(Double.parseDouble(output)<asset.durationSeconds());
             orders.transition(student,order.id(),UUID.randomUUID(),"REFUND");
             assertThrows(ResponseStatusException.class,()->media.resource(student,c,l,false));
         }finally{Files.deleteIfExists(fixture);}

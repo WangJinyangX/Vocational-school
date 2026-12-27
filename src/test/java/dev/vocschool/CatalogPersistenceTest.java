@@ -32,7 +32,14 @@ class CatalogPersistenceTest {
         UUID course=catalog.create(teacher,input);
         assertThrows(ResponseStatusException.class,()->catalog.detail(course));
         UUID adminDraft=catalog.create(admin,input);
+        assertEquals(java.util.List.of(course),catalog.drafts(teacher).stream().map(CatalogService.Course::id).toList());
+        assertTrue(catalog.drafts(admin).stream().map(CatalogService.Course::id).toList().containsAll(java.util.List.of(course,adminDraft)));
         catalog.assignInstructor(admin,adminDraft,0,teacher);
+        assertEquals(2,catalog.drafts(teacher).size());
+        assertTrue(catalog.drafts(other).isEmpty());
+        UUID unfinished=catalog.create(teacher,new CourseInput("Incomplete"," ",category,CourseInput.Difficulty.FOUNDATION,10,0));
+        catalog.addLesson(teacher,unfinished,0,1,"Introduction","Content",true);
+        assertEquals(400,assertThrows(ResponseStatusException.class,()->catalog.submit(teacher,unfinished,1)).getStatusCode().value());
         assertEquals(1,catalog.draft(teacher,adminDraft).version());
         assertThrows(ResponseStatusException.class,()->catalog.draft(other,course));
         assertThrows(ResponseStatusException.class,()->catalog.submit(teacher,course,0));

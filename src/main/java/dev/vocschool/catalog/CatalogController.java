@@ -10,7 +10,9 @@ import org.springframework.http.ResponseEntity;
 class CatalogController {
     record Created(UUID id){}
     record NewCategory(UUID parentId,String name){}
-    record Edit(long version,CourseInput input){}
+    record Edit(long version,CourseInput input){
+        Edit { if(input==null)throw new IllegalArgumentException("Missing course data"); }
+    }
     record NewLesson(long version,int ordinal,String title,String text,boolean preview){}
     record Revision(long version){}
     record Review(long version,boolean publish){}

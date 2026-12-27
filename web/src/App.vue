@@ -33,7 +33,7 @@ async function authenticate(){await run(async()=>{
     if(e instanceof ApiError&&e.status===401)throw new Error('账号或密码不正确，或账号不可用。请确认原用户名或手机号，也可联系管理员辅助恢复。')
     throw e
   }
-  user.value=await api('/me');login.password='';page.value='catalog';registering.value=false
+  await loadAccount();login.password='';registering.value=false
 })}
 async function completeRecovery(){await run(async()=>{
   if(!validNewPassword(recovery.next)||recovery.next!==recovery.confirm)throw new Error('请确认两次新密码一致，至少12字符且不超过72字节')
@@ -42,10 +42,14 @@ async function completeRecovery(){await run(async()=>{
   recovery.code='';recovery.next='';recovery.confirm='';recovering.value=false;registering.value=false
   message.value='密码已更新，请使用原账号和新密码登录'
 })}
-async function logout(){await run(async()=>{await api('/logout','POST');user.value=null;page.value='catalog'})}
+async function loadAccount(){
+  user.value=await api('/me')
+  page.value=nav.value[0]
+}
+async function logout(){await run(async()=>{await api('/logout','POST');password.current='';password.next='';user.value=null;page.value='catalog'})}
 async function changePassword(){await run(async()=>{await api('/me/password','PUT',password);password.current='';password.next='';user.value=null;page.value='catalog';message.value='密码已修改，请重新登录'})}
 onMounted(()=>run(async()=>{
-  try{user.value=await api('/me')}
+  try{await loadAccount()}
   catch(e){if(!(e instanceof ApiError&&e.status===401))throw e}
 }))
 </script>

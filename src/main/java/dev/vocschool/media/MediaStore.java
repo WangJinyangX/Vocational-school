@@ -51,17 +51,25 @@ public class MediaStore {
         }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
     private String command(List<String> args)throws IOException{
-        Process process=new ProcessBuilder(args).redirectErrorStream(true).start();
         try(var executor=Executors.newVirtualThreadPerTaskExecutor()){
-            Future<byte[]> read=executor.submit(()->{
-                try(var stream=process.getInputStream()){return stream.readNBytes(32768);}
-            });
-            if(!process.waitFor(90,TimeUnit.SECONDS)){process.destroyForcibly();throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing timed out");}
-            if(process.exitValue()!=0)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media could not be decoded");
-            return new String(read.get(5,TimeUnit.SECONDS),java.nio.charset.StandardCharsets.UTF_8).strip();
-        }catch(InterruptedException e){Thread.currentThread().interrupt();process.destroyForcibly();throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processing interrupted");}
-          catch(ExecutionException|TimeoutException e){process.destroyForcibly();throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing output invalid");}
-        finally{if(process.isAlive())process.destroyForcibly();}
+            Process process=new ProcessBuilder(args).redirectErrorStream(true).start();
+            try{
+                Future<byte[]> read=executor.submit(()->{
+                    try(var stream=process.getInputStream()){return stream.readNBytes(32768);}
+                });
+                if(!process.waitFor(90,TimeUnit.SECONDS))throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing timed out");
+                if(process.exitValue()!=0)throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media could not be decoded");
+                return new String(read.get(5,TimeUnit.SECONDS),java.nio.charset.StandardCharsets.UTF_8).strip();
+            }finally{
+                // End the writer before closing the executor, which waits for the pipe reader.
+                if(process.isAlive())process.destroyForcibly();
+            }
+        }catch(InterruptedException e){
+            Thread.currentThread().interrupt();
+            throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processing interrupted");
+        }catch(ExecutionException|TimeoutException e){
+            throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Media processing output invalid");
+        }
     }
     private double duration(Path p)throws IOException{
         String result=command(List.of(probe,"-v","error","-protocol_whitelist","file","-f","mov","-select_streams","v:0",
@@ -77,7 +85,7 @@ public class MediaStore {
         try{double d=Double.parseDouble(result);if(!Double.isFinite(d)||d<1||d>7200)throw new NumberFormatException();return d;}
         catch(NumberFormatException e){throw fail(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid media duration");}
     }
-    private void editor(String actor,UUID course,UUID lesson,long version,boolean locked){
+    private UUID editor(String actor,UUID course,UUID lesson,long version){
         var a=accounts.require(actor,Role.ADMIN,Role.TEACHER);
         boolean allowed=db.sql("""
             SELECT EXISTS(SELECT 1 FROM course c JOIN draft_lesson l ON l.course_id=c.id
@@ -85,9 +93,10 @@ public class MediaStore {
             """).param("c",course).param("l",lesson).param("u",a.id()).param("v",version).param("admin",a.role()==Role.ADMIN)
             .query(Boolean.class).single();
         if(!allowed)throw fail(HttpStatus.CONFLICT,"Course not editable at this revision");
+        return a.id();
     }
     public Asset upload(String actor,UUID course,UUID lesson,long version,MultipartFile upload){
-        editor(actor,course,lesson,version,false);
+        editor(actor,course,lesson,version);
         if(ffmpeg.isBlank()||probe.isBlank())throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processor not configured");
         if(upload==null||upload.isEmpty()||upload.getSize()>50L*1024*1024)throw fail(HttpStatus.BAD_REQUEST,"Upload must be a nonempty MP4 under 50 MiB");
         if(!transcodeSlot.tryLock())throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media processing busy");
@@ -123,8 +132,7 @@ public class MediaStore {
             int seconds=(int)Math.ceil(d);
             Asset result=tx.execute(status->{
                 db.sql("SELECT id FROM course WHERE id=:id FOR UPDATE").param("id",course).query(UUID.class).single();
-                editor(actor,course,lesson,version,true);
-                UUID owner=accounts.require(actor,Role.ADMIN,Role.TEACHER).id();
+                UUID owner=editor(actor,course,lesson,version);
                 db.sql("""
                     INSERT INTO media_asset(id,course_id,created_by,duration_seconds,full_sha256,preview_sha256,full_bytes,preview_bytes)
                     VALUES(:id,:c,:u,:d,:h,:p,:fb,:pb)
@@ -137,13 +145,21 @@ public class MediaStore {
             committed=true;return result;
         }catch(IOException e){throw fail(HttpStatus.SERVICE_UNAVAILABLE,"Media storage or processor unavailable");}
         finally{
-            try{Files.deleteIfExists(original);if(!committed){Files.deleteIfExists(full);Files.deleteIfExists(preview);Files.deleteIfExists(dir);}}catch(IOException ignored){}
-            transcodeSlot.unlock();
+            try{
+                for(Path target:committed?List.of(original):List.of(original,full,preview,dir)){
+                    try{Files.deleteIfExists(target);}
+                    catch(IOException e){
+                        System.getLogger(MediaStore.class.getName()).log(System.Logger.Level.WARNING,
+                            "Media cleanup failed for asset {0}: {1}",id,e.getClass().getSimpleName());
+                    }
+                }
+            }finally{transcodeSlot.unlock();}
         }
     }
     public Delivery cover(String actor,UUID course,boolean publicCover){
-        UUID owner=publicCover?null:accounts.require(actor,Role.TEACHER,Role.ADMIN).id();
-        boolean admin=!publicCover&&accounts.require(actor,Role.TEACHER,Role.ADMIN).role()==Role.ADMIN;
+        var account=publicCover?null:accounts.require(actor,Role.TEACHER,Role.ADMIN);
+        UUID owner=publicCover?null:account.id();
+        boolean admin=!publicCover&&account.role()==Role.ADMIN;
         var item=(publicCover?db.sql("""
             SELECT x.id,x.bytes,x.sha256 FROM course_release r JOIN course c ON c.id=r.course_id JOIN course_cover_asset x ON x.id=r.cover_id
             WHERE c.id=:c AND c.public_state='PUBLISHED'

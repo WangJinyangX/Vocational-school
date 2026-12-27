@@ -1,0 +1,338 @@
+import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest
+
+P = pathlib.Path(__file__).parent
+sp = importlib.util.spec_from_file_location("candidate", P / "candidate.py")
+c = importlib.util.module_from_spec(sp)
+sp.loader.exec_module(c)
+
+
+class Contracts(unittest.TestCase):
+    def test_scope_exact_owner_and_attempt(self):
+        env = {
+            "GITHUB_ACTIONS": "true",
+            "RUNNER_OS": "Linux",
+            "RUNNER_ARCH": "X64",
+            "RUNNER_ENVIRONMENT": "github-hosted",
+            "GITHUB_REPOSITORY": c.REPO,
+            "GITHUB_REPOSITORY_ID": "1510230919",
+            "GITHUB_ACTOR": c.OWNER,
+            "GITHUB_TRIGGERING_ACTOR": c.OWNER,
+            "GITHUB_REF": c.BRANCH,
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+        }
+        self.assertTrue(c.scope_allowed(env))
+        for key in env:
+            bad = env | {key: "not-authorized"}
+            self.assertFalse(c.scope_allowed(bad))
+
+    def test_scan_strict_all_levels(self):
+        os_record = {"Target": "Alpine", "Class": "os-pkgs"}
+        jar = {"Target": "Java", "Class": "lang-pkgs", "Type": "jar"}
+        good = {"Results": [os_record, jar]}
+        self.assertEqual(c.scan_count(good, 0, "api")["resultRecords"], 2)
+        self.assertRaises(c.Blocked, c.scan_count, {"Results": [os_record]}, 0, "api")
+        self.assertRaises(c.Blocked, c.scan_count, good, 0, "source")
+        src = [{"Target": t, "Class": "lang-pkgs"} for t in ["pom.xml","web/package-lock.json"]]
+        c.scan_count({"Results": src}, 0, "source")
+        for key in ["Vulnerabilities","Secrets","Misconfigurations"]:
+            flagged = os_record | {key: [{"Status": "FAIL"}]}
+            self.assertRaises(c.Blocked, c.scan_count, {"Results": [flagged]}, 0, "db")
+        for report, code in (
+            ({}, 0),
+            ({"Results": []}, 0),
+            ({"Results": [{}]}, 0), (good, 1),
+            ({"Results": [{"Vulnerabilities": [{}]}]}, 0),
+            ({"Results": [{"Secrets": [{}]}]}, 0),
+            ({"Results": [{"Misconfigurations": [{"Status": "FAIL"}]}]}, 0),
+        ):
+            with self.assertRaises(c.Blocked):
+                c.scan_count(report, code, "api")
+
+    def test_base_inventory_keeps_findings_distinct_from_runtime(self):
+        self.assertEqual(len(c.base_images(c.ROOT)), 4)
+        item = dict(VulnerabilityID="example", PkgName="busybox", InstalledVersion="1", Severity="LOW")
+        data = {"Results": [{"Class": "os-pkgs", "Target": "Alpine", "Vulnerabilities": [item]}]}
+        self.assertEqual(c.scan_count(data, 1, "base-0")["findings"], [item])
+        for code, name in [(0, "base-0"), (1, "db"), (0, "web")]:
+            self.assertRaises(c.Blocked, c.scan_count, data, code, name)
+
+    def test_image_archive_config_order_and_actual_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "candidate.tar.gz"
+            raw = os.urandom(2 * 1024 * 1024)
+            comp = gzip.compress(raw, mtime=0)
+            small = b"small-layer"
+            layers = [
+                "sha256:" + hashlib.sha256(raw).hexdigest(),
+                "sha256:" + hashlib.sha256(small).hexdigest(),
+            ]
+            config = c.js(
+                {
+                    "rootfs": {"diff_ids": layers},
+                    "architecture": "amd64",
+                    "os": "linux",
+                    "config": {
+                        "User": "10001:10001",
+                        "Labels": {
+                            "org.opencontainers.image.revision": c.S,
+                            "org.opencontainers.image.version": c.VERSION,
+                        },
+                    },
+                }
+            )
+            tag = "candidate-api:latest"
+            info = {
+                "tag": tag,
+                "id": "sha256:" + hashlib.sha256(config).hexdigest(),
+                "layers": layers,
+                "user": "10001:10001",
+                "revision": c.S,
+                "version": c.VERSION,
+            }
+
+            def write(data=comp, order=None):
+                with tarfile.open(p, "w:gz") as tf:
+                    entries = {
+                        "manifest.json": c.js(
+                            [
+                                {
+                                    "Config": "config.json",
+                                    "RepoTags": [tag],
+                                    "Layers": order or ["layer0", "layer1"],
+                                }
+                            ]
+                        ),
+                        "config.json": config,
+                        "layer0": data,
+                        "layer1": small,
+                    }
+                    for name, b in entries.items():
+                        i = tarfile.TarInfo(name)
+                        i.size = len(b)
+                        tf.addfile(i, io.BytesIO(b))
+
+            write()
+            c.archive_identity(p, [info])
+            write(order=["layer1", "layer0"])
+            self.assertRaises(c.Blocked, c.archive_identity, p, [info])
+            write(data=gzip.compress(b"other", mtime=0))
+            self.assertRaises(c.Blocked, c.archive_identity, p, [info])
+            write()
+            self.assertRaises(
+                c.Blocked, c.archive_identity, p, [info | {"id": "sha256:" + "0" * 64}]
+            )
+
+    def test_oci_exact_manifest_config_and_stored_layers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "oci.tar"
+            raw = b"public-synthetic-layer"
+            compressed = gzip.compress(raw, mtime=0)
+            diff = "sha256:" + hashlib.sha256(raw).hexdigest()
+            tag = "candidate-db:latest"
+            config = c.js(
+                {
+                    "architecture": "amd64",
+                    "os": "linux",
+                    "rootfs": {"diff_ids": [diff]},
+                    "config": {
+                        "User": "70:70",
+                        "Labels": {
+                            "org.opencontainers.image.revision": c.S,
+                            "org.opencontainers.image.version": c.VERSION,
+                        },
+                    },
+                }
+            )
+            config_sha = "sha256:" + hashlib.sha256(config).hexdigest()
+            layer_sha = "sha256:" + hashlib.sha256(compressed).hexdigest()
+            m = c.js(
+                {
+                    "schemaVersion": 2,
+                    "config": {"digest": config_sha, "size": len(config)},
+                    "layers": [{"digest": layer_sha, "size": len(compressed)}],
+                }
+            )
+            manifest_sha = "sha256:" + hashlib.sha256(m).hexdigest()
+
+            def blob(d):
+                return "blobs/sha256/" + d.split(":")[1]
+
+            def write(variant=None):
+                idx = {
+                    "schemaVersion": 2,
+                    "manifests": [
+                        {
+                            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                            "digest": manifest_sha,
+                            "size": len(m),
+                            "annotations": {"io.containerd.image.name": tag},
+                        }
+                    ],
+                }
+                if variant == "wrong-tag":
+                    idx["manifests"][0]["annotations"][
+                        "io.containerd.image.name"
+                    ] = "another:latest"
+                if variant == "wrong-size":
+                    idx["manifests"][0]["size"] += 1
+                entries = {
+                    "manifest.json": c.js(
+                        [
+                            {
+                                "Config": blob(config_sha),
+                                "RepoTags": [tag],
+                                "Layers": [blob(layer_sha)],
+                            }
+                        ]
+                    ),
+                    "index.json": c.js(idx),
+                    "oci-layout": c.js({"imageLayoutVersion": "1.0.0"}),
+                    blob(config_sha): config,
+                    blob(layer_sha): compressed,
+                    blob(manifest_sha): m if variant != "bad-manifest" else m + b" ",
+                }
+                with tarfile.open(p, "w") as tf:
+                    for name, b in entries.items():
+                        i = tarfile.TarInfo(name)
+                        i.size = len(b)
+                        tf.addfile(i, io.BytesIO(b))
+
+            info = {
+                "tag": tag,
+                "id": manifest_sha,
+                "layers": [diff],
+                "user": "70:70",
+                "revision": c.S,
+                "version": c.VERSION,
+            }
+            write()
+            i = c.archive_identity(p, [info])[tag]
+            self.assertEqual(i["configSHA256"], config_sha)
+            self.assertEqual(i["manifestSHA256"], manifest_sha)
+            self.assertEqual(i["storedLayerSHA256"], [layer_sha])
+            self.assertEqual(
+                c.archive_identity(p, [info | {"id": config_sha}])[tag]["engineId"],
+                config_sha,
+            )
+            for bad in ("wrong-tag", "wrong-size", "bad-manifest"):
+                write(bad)
+                self.assertRaises(c.Blocked, c.archive_identity, p, [info])
+            write()
+            self.assertRaises(
+                c.Blocked, c.archive_identity, p, [info | {"id": "sha256:" + "0" * 64}]
+            )
+
+    def test_media_fingerprint_and_exact_db_relationships(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "media.tar"
+            ident = "12345678-1234-1234-1234-123456789abc"
+            full = b"synthetic full"
+            preview = b"preview"
+            rows = [
+                [
+                    ident,
+                    "MP4",
+                    hashlib.sha256(full).hexdigest(),
+                    str(len(full)),
+                    hashlib.sha256(preview).hexdigest(),
+                    str(len(preview)),
+                ]
+            ]
+            with tarfile.open(p, "w") as tf:
+                for name, b in (
+                    (ident + "/complete.mp4", full),
+                    (ident + "/preview.mp4", preview),
+                ):
+                    i = tarfile.TarInfo("./" + name)
+                    i.size = len(b)
+                    i.uid = i.gid = 10001
+                    i.mode = 0o644
+                    tf.addfile(i, io.BytesIO(b))
+            data = c.media_inventory(p)
+            c.compare_media_db(data, rows)
+            self.assertRaises(c.Blocked, c.compare_media_db, data, [])
+            bad = [list(rows[0])]
+            bad[0][3] = "1"
+            self.assertRaises(c.Blocked, c.compare_media_db, data, bad)
+            bad = dict(data)
+            bad[ident + "/other"] = {"bytes": 1}
+            self.assertRaises(c.Blocked, c.compare_media_db, bad, rows)
+
+    def test_privacy_and_metadata_expiry(self):
+        c.clean_public(b'{"sha":"abc"}')
+        self.assertRaises(c.Blocked, c.clean_public, b"X:/users/fixture")
+        self.assertRaises(c.Blocked, c.clean_public, b"/home/runner/work/private")
+        self.assertRaises(
+            c.Blocked,
+            c.metadata_ok,
+            {"UpdatedAt": "2020-01-01T00:00:00Z", "NextUpdate": "2020-01-02T00:00:00Z"},
+        )
+
+    def test_precise_official_nginx_no_aports_commit(self):
+        raw = b"P:nginx\nV:1.30.9-r1\no:nginx\nL:2-clause BSD-like license\n\n"
+        expected = {
+            "image": "web",
+            "package": "nginx",
+            "version": "1.30.9-r1",
+            "origin": "nginx",
+            "commit": None,
+            "license": "2-clause BSD-like license",
+        }
+        self.assertEqual(c.apk_inventory(raw, "web"), [expected])
+        for bad, image in (
+            (raw, "api"),
+            (raw.replace(b"1.30.9-r1", b"1.30.9-r2"), "web"),
+            (raw.replace(b"P:nginx", b"P:other"), "web"),
+            (raw.replace(b"o:nginx", b"o:other"), "web"),
+            (raw.replace(b"2-clause BSD-like license", b"MIT"), "web"),
+        ):
+            self.assertRaises(c.Blocked, c.apk_inventory, bad, image)
+        regular = b"P:ordinary\nV:1.2-r0\no:ordinary\nc:abcdef\nL:MIT\n\n"
+        self.assertEqual(c.apk_inventory(regular, "api")[0]["commit"], "abcdef")
+        self.assertRaises(
+            c.Blocked, c.apk_inventory, regular.replace(b"c:abcdef\n", b""), "api"
+        )
+
+    def test_exact_shell_quoted_native_configuration(self):
+        flags = sorted(c.FF_FLAGS)
+        quoted = [
+            x.replace("libx264,aac", "'libx264,aac'").replace(
+                "file,pipe", "'file,pipe'"
+            )
+            for x in flags
+        ]
+        # FFmpeg normal quoted configuration output and multiline display.
+        banner = "configuration: " + " ".join(quoted) + "\n"
+        display = "  configuration:\n" + "\n".join("    " + x for x in quoted)
+        self.assertEqual(c.ffmpeg_config_tokens(banner + display), c.FF_FLAGS)
+        self.assertEqual(c.ffmpeg_config_tokens(display), c.FF_FLAGS)
+        for bad in (
+            banner.replace("'libx264,aac'", "'libx264'"),
+            banner.replace("--disable-network", "--enable-network"),
+            banner.replace("--enable-gpl", ""),
+            banner + "\n    --enable-network",
+            banner.replace("'file,pipe'", "'file,http'"),
+        ):
+            self.assertRaises(c.Blocked, c.ffmpeg_config_tokens, bad)
+        pconf = " ".join("'" + x + "'" for x in sorted(c.PG_FLAGS))
+        self.assertEqual(c.postgres_config_tokens(pconf), c.PG_FLAGS)
+        self.assertRaises(
+            c.Blocked,
+            c.postgres_config_tokens,
+            pconf.replace("--with-icu", "--without-icu"),
+        )
+        self.assertRaises(c.Blocked, c.postgres_config_tokens, pconf + " --without-ssl")
+
+    def test_expected_closure(self):
+        j = json.loads((P / "dependencies.json").read_text())
+        self.assertEqual(set(j), {"native", "maven", "npm"})
+        self.assertEqual(len(j["native"]), 80)
+        self.assertEqual(len({(x["origin"], x["commit"]) for x in j["native"]}), 43)
+        self.assertEqual(len(j["maven"]), 56)
+        self.assertEqual(len(j["npm"]), 24)
+        c.clean_public(c.js(j))
+
+
+if __name__ == "__main__":
+    unittest.main()

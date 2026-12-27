@@ -2,7 +2,8 @@ FROM maven:3.9.16-eclipse-temurin-21-noble@sha256:99e61abcff91a9b1333463bd8451fb
 WORKDIR /work
 COPY pom.xml .
 COPY src ./src
-RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked mvn -B -ntp -U package
+RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked mvn -B -ntp -U package \
+    && test "$(find target -maxdepth 1 -name '*.jar' -type f)" = target/vocschool.jar
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-build
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/community' > /etc/apk/repositories \
@@ -60,7 +61,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # Only maintained Alpine 3.25 repositories; signed APK index/package validation is enabled.
 # The resulting exact resolved package inventory, source/licenses and security scan remain gates.
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.2 org.opencontainers.image.title=Vocational-school-independent-api
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.3 org.opencontainers.image.title=Vocational-school-independent-api
 ARG JAVA_VERSION=21.0.13.1_p2-r0
 ARG X264_VERSION=0.164.3108-r1
 ARG CURL_VERSION=8.24.0-r0

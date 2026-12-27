@@ -1,5 +1,6 @@
 package dev.vocschool.catalog;
 
+import dev.vocschool.learning.LearningAccess;
 import dev.vocschool.identity.Accounts;
 import dev.vocschool.identity.Accounts.Account;
 import dev.vocschool.identity.Accounts.Role;
@@ -23,7 +24,10 @@ public class CatalogService {
     public record ImportContext(String originalState,String availability,boolean ownerMissing,boolean descriptionMissing,Integer validityDays,String availabilityReason,java.time.OffsetDateTime purchaseAvailableFrom,java.time.OffsetDateTime purchaseAvailableUntil){}
     private final JdbcClient db;
     private final Accounts accounts;
-    public CatalogService(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private final LearningAccess access;
+    public CatalogService(JdbcClient db,Accounts accounts,LearningAccess access){
+        this.db=db;this.accounts=accounts;this.access=access;
+    }
     private static ResponseStatusException fail(HttpStatus status,String message){return new ResponseStatusException(status,message);}
     private static void check(boolean condition,HttpStatus status,String message){if(!condition)throw fail(status,message);}
     public List<Category> categories(){
@@ -58,10 +62,13 @@ public class CatalogService {
             .param("minutes",input.durationMinutes()).param("price",input.minorPrice()).update();
         return id;
     }
+    private static final String COURSE_SELECT="SELECT id,owner_id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,public_state,draft_state,draft_cover_id IS NOT NULL FROM course ";
+    private static final org.springframework.jdbc.core.RowMapper<Course> COURSE_ROW=
+            (r,n)->new Course(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),
+                r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getString(10),r.getString(11),r.getBoolean(12));
     private Course load(UUID id,boolean locked){
-        return db.sql("SELECT id,owner_id,version,draft_title,draft_description,category_id,difficulty,duration_minutes,minor_price,public_state,draft_state,draft_cover_id IS NOT NULL FROM course WHERE id=:id"+(locked?" FOR UPDATE":""))
-            .param("id",id).query((r,n)->new Course(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),
-                r.getString(4),r.getString(5),r.getObject(6,UUID.class),r.getString(7),r.getInt(8),r.getLong(9),r.getString(10),r.getString(11),r.getBoolean(12)))
+        return db.sql(COURSE_SELECT+"WHERE id=:id"+(locked?" FOR UPDATE":""))
+            .param("id",id).query(COURSE_ROW)
             .optional().orElseThrow(()->fail(HttpStatus.NOT_FOUND,"Course not found"));
     }
     private Course owned(String actor,UUID id,boolean locked){
@@ -113,7 +120,7 @@ public class CatalogService {
         requireResolvedImportedOwner(c);
         check(!db.sql("SELECT EXISTS(SELECT 1 FROM course_import_context WHERE course_id=:id AND source_state='DELETED' AND availability='RETIRED')")
             .param("id",id).query(Boolean.class).single(),HttpStatus.CONFLICT,"Retired historical course cannot be submitted");
-        check(!c.description().isBlank(),HttpStatus.BAD_REQUEST,"Course requires a description");
+        check(CourseInput.hasDescription(c.description()),HttpStatus.BAD_REQUEST,"Course requires a description");
         check(db.sql("SELECT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c) AND NOT EXISTS(SELECT 1 FROM draft_lesson WHERE course_id=:c AND length(trim(study_text))=0 AND media_id IS NULL)")
             .param("c",id).query(Boolean.class).single(),HttpStatus.BAD_REQUEST,"Every lesson requires substantive text or processed media");
         db.sql("UPDATE course SET draft_state='REVIEW',version=version+1 WHERE id=:c").param("c",id).update();
@@ -204,12 +211,7 @@ public class CatalogService {
     }
     public List<Supplement> learningSupplements(String actor,UUID course){
         UUID learner=accounts.require(actor,Role.STUDENT).id();
-        check(db.sql("""
-            SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
-              WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL
-                AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
-                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')) AND c.public_state='PUBLISHED')
-            """).param("u",learner).param("c",course).query(Boolean.class).single(),HttpStatus.FORBIDDEN,"Current learning entitlement required");
+        check(access.entitled(learner,course),HttpStatus.FORBIDDEN,"Current learning entitlement required");
         return db.sql("SELECT kind,body FROM course_supplement WHERE course_id=:c AND phase='RELEASED' ORDER BY kind")
             .param("c",course).query((r,n)->new Supplement(r.getString(1),r.getString(2))).list();
     }
@@ -225,9 +227,8 @@ public class CatalogService {
     }
     public List<Course> drafts(String actor){
         var a=accounts.require(actor,Role.TEACHER,Role.ADMIN);
-        List<UUID> ids=db.sql("SELECT id FROM course WHERE :admin OR owner_id=:u ORDER BY id LIMIT 300")
-            .param("admin",a.role()==Role.ADMIN).param("u",a.id()).query(UUID.class).list();
-        return ids.stream().map(id->owned(actor,id,false)).toList();
+        return db.sql(COURSE_SELECT+"WHERE :admin OR owner_id=:u ORDER BY id LIMIT 300")
+            .param("admin",a.role()==Role.ADMIN).param("u",a.id()).query(COURSE_ROW).list();
     }
     @Transactional
     public void editLesson(String actor,UUID course,UUID lesson,long version,String title,String text,boolean preview){
