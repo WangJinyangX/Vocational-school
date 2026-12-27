@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${RUNNER_TEMP:?Only in isolated CI runner}"
-url=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/apache-maven-3.9.16-bin.zip
-archive="$RUNNER_TEMP/maven-3.9.16.zip"
+url=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.10.3/apache-maven-3.10.3-bin.zip
+archive=$(mktemp "${TMPDIR:-$RUNNER_TEMP}/vocschool-maven.XXXXXXXX")
 curl --fail --location --retry 3 --max-time 180 "$url" -o "$archive"
-printf '%s  %s\n' 'ED41650D42485CFC243FAD22158CAF9CBB5DC408CE7A09DDB94DD42A019DE929CA43065BFA450612CF12BF78B5CAFA3884B96C090DE326FF590448C933454AF3' "$archive" | sha512sum -c -
-unzip -q "$archive" -d "$RUNNER_TEMP"
-chmod +x "$RUNNER_TEMP/apache-maven-3.9.16/bin/mvn"
+printf '%s  %s\n' '008350813d96c3c8acfb9aab794f4ee6604d6834a48b313201a4dbd37836b65b1a116dd1f70a6352155fd9cde0296574beb00ee74e9d3484ecd233932d298fe9' "$archive" | sha512sum -c -
+(cd "$RUNNER_TEMP" && jar xf "$archive")
+chmod +x "$RUNNER_TEMP/apache-maven-3.10.3/bin/mvn"
+ln -s "$RUNNER_TEMP/apache-maven-3.10.3" "$RUNNER_TEMP/maven"

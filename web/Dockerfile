@@ -1,10 +1,16 @@
-FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS web-tools
+RUN apk add --no-cache --upgrade 'busybox=1.37.0-r35' 'busybox-binsh=1.37.0-r35' 'ssl_client=1.37.0-r35' \
+        'zlib=1.4-r0' 'curl=8.23.0-r0' 'ca-certificates=20261020-r0' 'nodejs=24.24.0-r0'
 WORKDIR /work
-COPY package.json package-lock.json ./
-RUN --mount=type=cache,id=vocschool-independent-npm,target=/root/.npm,sharing=locked npm ci --ignore-scripts --no-audit --no-fund
+COPY package.json package-lock.json install-locked.sh ./
+RUN --mount=type=tmpfs,target=/tmp --mount=type=cache,id=vocschool-independent-bun,target=/root/.bun/install/cache,sharing=locked \
+    TMPDIR=/tmp RUNNER_TEMP=/opt sh install-locked.sh musl
+
+FROM web-tools AS build
 COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
-RUN npm run build
+RUN node --run build
+
 FROM nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
 ARG SOURCE_REVISION=development
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.3 org.opencontainers.image.title=Vocational-school-independent-web

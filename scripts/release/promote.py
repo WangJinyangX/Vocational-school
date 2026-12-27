@@ -1,6 +1,8 @@
 """Publish a reviewed archive without rebuilding or overwriting existing tags."""
 
-from candidate import archive_identity, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
+from candidate import (
+    archive_identity, base_images, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
+)
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 
 P = pathlib.Path
@@ -196,6 +198,13 @@ def load_review(review):
         and not receipt["publishing"]
         and receipt["candidateArchiveSHA256"] == RUNTIME_SHA
     )
+    req(set(receipt["baseImages"]) == set(base_images(ROOT)), "upstream image coverage")
+    req(set(receipt["toolchains"]) == {n for names in TOOL_STAGES.values() for n in names})
+    req(set(receipt["fullScans"]) == {"source", *SERVICES})
+    for checks in (receipt["toolchains"], receipt["fullScans"]):
+        for scan in checks.values():
+            req(scan["resultRecords"] > 0 and SHA.fullmatch(scan["reportSHA256"]))
+            req(scan["vulnerabilities"] == scan["secrets"] == scan["failedMisconfigurations"] == 0)
     global IMAGES, EXPECTED_ARCHIVE, TRACKED
     IMAGES = receipt["images"]
     EXPECTED_ARCHIVE = receipt["archiveIdentity"]

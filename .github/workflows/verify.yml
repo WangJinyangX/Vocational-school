@@ -85,13 +85,13 @@ jobs:
           echo "MEDIA_ROOT=$RUNNER_TEMP/voc-media" >> "$GITHUB_ENV"
       - name: Verify actual persistent workflows
         run: |
-          "$RUNNER_TEMP/apache-maven-3.9.16/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" verify
+          "$RUNNER_TEMP/maven/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" verify
           python3 scripts/verify_results.py backend target/surefire-reports
       - name: Locked web build and registry audit
         run: |
           cd web
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
+          sh install-locked.sh glibc
+          node --run build
           mkdir -p ../.local/audit
           npm audit --audit-level low --json > ../.local/audit/npm-audit.json
       - name: Actual JAR and lockfile supply-chain gate
@@ -147,12 +147,12 @@ jobs:
       - name: Build separate candidate and browser fixture
         run: |
           bash scripts/ci-maven.sh
-          "$RUNNER_TEMP/apache-maven-3.9.16/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" -DskipTests package
+          "$RUNNER_TEMP/maven/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" -DskipTests package
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           cd web
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npx --no-install playwright install --with-deps --only-shell chromium
+          sh install-locked.sh glibc
+          node --run build
+          node node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Actual three-role browser acceptance
         run: bash scripts/ci-browser.sh

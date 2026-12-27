@@ -1,12 +1,14 @@
-FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS build
-ARG PG_VERSION=16.16
-ARG PG_SOURCE_SHA256=9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS postgres-tools
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' > /etc/apk/repositories \
     && apk add --no-cache 'build-base=0.5-r4' 'linux-headers=7.2.1-r0' 'pkgconf=3.0.11-r0' 'bison=3.8.2-r3' 'flex=2.6.4-r8' \
         'perl=5.44.0-r0' 'bzip2=1.0.8-r6' 'curl=8.24.0-r0' 'ca-certificates=20261020-r0' \
         'readline-dev=8.3.3-r1' 'zlib-dev=1.4-r0' 'openssl-dev=3.5.10-r0' 'icu-dev=78.3-r0' 'icu-data-full=78.3-r0' 'tzdata=2026f-r0' \
     && addgroup -S -g 10001 pgbuild && adduser -S -D -H -u 10001 -G pgbuild -h /build pgbuild \
     && mkdir -p /build /opt/postgresql && chown -R 10001:10001 /build /opt/postgresql
+FROM postgres-tools AS build
+ARG PG_VERSION=16.16
+ARG PG_SOURCE_SHA256=9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a
 WORKDIR /build
 ENV HOME=/build
 USER 10001:10001

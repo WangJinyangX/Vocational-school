@@ -74,6 +74,7 @@ STAGES = {
     "api-scan",
     "web-scan",
     "base-images",
+    "toolchains",
     "browser-setup",
     "fresh-stack",
     "browser",
@@ -365,7 +366,7 @@ def scan_count(report, status, kind):
         req({"pom.xml", "package-lock.json"} <= targets)
     else:
         req(any(x["Class"] == "os-pkgs" for x in results))
-        if kind == "api":
+        if kind in ("api", "java-tools"):
             req(any(x.get("Type") == "jar" for x in results))
     v = sum(len(x.get("Vulnerabilities") or []) for x in results)
     s = sum(len(x.get("Secrets") or []) for x in results)
@@ -391,14 +392,58 @@ def scan_count(report, status, kind):
     }
 
 
+TOOL_STAGES = {
+    "Dockerfile": ("java-tools", "media-tools"),
+    "deploy/docker/postgres/Dockerfile": ("postgres-tools",),
+    "web/Dockerfile": ("web-tools",),
+}
+
+
+def recipe_images(lines):
+    images, stages = set(), set()
+    for line in lines:
+        fields = line.split()
+        if not fields or fields[0].upper() != "FROM":
+            continue
+        req(len(fields) == 2 or (len(fields) == 4 and fields[2].upper() == "AS"))
+        ref = fields[1]
+        if ref not in stages:
+            req(DIGEST.fullmatch(ref.partition("@")[2]))
+            images.add(ref)
+        if len(fields) == 4:
+            req(fields[-1] not in stages)
+            stages.add(fields[-1])
+    req(images)
+    return images, stages
+
+
 def base_images(source):
     images = set()
-    for recipe in ("Dockerfile", "deploy/docker/postgres/Dockerfile", "web/Dockerfile"):
-        lines = (source / recipe).read_text().splitlines()
-        refs = [line.split()[1] for line in lines if line.upper().startswith("FROM ")]
-        req(refs and all(DIGEST.fullmatch(ref.partition("@")[2]) for ref in refs))
+    for recipe, mandatory in TOOL_STAGES.items():
+        refs, stages = recipe_images((source / recipe).read_text().splitlines())
+        req(set(mandatory) <= stages)
         images.update(refs)
     return sorted(images)
+
+
+def audit_toolchains(source, cache, work):
+    results = {}
+    for recipe, stages in TOOL_STAGES.items():
+        for name in stages:
+            print("Verifying tool stage", name, flush=True)
+            tag = f"{PROJECT}-{name}:latest"
+            archive = work / (name + ".tar")
+            run(["docker", "build", "--target", name, "--tag", tag,
+                 str((source / recipe).parent)], output=work / (name + "-build.log"))
+            run(["docker", "image", "save", "--output", str(archive), tag])
+            results[name] = scan(cache, work, name, archive)
+            results[name]["archiveSHA256"] = filehash(archive)[0]
+            results[name]["imageID"] = run(
+                ["docker", "image", "inspect", "--format", "{{.Id}}", tag]
+            ).decode().strip()
+            req(DIGEST.fullmatch(results[name]["imageID"]))
+            archive.unlink()
+    return results
 
 
 def audit_inputs(source, cache, work):
@@ -1206,6 +1251,9 @@ def candidate():
         current = "base-images"
         stage(current)
         inputs = audit_inputs(source, cache, work)
+        current = "toolchains"
+        stage(current)
+        tools = audit_toolchains(source, cache, work)
         current = "browser-setup"
         stage(current)
         run(["sudo", "apt-get", "update"], output=work / "apt-update.log")
@@ -1215,16 +1263,14 @@ def candidate():
         )
         web = source / "web"
         run(
-            ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+            ["sh", "install-locked.sh", "glibc"],
             cwd=web,
-            output=work / "browser-npm.log",
+            output=work / "browser-install-locked.log",
         )
         run(
             [
-                "npm",
-                "exec",
-                "--",
-                "playwright",
+                "node",
+                "node_modules/playwright/cli.js",
                 "install",
                 "--with-deps",
                 "--only-shell",
@@ -1278,16 +1324,15 @@ def candidate():
         )
         report = work / "browser-result.json"
         run(
-            ["npm", "run", "test:e2e", "--", "--reporter=json"],
+            ["node", "node_modules/playwright/cli.js", "test", "--reporter=json"],
             cwd=web,
             env=be,
             output=report,
         )
         raw = report.read_text()
-        start = raw.index("{")
         from verify_results import browser
 
-        result = json.loads(raw[start:])
+        result = json.loads(raw)
         browser(result)
         stats = result["stats"]
         req(
@@ -1417,6 +1462,7 @@ def candidate():
             "images": images,
             "archiveIdentity": identities,
             "baseImages": inputs,
+            "toolchains": tools,
             "fullScans": scans,
             "trivyDB": db_receipts,
             "browser": {"passed": 2, "failed": 0, "skipped": 0},
