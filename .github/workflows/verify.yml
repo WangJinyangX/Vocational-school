@@ -76,6 +76,20 @@ jobs:
       - name: Prepare locked Maven and synthetic media tool
         run: |
           bash scripts/ci-maven.sh
+          python3 - "${TMPDIR:-$RUNNER_TEMP}"/vocschool-maven.* "$RUNNER_TEMP/maven/conf/settings.xml" <<'PY'
+          import pathlib, sys, zipfile
+          import xml.etree.ElementTree as ET
+          _, archive, installed = sys.argv
+          with zipfile.ZipFile(archive) as z:
+              name, = (p for p in z.namelist() if p.endswith("/conf/settings.xml"))
+              upstream = z.read(name)
+          active = pathlib.Path(installed).read_bytes()
+          if ET.canonicalize(upstream, strip_text=True) != ET.canonicalize(active, strip_text=True):
+              raise SystemExit("Effective Maven settings differ from the signed-off distribution")
+          if b"Licensed to the Apache Software Foundation" not in active:
+              raise SystemExit("Missing Apache license header")
+          print("Maven settings match the verified distribution")
+          PY
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -1
