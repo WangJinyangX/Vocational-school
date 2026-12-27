@@ -1,5 +1,5 @@
 import hashlib,importlib.util,io,json,os,pathlib,posixpath,stat,tarfile,tempfile,unittest
-from unittest.mock import Mock,patch
+from unittest.mock import Mock,call,patch
 P=pathlib.Path(__file__).parent
 spec=importlib.util.spec_from_file_location("verified_jdk",P/"ci-verified-jdk.py")
 j=importlib.util.module_from_spec(spec);spec.loader.exec_module(j)
@@ -45,6 +45,30 @@ class Contract(unittest.TestCase):
                 else:
                     with self.assertRaises(j.Blocked):j.fetch(pathlib.Path(t),n)
                 self.assertEqual(o.open.call_count,1)
+    @patch("sys.stdout",new_callable=io.StringIO)
+    def test_retry_only_unavailable_official_requests(self,log):
+        name="adoptium-key.ts";data=b"public key fixture"
+        for codes,payload,expected in (
+            ([503],data,None),([503,503],data,None),
+            ([503,503,503],data,j.urllib.error.HTTPError),
+            ([403],data,j.urllib.error.HTTPError),
+            ([503],b"x"*len(data),j.Blocked),
+        ):
+            with self.subTest(codes=codes,payload=payload),tempfile.TemporaryDirectory() as t,patch.object(j,"ASSETS",{name:(len(data),hashlib.sha256(data).hexdigest())}),patch.object(j.OPENER,"open") as request,patch.object(j.time,"sleep") as sleep:
+                log.seek(0);log.truncate()
+                failures=[j.urllib.error.HTTPError(j.KEY_URL,code,"unavailable",{},io.BytesIO()) for code in codes]
+                request.side_effect=[*failures,Response(payload)]
+                folder=pathlib.Path(t)
+                if expected:
+                    with self.assertRaises(expected):j.fetch(folder,name)
+                else:
+                    j.fetch(folder,name)
+                    self.assertEqual((folder/name).read_bytes(),data)
+                attempts=len(codes)+(expected is not j.urllib.error.HTTPError)
+                self.assertEqual([c.args[0].full_url for c in request.call_args_list],[j.KEY_URL]*attempts)
+                self.assertEqual(sleep.call_args_list,[call(2),call(5)][:attempts-1])
+                self.assertEqual(log.getvalue().splitlines(),[f"OFFICIAL_JDK_HTTP_ERROR {name} {code} attempt {n}" for n,code in enumerate(codes,1)])
+                self.assertTrue(all(e.closed for e in failures))
     def test_official_hosts_only(self):
         self.assertTrue(j.allowed(j.BASE+j.NAME));self.assertTrue(j.allowed(j.KEY_URL))
         for url in ("http://github.com/x","https://github.com.other.example/a","https://name:pass@github.com/a","https://github.com:444/a"):
