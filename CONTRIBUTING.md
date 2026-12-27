@@ -8,4 +8,6 @@ This repository contains the independent implementation of Vocational-school. Co
 4. For dependency or deployment changes, record official upstream source, version, license, lock and actual resulting artifact implications. Do not suppress security findings or alter package metadata to produce a passing scan.
 5. Describe the change, actual commands/results, limitations and data migrations in the pull request. Contributions are subject to the original code [MIT license](LICENSE); preserve third-party notices separately.
 
+Update the [named coverage gate](scripts/verify_results.py) and its tests when mandatory cases change. Follow the [release checks](docs/container-delivery.md#preparing-another-release) before distribution. Keep PostgreSQL bootstrap files with the [image recipe](deploy/docker/postgres) and business migrations in Flyway.
+
 Use ordinary issues for reproducible non-sensitive functionality defects. For security or privacy concerns follow [SECURITY.md](SECURITY.md). No real payment, messaging, or external model accounts are needed for the tests.

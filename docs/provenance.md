@@ -1,6 +1,6 @@
 # Source and component provenance
 
-The independent application was authored from a reviewed product-level requirement, not copied from a previous implementation. The sole product input is the requirement SHA in [engineering-plan.md](engineering-plan.md). No legacy source, tests, SQL, course material, protected media, real records or Git history formed part of this implementation. Original code is licensed [MIT](../LICENSE); third-party components are not relicensed.
+The independent application was authored from a reviewed product-level requirement, not copied from a previous implementation. The sole product input is the requirement with SHA-256 `3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB`. No legacy source, tests, SQL, course material, protected media, real records or Git history formed part of this implementation. Original code is licensed [MIT](../LICENSE); third-party components are not relicensed.
 
 Official technical references:
 - https://docs.spring.io/spring-boot/system-requirements.html

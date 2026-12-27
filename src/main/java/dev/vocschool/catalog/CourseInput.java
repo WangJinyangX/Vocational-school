@@ -8,5 +8,5 @@ public record CourseInput(String title,String description,UUID categoryId,Diffic
             throw new IllegalArgumentException("Invalid course data");
         title=title.strip(); description=description.strip();
     }
-    public boolean readyForPublication(){return !description.isBlank();}
+    static boolean hasDescription(String description){return !description.isBlank();}
 }

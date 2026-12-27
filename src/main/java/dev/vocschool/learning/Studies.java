@@ -16,15 +16,14 @@ public class Studies {
     public record Progress(int resumeSecond,long observedSeconds){}
     private final JdbcClient db;
     private final Accounts accounts;
-    public Studies(JdbcClient db,Accounts accounts){this.db=db;this.accounts=accounts;}
+    private final LearningAccess access;
+    public Studies(JdbcClient db,Accounts accounts,LearningAccess access){
+        this.db=db;this.accounts=accounts;this.access=access;
+    }
     private static ResponseStatusException denied(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"Current learning entitlement required");}
     private UUID learner(String actor){return accounts.require(actor,Role.STUDENT).id();}
-    private void access(UUID learner,UUID course){
-        if(!db.sql("""
-            SELECT EXISTS(SELECT 1 FROM entitlement e JOIN course c ON c.id=e.course_id
-            WHERE e.learner_id=:u AND e.course_id=:c AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at>CURRENT_TIMESTAMP) AND (e.source_kind<>'ORDER' OR EXISTS(SELECT 1 FROM learning_order o
-                    WHERE o.id=e.source_id AND o.learner_id=e.learner_id AND o.course_id=e.course_id AND o.state='PAID')) AND c.public_state='PUBLISHED')
-            """).param("u",learner).param("c",course).query(Boolean.class).single())throw denied();
+    private void requireAccess(UUID learner,UUID course){
+        if(!access.entitled(learner,course))throw denied();
     }
     private Lesson verifyLesson(UUID course,UUID lesson){
         return db.sql("SELECT lesson_id,title,study_text FROM released_lesson WHERE course_id=:c AND lesson_id=:l")
@@ -58,11 +57,11 @@ public class Studies {
     }
     @Transactional(readOnly=true)
     public Lesson lesson(String actor,UUID course,UUID lesson){
-        UUID u=learner(actor);access(u,course);return verifyLesson(course,lesson);
+        UUID u=learner(actor);requireAccess(u,course);return verifyLesson(course,lesson);
     }
     @Transactional(readOnly=true)
     public Note note(String actor,UUID course,UUID lesson){
-        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);
+        UUID u=learner(actor);requireAccess(u,course);verifyLesson(course,lesson);
         return db.sql("SELECT body,revision FROM learning_note WHERE learner_id=:u AND course_id=:c AND lesson_id=:l")
             .param("u",u).param("c",course).param("l",lesson).query((r,n)->new Note(r.getString(1),r.getLong(2))).optional().orElse(new Note("",-1));
     }
@@ -70,7 +69,7 @@ public class Studies {
     public Note saveNote(String actor,UUID course,UUID lesson,String body,long revision){
         UUID u=learner(actor);
         if(body==null||body.length()>20000||revision< -1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid note");
-        access(u,course);verifyLesson(course,lesson);
+        requireAccess(u,course);verifyLesson(course,lesson);
         int updated;
         if(revision==-1){
             updated=db.sql("""
@@ -92,11 +91,11 @@ public class Studies {
     }
     @Transactional(readOnly=true)
     public Progress progress(String actor,UUID course,UUID lesson){
-        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);return progressRow(u,course,lesson);
+        UUID u=learner(actor);requireAccess(u,course);verifyLesson(course,lesson);return progressRow(u,course,lesson);
     }
     @Transactional
     public Progress heartbeat(String actor,UUID course,UUID lesson,UUID event,int position,boolean active){
-        UUID u=learner(actor);access(u,course);verifyLesson(course,lesson);
+        UUID u=learner(actor);requireAccess(u,course);verifyLesson(course,lesson);
         if(event==null||position<0||position>86400)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid progress event");
         db.sql("SELECT id FROM account WHERE id=:u FOR UPDATE").param("u",u).query(UUID.class).single();
         var previous=db.sql("SELECT course_id,lesson_id FROM study_heartbeat WHERE learner_id=:u ORDER BY observed_at DESC,event_id DESC LIMIT 1")

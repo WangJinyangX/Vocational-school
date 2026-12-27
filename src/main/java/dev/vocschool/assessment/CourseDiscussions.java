@@ -1,4 +1,5 @@
 package dev.vocschool.assessment;
+import dev.vocschool.learning.LearningAccess;
 import dev.vocschool.identity.Accounts;
 import dev.vocschool.identity.Accounts.Account;
 import dev.vocschool.identity.Accounts.Role;
@@ -17,11 +18,11 @@ public class CourseDiscussions {
     public record Detail(Thread question,List<Reply> replies,boolean canReply,boolean canAccept){}
     public record NewThread(UUID lesson,String title,String body,boolean anonymous){}
     public record NewReply(UUID parent,String body,boolean anonymous){}
-    private final JdbcClient db;private final Accounts accounts;private final CourseAssessments scopes;
-    public CourseDiscussions(JdbcClient db,Accounts accounts,CourseAssessments scopes){this.db=db;this.accounts=accounts;this.scopes=scopes;}
+    private final JdbcClient db;private final Accounts accounts;private final LearningAccess access;
+    public CourseDiscussions(JdbcClient db,Accounts accounts,LearningAccess access){this.db=db;this.accounts=accounts;this.access=access;}
     private Account actor(String p){return accounts.require(p,Role.STUDENT,Role.TEACHER,Role.ADMIN);}
     private boolean authorized(Account a,UUID course){
-        if(a.role()==Role.STUDENT)return scopes.entitled(a.id(),course);
+        if(a.role()==Role.STUDENT)return access.entitled(a.id(),course);
         return db.sql("SELECT EXISTS(SELECT 1 FROM course WHERE id=:c AND (:admin OR owner_id=:u))")
             .param("c",course).param("u",a.id()).param("admin",a.role()==Role.ADMIN).query(Boolean.class).single();
     }

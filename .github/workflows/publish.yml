@@ -1,0 +1,45 @@
+name: Publish reviewed OCI images
+on:
+  workflow_dispatch:
+    inputs:
+      review:
+        description: Reviewed source-first receipt and exact candidate identity (JSON)
+        required: true
+permissions:
+  actions: read
+  contents: read
+  packages: write
+concurrency:
+  group: vocschool-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository_id == '1510230919' && github.actor == 'WangJinyangX' && github.triggering_actor == 'WangJinyangX' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Retrieve reviewed candidate receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW: ${{ inputs.review }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, json, os, pathlib, subprocess, zipfile
+          review=json.loads(os.environ['REVIEW'])
+          run, artifact, digest, size=review['candidate']
+          if type(artifact) is not int or artifact<=0 or review['source']!=os.environ['GITHUB_SHA']:
+              raise ValueError('Unexpected review')
+          data=subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/actions/artifacts/{artifact}/zip'])
+          if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
+              raise ValueError('Unexpected candidate archive')
+          with zipfile.ZipFile(io.BytesIO(data)) as archive:
+              pathlib.Path('candidate-receipt.json').write_bytes(archive.read('candidate-receipt.json'))
+          PY
+      - name: Verify public sources and publish the accepted images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REVIEW: ${{ inputs.review }}
+        run: python3 -B scripts/release/promote.py

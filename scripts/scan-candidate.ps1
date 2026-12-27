@@ -4,15 +4,16 @@ param([Parameter(Mandatory=$true)][string]$DbRoot,
       [Parameter(Mandatory=$true)][string]$DbSha256,
       [Parameter(Mandatory=$true)][string]$JavaMetadataSha256,
       [Parameter(Mandatory=$true)][string]$JavaDbSha256,
-      [string]$Project='vocschool-independent-candidate-20261224')
+      [Parameter(Mandatory=$true)][string]$Project)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$independentMarker=Join-Path $root 'docs/engineering-plan.md'
-if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
-if($Project -notmatch '^vocschool-independent-candidate-[0-9]+$'){throw 'Not independent candidate'}
+. (Join-Path $PSScriptRoot 'test-workspace.ps1')
+Assert-SchoolProject $root
+if($Project -notmatch '^vocschool-independent-candidate-[a-z0-9]+(-[a-z0-9]+)*$'){throw 'Not independent candidate'}
 $tool='aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
-$receipts=Join-Path $root ('.local/audit/trivy-'+[guid]::NewGuid().ToString('N'))
+$receipts=Join-Path $root ('.local/trivy-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $receipts|Out-Null
+try {
 $required=@(
    @{name='db/metadata.json';sha=$DbMetadataSha256},
    @{name='db/trivy.db';sha=$DbSha256},
@@ -50,13 +51,9 @@ $failed=$false
 function CheckReceipt([string]$name,[int]$status){
  $f=Join-Path $receipts ($name+'.json')
  if(!(Test-Path -LiteralPath $f)){throw "No scanner report for $name (exit=$status)"}
- $r=Get-Content -LiteralPath $f -Raw|ConvertFrom-Json
- if(!$r.Results){throw "No result records for $name"}
- $v=@($r.Results|ForEach-Object {$_.Vulnerabilities}|Where-Object {$_}).Count
- $s=@($r.Results|ForEach-Object {$_.Secrets}|Where-Object {$_}).Count
- $m=@($r.Results|ForEach-Object {$_.Misconfigurations}|Where-Object {$_ -and $_.Status -eq 'FAIL'}).Count
- "$name status=$status vulnerabilities=$v secrets=$s failedMisconfigurations=$m reportSHA256=$((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash)"
- if($status -ne 0 -or $v+$s+$m -gt 0){$script:failed=$true}
+ & python -B -c 'import sys, json, pathlib; sys.path.insert(0,sys.argv[1]); from candidate import scan_count; print(scan_count(json.loads(pathlib.Path(sys.argv[2]).read_bytes()),int(sys.argv[3]),sys.argv[4]))' (Join-Path $PSScriptRoot 'release') $f $status $name
+ "$name status=$status reportSHA256=$((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash)"
+ if($LASTEXITCODE -ne 0){$script:failed=$true}
 }
 & docker @common --mount "type=bind,source=$sourceMount,target=/source,readonly" $tool fs @flags --include-dev-deps --skip-check-update --scanners vuln,secret,misconfig --output /receipts/source.json /source
 CheckReceipt 'source' $LASTEXITCODE
@@ -77,4 +74,7 @@ foreach($item in $images){
  & docker @common --mount "type=bind,source=$tarMount,target=/image.tar,readonly" $tool image @flags --scanners vuln,secret --output "/receipts/$($item.name).json" --input /image.tar
  CheckReceipt $item.name $LASTEXITCODE
 }
-if($failed){exit 2}
+if($failed){throw 'Candidate scan failed'}
+} finally {
+ Move-SchoolTestToRecycleBin $root $receipts
+}

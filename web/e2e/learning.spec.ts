@@ -1,8 +1,11 @@
+import {origin} from './origin'
 import {test,expect,type Page,type BrowserContext} from '@playwright/test'
+const fixture=process.env.VOC_E2E_MEDIA_FIXTURE
+if(!fixture)throw new Error('Missing synthetic video fixture')
 const password='Synthetic-pass-123'
 const admin=process.env.VOC_E2E_ADMIN_USERNAME??''
 const adminPassword=process.env.VOC_E2E_ADMIN_PASSWORD??''
-test.skip(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword,'Requires a newly provisioned independent synthetic database and bootstrap admin')
+if(process.env.VOC_E2E_ISOLATED!=='true'||!admin||!adminPassword)throw new Error('Requires an isolated synthetic instance and administrator')
 type HeldRead={path:RegExp;entered:()=>void;held:Promise<void>}
 const pendingRead=new WeakMap<BrowserContext,HeldRead>()
 async function duringRead(context:BrowserContext,path:RegExp,start:()=>Promise<void>,check:()=>Promise<void>){
@@ -19,7 +22,7 @@ async function duringRead(context:BrowserContext,path:RegExp,start:()=>Promise<v
 async function isolate(context:BrowserContext){
   await context.route('**/*',async route=>{
     const u=new URL(route.request().url())
-    if(u.hostname!=='127.0.0.1'||u.port!=='18174'){await route.abort();return}
+    if(u.origin!==origin){await route.abort();return}
     const gate=pendingRead.get(context)
     if(gate&&u.protocol==='http:'&&route.request().method()==='GET'&&gate.path.test(u.pathname)){
       pendingRead.delete(context);gate.entered();await gate.held
@@ -43,6 +46,7 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await Promise.all([isolate(ac),isolate(tc),isolate(sc)])
     const a=await ac.newPage(),t=await tc.newPage(),s=await sc.newPage()
     await signIn(a,admin,adminPassword)
+    await expect(a.locator('nav .active')).toHaveText('运营总览')
     await a.getByRole('button',{name:'账号管理'}).click()
     await a.getByPlaceholder('账号',{exact:true}).fill(teacher)
     await a.getByPlaceholder('初始密码（至少12字符）').fill(password)
@@ -53,6 +57,9 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await a.getByRole('button',{name:'新建',exact:true}).click()
     await expect(a.getByText('分类已创建')).toBeVisible()
     await signIn(t,teacher,password)
+    await expect(t.locator('nav .active')).toHaveText('运营总览')
+    await t.reload()
+    await expect(t.locator('nav .active')).toHaveText('运营总览')
     await t.getByRole('button',{name:'课程管理'}).click()
     await t.getByLabel('课程标题').fill(title)
     await t.getByRole('combobox',{name:'课程所属分类'}).selectOption({label:category})
@@ -71,10 +78,10 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await t.getByLabel('学习内容').fill('合成练习。')
     await t.getByRole('button',{name:'保存小节'}).click()
     await expect(t.getByText(/2 · 第二节练习/)).toBeVisible()
-    if(process.env.VOC_E2E_MEDIA_FIXTURE){
+    {
       await t.getByRole('button',{name:'编辑',exact:true}).first().click()
       await expect(t.getByRole('button',{name:'上传原创合成视频'})).toBeDisabled()
-      await t.locator('input[type=file]').setInputFiles(process.env.VOC_E2E_MEDIA_FIXTURE)
+      await t.locator('input[type=file]').setInputFiles(fixture!)
       await t.getByRole('button',{name:'上传原创合成视频'}).click()
       await expect(t.getByText('媒体已处理')).toBeVisible({timeout:20000})
     }
@@ -103,9 +110,11 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await s.getByRole('button',{name:'查询'}).click()
     await expect(s.getByRole('button',{name:'上一页'})).toBeDisabled()
     await s.getByRole('button',{name:new RegExp(title)}).click()
+    await expect(s.getByLabel('课程搜索')).toHaveCount(0)
+    expect(await s.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     await s.getByRole('button',{name:'试看',exact:true}).click()
     await expect(s.getByText('仅使用原创合成文字。')).toBeVisible()
-    if(process.env.VOC_E2E_MEDIA_FIXTURE){
+    {
       const v=s.locator('video')
       await expect.poll(()=>v.evaluate(e=>(e as HTMLVideoElement).duration)).toBeGreaterThan(1)
       expect(await v.evaluate(e=>(e as HTMLVideoElement).duration)).toBeLessThan(10)
@@ -121,7 +130,7 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     const study=s.getByRole('button',{name:'学习',exact:true})
     await expect(study).toHaveCount(2)
     await study.first().click()
-    if(process.env.VOC_E2E_MEDIA_FIXTURE){
+    {
       const v=s.locator('video')
       await expect.poll(()=>v.evaluate(e=>(e as HTMLVideoElement).duration)).toBeGreaterThan(20)
       await v.evaluate(e=>(e as HTMLVideoElement).play())
@@ -145,6 +154,15 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
     await expect(s.getByLabel('个人笔记')).toHaveValue('')
     await study.first().click()
     await expect(s.getByLabel('个人笔记')).toHaveValue('合成个人学习笔记')
+    await t.getByRole('button',{name:'课程考试与问答'}).click()
+    await t.getByRole('combobox',{name:'课程',exact:true}).selectOption(courseId)
+    await t.getByLabel('试卷标题').fill('实训要点')
+    for(const i of [1,2]){
+      await t.getByRole('button',{name:'添加题目'}).click()
+      await t.getByLabel('第 '+i+' 题').fill('请列举实训步骤 '+i)
+    }
+    await t.getByRole('button',{name:'保存试卷'}).click()
+    await expect(t.getByRole('button',{name:'查看答卷'})).toBeVisible()
     await s.getByRole('button',{name:'课程考试与问答'}).click()
     const courseChoice=s.getByRole('combobox',{name:'课程',exact:true})
     await duringRead(sc,/^\/api\/course-assessments\/course\/[^/]+$/,
@@ -152,6 +170,25 @@ test('three roles publish, play media, buy, refund, teach, grade and examine',as
         await expect(courseChoice).toBeDisabled()
       })
     await expect(courseChoice).toBeEnabled()
+    await s.getByRole('button',{name:'开始或继续'}).click()
+    const answers=s.locator('fieldset section').first().locator('textarea')
+    await answers.nth(0).fill('记录工序')
+    await answers.nth(1).fill('核对成品')
+    await s.getByRole('button',{name:'提交答卷'}).click()
+    await expect(s.locator('.row').filter({hasText:'SUBMITTED'})).toHaveCount(1)
+    await t.getByRole('button',{name:'查看答卷'}).click()
+    await t.getByRole('button',{name:'查看',exact:true}).click()
+    await t.getByLabel('得分').first().fill('8')
+    await t.getByLabel('得分').last().fill('9')
+    await t.getByLabel('评语').last().fill('步骤完整')
+    await t.getByRole('button',{name:'确认评分'}).first().click()
+    await expect(t.getByLabel('得分')).toHaveCount(1)
+    await expect(t.getByLabel('得分')).toHaveValue('9')
+    await expect(t.getByLabel('评语')).toHaveValue('步骤完整')
+    await t.getByRole('button',{name:'确认评分'}).click()
+    await expect(t.locator('.row').filter({hasText:'FINISHED · 17 分'})).toHaveCount(1)
+    await s.getByRole('button',{name:'查看',exact:true}).click()
+    await expect(s.getByText('步骤完整')).toBeVisible()
     await a.getByRole('button',{name:'运营总览'}).click()
     const sent=a.waitForResponse(r=>r.url().endsWith('/api/admin/notices/dispatch')&&r.request().method()==='POST')
     await a.getByRole('button',{name:'模拟发送或重试'}).click()

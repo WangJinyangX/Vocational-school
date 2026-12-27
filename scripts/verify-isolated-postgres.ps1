@@ -2,14 +2,17 @@
 param([Parameter(Mandatory=$true)][string]$Maven,[switch]$RestoreDrill)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$independentMarker=Join-Path $root 'docs/engineering-plan.md'
-if((Split-Path -Leaf $root) -notin @('Vocational-school-independent','Vocational-school') -or !(Test-Path -LiteralPath $independentMarker -PathType Leaf) -or (Get-Content -LiteralPath $independentMarker -Raw) -notmatch '(?m)^Product input: independent product requirements SHA256 3916083D2ADA0AE26B184E3D3A7C327F71CBCDED868D22441B7F7CE394B8A2DB\.' ){throw 'Not the independent checkout'}
+. (Join-Path $PSScriptRoot 'test-workspace.ps1')
+Assert-SchoolProject $root
 foreach($tool in @('FFMPEG_PATH','FFPROBE_PATH','VOC_TEST_FIXTURE_FFMPEG')){
   $path=[Environment]::GetEnvironmentVariable($tool,'Process')
   if([string]::IsNullOrWhiteSpace($path) -or !(Test-Path -LiteralPath $path -PathType Leaf)){throw "Full isolated acceptance requires $tool"}
 }
 $base=Join-Path $root ('.local/pg-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $base | Out-Null
+$savedEnvironment=@{}
+foreach($name in @('DATABASE_PASSWORD','DATABASE_URL','DATABASE_USER','MEDIA_ROOT','PGPASSWORD','VOC_INTEGRATION_DATABASE')){$savedEnvironment[$name]=[Environment]::GetEnvironmentVariable($name)}
+try {
 $port=19583
 if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw 'Test port occupied; no service changed'}
 $password=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -18,10 +21,8 @@ $pwfile=Join-Path $base 'pwfile'
 $data=Join-Path $base 'data'
 & initdb -D $data -U voc_test --auth=scram-sha-256 --pwfile=$pwfile --encoding=UTF8 --locale=C
 if($LASTEXITCODE -ne 0){throw 'initdb failed'}
-Remove-Item -LiteralPath $pwfile
-$log=Join-Path $base 'postgres.log'
-& pg_ctl -D $data -l $log -o "-p $port -h 127.0.0.1 -c shared_buffers=48MB -c max_connections=30" -w start
-if($LASTEXITCODE -ne 0){throw 'Could not start new isolated test cluster'}
+[IO.File]::WriteAllText($pwfile,'')
+Start-SchoolTestCluster $data 19583
 try {
   $env:PGPASSWORD=$password
   & createdb -h 127.0.0.1 -p $port -U voc_test voc_test
@@ -33,10 +34,17 @@ try {
   $env:MEDIA_ROOT=Join-Path $base 'media'
   Push-Location $root
   try {
+    $started=[DateTime]::UtcNow
     & $Maven -B -ntp "-Dmaven.repo.local=$root/.local/m2" "-DargLine=-Xmx384m" verify
     $result=$LASTEXITCODE
   } finally {Pop-Location}
   if($result -ne 0){throw "Integration verify failed with exit $result"}
+  $reports=Join-Path $root 'target/surefire-reports'
+  if(Get-ChildItem -LiteralPath $reports -Filter 'TEST-*.xml' | Where-Object LastWriteTimeUtc -lt $started){
+    throw 'Stale Surefire results. Recycle the previous test output before running verification.'
+  }
+  & python (Join-Path $PSScriptRoot 'verify_results.py') backend $reports
+  if($LASTEXITCODE -ne 0){throw 'Incomplete backend tests'}
   if($RestoreDrill){
     # Both database names below exist exclusively inside the newly created cluster.
     $dump=Join-Path $base 'synthetic.dump'
@@ -61,23 +69,23 @@ try {
     "Validated tables: $($tables.Count)"
     "Synthetic backup SHA256: $((Get-FileHash -LiteralPath $dump -Algorithm SHA256).Hash)"
     "Fingerprint receipt SHA256: $((Get-FileHash -LiteralPath (Join-Path $base 'restore-receipt.txt') -Algorithm SHA256).Hash)"
-    $mediaRows=@(& psql -h 127.0.0.1 -p $port -U voc_test -d voc_restored -At -c 'SELECT id,full_sha256,preview_sha256,full_bytes,preview_bytes FROM media_asset ORDER BY id')
+    $mediaRows=@(& psql -h 127.0.0.1 -p $port -U voc_test -d voc_restored -At -c "SELECT id::text||'/complete.'||lower(full_format),full_sha256,full_bytes FROM media_asset UNION ALL SELECT id::text||'/preview.mp4',preview_sha256,preview_bytes FROM media_asset WHERE preview_sha256 IS NOT NULL UNION ALL SELECT 'covers/'||id::text||'.png',sha256,bytes FROM course_cover_asset ORDER BY 1")
     if($LASTEXITCODE -ne 0){throw 'Restored media inventory failed'}
-    if($mediaRows.Count -eq 0){Write-Warning 'No synthetic media fixture restored; media recovery gate remains open'}
+    if($mediaRows.Count -eq 0){throw 'No synthetic media fixture restored; media recovery gate remains open'}
     else{
       $mediaDest=Join-Path $base 'restored-media'
       New-Item -ItemType Directory -Path $mediaDest|Out-Null
       $mediaReceipt=foreach($row in $mediaRows){
-        $r=$row.Split('|');if($r.Count -ne 5){throw 'Restored media metadata malformed'}
-        $id=[guid]::Parse($r[0]).ToString();$folder=Join-Path $mediaDest $id;New-Item -ItemType Directory -Path $folder|Out-Null
-        foreach($n in @('complete.mp4','preview.mp4')){
-          $hash=if($n -eq 'complete.mp4'){$r[1]}else{$r[2]};$length=if($n -eq 'complete.mp4'){[long]$r[3]}else{[long]$r[4]}
-          $source=Join-Path $env:MEDIA_ROOT ($id+'/'+$n);$dest=Join-Path $folder $n
-          if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $hash -or (Get-Item -LiteralPath $source).Length -ne $length){throw 'Source media fingerprint mismatch'}
-          Copy-Item -LiteralPath $source -Destination $dest
-          if((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $hash -or (Get-Item -LiteralPath $dest).Length -ne $length){throw 'Restored media fingerprint mismatch'}
-          "$id/$n|$length|$hash"
+        $r=$row.Split('|')
+        if($r.Count -ne 3 -or $r[0] -notmatch '^([0-9a-f-]{36}/(complete\.(mp4|webm)|preview\.mp4)|covers/[0-9a-f-]{36}\.png)$'){throw 'Invalid restored media'}
+        $source=Join-Path $env:MEDIA_ROOT $r[0]
+        $dest=Join-Path $mediaDest $r[0]
+        New-Item -ItemType Directory -Path (Split-Path $dest) -Force|Out-Null
+        Copy-Item -LiteralPath $source -Destination $dest
+        foreach($file in @($source,$dest)){
+          if((Get-FileHash -LiteralPath $file).Hash -ne $r[1] -or (Get-Item -LiteralPath $file).Length -ne [long]$r[2]){throw 'Media fingerprint mismatch'}
         }
+        $row
       }
       $mediaReceipt|Set-Content -LiteralPath (Join-Path $base 'restore-media-receipt.txt') -Encoding utf8
       "Validated media files: $($mediaReceipt.Count)"
@@ -85,6 +93,15 @@ try {
     }
   }
 } finally {
-  Remove-Item Env:PGPASSWORD,Env:DATABASE_PASSWORD,Env:DATABASE_URL,Env:DATABASE_USER,Env:VOC_INTEGRATION_DATABASE,Env:MEDIA_ROOT -ErrorAction SilentlyContinue
+
   & pg_ctl -D $data -m fast -w stop
+}
+} finally {
+    foreach($key in $savedEnvironment.Keys){[Environment]::SetEnvironmentVariable($key,$savedEnvironment[$key])}
+    if(Test-Path -LiteralPath (Join-Path $base 'pwfile')){[IO.File]::WriteAllText((Join-Path $base 'pwfile'),'')}
+    if((Test-Path -LiteralPath (Join-Path $base 'pg/postmaster.pid')) -or
+       (Test-Path -LiteralPath (Join-Path $base 'data/postmaster.pid'))){
+        throw "Cluster may still be running, retained $base"
+    }
+    Move-SchoolTestToRecycleBin $root $base
 }

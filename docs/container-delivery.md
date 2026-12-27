@@ -21,12 +21,10 @@ docker @composeArgs ps
 
 Access `http://127.0.0.1:28175`. After successful provisioning, clear the two bootstrap admin values in the original source-demo .env and run `docker @composeArgs up -d --no-build --wait --no-deps --force-recreate api`. To stop the stack while preserving data, use `docker @composeArgs stop`; to start the same containers, `docker @composeArgs start --wait`. Reopening the shell requires the same project directory and `$composeArgs`. **Do not use `down -v` on a retained environment.**
 
-Actual build inputs are pinned in the [API Dockerfile](../deploy/Dockerfile.api), [database Dockerfile](../deploy/Dockerfile.db) and [Web Dockerfile](../web/Dockerfile):
+Actual build inputs are pinned in the [API Dockerfile](../Dockerfile), [database Dockerfile](../deploy/docker/postgres/Dockerfile) and [Web Dockerfile](../web/Dockerfile):
 - Maven 3.9.16 Java 21 Noble builder; Alpine 3.25.1 JRE headless/x264 packages and verified upstream FFmpeg 9.1 source-build, no full FFmpeg APK.
 - Non-root PostgreSQL 16.16 official upstream source, built with SSL, ICU and system time-zone data; actual upstream regression suite and runtime identity are documented.
 - Node 24.24.0 Alpine web builder; Nginx 1.30.9 Alpine 3.24 slim with maintained signed package updates.
-
-See [media build](media-source-candidate.md), [database build](postgresql-source-candidate.md), [security history](security-candidate-plan.md) and [v1.0.1 actual acceptance](releases/v1.0.1.md).
 
 The API media build makes at most three attempts per source archive. Interrupted transfers can resume from the saved byte offset. If the server refuses the range, the next attempt starts from byte zero. A failed download or checksum mismatch stops the build. The FFmpeg SHA-512 and SHA-256 checks and the x264 SHA-512 check run before extraction.
 
@@ -34,13 +32,17 @@ The API media build makes at most three attempts per source archive. Interrupted
 
 ### Preparing another release
 
-The [v1.0.0 publisher](https://github.com/WangJinyangX/Vocational-school/blob/bc49dfd8c581627d2f098cb11d6a213dd8640a72/.github/workflows/publish-verified-v1.0.0.yml) and [v1.0.1 publisher](https://github.com/WangJinyangX/Vocational-school/blob/4b26ef5985a1083ea91c881126af9469a0dcd640/.github/workflows/publish-verified-v1.0.1.yml) were manual, single-use workflows tied to those exact releases. They are preserved in Git history. The [v1.0.2 controller](https://github.com/WangJinyangX/Vocational-school/blob/7381f422c77f7474cc2402b65d02c1f3a056271b/.github/workflows/publish-verified-v1.0.2.yml) followed the same single-use model for its exact R2 archive. The [verification workflow](../.github/workflows/verify.yml) checks pull requests and pushes to main without publishing.
+Only the repository owner can start the manual workflows on main. The ordinary [source checks](../.github/workflows/verify.yml) do not publish. Use a new version with unused registry tags.
 
-For a new version, review a fresh source revision and build all three images from that revision. Check the version labels, run the verification and [scan gates](../scripts/scan-candidate.ps1), and test the actual candidate images with isolated data, including recovery. Publish the approved source, notices and corresponding source first. After checking anonymous access, use a separately reviewed promotion for those exact image archives under unused version tags. Compare configuration digests and ordered layer diffIDs before and after the push, record the registry digests, then verify anonymous installation. Never overwrite an existing version.
+1. Verify the exact commit, Git tree, main CI run IDs and successful attempts. Review all Dockerfiles, [runtime inventory](../scripts/release/dependencies.json), notices and corresponding sources. The API builds beside the root Maven project, the DB context contains its bootstrap files and recipe, and Web uses its own lockfile.
+2. Dispatch [candidate](../.github/workflows/candidate.yml) with the full `source` SHA and official `sha256:` manifest digests for `aquasecurity/trivy-db:2` and `aquasecurity/trivy-java-db:1` in `database` and `java_database`. Review scans, isolated installation, both browser flows and restore. Compare the artifact digest, receipt, runtime closure, configuration and ordered layers. For local checks use [scan-candidate.ps1](../scripts/scan-candidate.ps1) with a dedicated project, verified databases and all four checksums. It prints report digests and recycles temporary exports.
+3. Bind the tag to that commit. Publish source, third-party sources and licenses, manifest and checksums as a prerelease. Verify anonymous downloads before uploading the approved runtime archive. Keep the previous release as Latest.
+4. Dispatch [publish](../.github/workflows/publish.yml) once with the reviewed JSON defined by [load_review](../scripts/release/promote.py). Include source, tree, tag, release ID, previous tag/commit/release/manifest digests, publication and anonymous check times, exact asset IDs/sizes/hashes/times, candidate run/artifact/ZIP digest/size, receipt digest and the `verify` and `codeql` pairs of run ID and attempt. Investigate any partial result before continuing. Never overwrite a tag.
+5. Verify anonymous registry downloads, ordered layers, clean installation and recovery before marking the release Latest. Record actual digests in the installation guide and acceptance record.
 
 ### Installing an existing release
 
-The [v1.0.2 formal release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.2) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public. Use the matching source `7963932` and the [digest-pinned installation in the README](../README.md#从正式镜像快速开始). Find the published Linux/amd64 manifest and configuration digest of each image in the [v1.0.2 acceptance record](releases/v1.0.2.md#actual-published-images). Earlier [v1.0.1](releases/v1.0.1.md) and [v1.0.0](releases/v1.0.0.md) records remain bound to their own artifacts.
+The [v1.0.2 formal release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.2) and three [Packages](https://github.com/WangJinyangX/Vocational-school/packages) are public. Use the matching source `7963932` and the [digest-pinned installation guide](quickstart.md). Find the published Linux/amd64 manifest and configuration digest of each image in the [v1.0.2 acceptance record](releases/v1.0.2.md#actual-published-images). Earlier [v1.0.1](releases/v1.0.1.md) and [v1.0.0](releases/v1.0.0.md) records remain bound to their own artifacts.
 
 The tag is the frozen source snapshot, not a later delivery-document revision. Use the digest table in the public [v1.0.2 release](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.2) or the current README for this install.
 

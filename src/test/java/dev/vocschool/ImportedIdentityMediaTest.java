@@ -92,8 +92,9 @@ class ImportedIdentityMediaTest {
         }
         assertEquals(1,db.sql("SELECT count(*) FROM account_login_identifier WHERE identifier=:i").param("i",shared).query(Integer.class).single());
     }
+    @org.junit.jupiter.api.io.TempDir Path fixtures;
     private Path fixture(String generator,String format)throws Exception{
-        Path path=Files.createTempFile("vocschool-import-visual-",format.equals("MP4")?".mp4":".webm");
+        Path path=Files.createTempFile(fixtures,"vocschool-import-visual-",format.equals("MP4")?".mp4":".webm");
         var command=new ArrayList<>(List.of(generator,"-nostdin","-v","error","-y","-f","lavfi","-i",
             "color=c=blue:s=160x120:r=10:d=4","-an","-c:v",format.equals("MP4")?"libx264":"libvpx",
             "-threads","1","-pix_fmt","yuv420p",path.toString()));
