@@ -6,7 +6,6 @@ COPY package.json package-lock.json install-locked.sh ./
 RUN --mount=type=tmpfs,target=/tmp --mount=type=cache,id=vocschool-independent-bun,target=/root/.bun/install/cache,sharing=locked \
     TMPDIR=/tmp RUNNER_TEMP=/opt sh install-locked.sh musl
 
-FROM web-tools AS build
 COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
 RUN node --run build
@@ -19,7 +18,7 @@ ARG ZLIB_VERSION=1.4-r0
 # Only signed maintenance updates from Alpine 3.24 main; no community additions.
 RUN apk add --no-cache --upgrade "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}"
 COPY nginx.conf /etc/nginx/nginx.conf
-COPY --from=build /work/dist /usr/share/nginx/html
+COPY --from=web-tools /work/dist /usr/share/nginx/html
 USER nginx
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD wget -q --spider http://127.0.0.1:8080/ || exit 1

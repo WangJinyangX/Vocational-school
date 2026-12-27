@@ -8,7 +8,6 @@ RUN --mount=type=tmpfs,target=/tmp TMPDIR=/tmp RUNNER_TEMP=/opt sh /opt/ci-maven
 ENV PATH="/opt/maven/bin:${PATH}"
 RUN mvn --version
 
-FROM java-tools AS build
 WORKDIR /work
 COPY pom.xml .
 COPY src ./src
@@ -22,7 +21,6 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl
         'curl=8.24.0-r0' 'ca-certificates=20261020-r0' 'zlib-dev=1.4-r0' 'x264-dev=0.164.3108-r1' \
     && addgroup -S -g 10001 mediabuild && adduser -S -D -H -u 10001 -G mediabuild -h /build mediabuild \
     && mkdir -p /build /opt/vocmedia && chown -R 10001:10001 /build /opt/vocmedia
-FROM media-tools AS media-build
 WORKDIR /build
 ENV HOME=/build
 USER 10001:10001
@@ -84,8 +82,8 @@ RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl
         "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}" \
     && addgroup -S -g 10001 voc && adduser -S -D -H -u 10001 -G voc -s /sbin/nologin voc \
     && mkdir -p /app /var/lib/vocschool/media && chown -R 10001:10001 /app /var/lib/vocschool
-COPY --from=build --chown=10001:10001 /work/target/vocschool.jar /app/vocschool.jar
-COPY --from=media-build --chown=0:0 /opt/vocmedia /opt/vocmedia
+COPY --from=java-tools --chown=10001:10001 /work/target/vocschool.jar /app/vocschool.jar
+COPY --from=media-tools --chown=0:0 /opt/vocmedia /opt/vocmedia
 WORKDIR /app
 USER 10001:10001
 ENV MEDIA_ROOT=/var/lib/vocschool/media FFMPEG_PATH=/opt/vocmedia/bin/ffmpeg FFPROBE_PATH=/opt/vocmedia/bin/ffprobe

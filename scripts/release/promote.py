@@ -1,7 +1,7 @@
 """Publish a reviewed archive without rebuilding or overwriting existing tags."""
 
 from candidate import (
-    archive_identity, base_images, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
+    archive_identity, base_images, build_outputs, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
 )
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 
@@ -198,13 +198,9 @@ def load_review(review):
         and not receipt["publishing"]
         and receipt["candidateArchiveSHA256"] == RUNTIME_SHA
     )
-    req(set(receipt["baseImages"]) == set(base_images(ROOT)), "upstream image coverage")
-    req(set(receipt["toolchains"]) == {n for names in TOOL_STAGES.values() for n in names})
-    req(set(receipt["fullScans"]) == {"source", *SERVICES})
-    for checks in (receipt["toolchains"], receipt["fullScans"]):
-        for scan in checks.values():
-            req(scan["resultRecords"] > 0 and SHA.fullmatch(scan["reportSHA256"]))
-            req(scan["vulnerabilities"] == scan["secrets"] == scan["failedMisconfigurations"] == 0)
+    closure = json.loads(P("actual-closure.json").read_bytes())
+    req(closure["sourceCommit"] == S and closure["sourceTree"] == TREE)
+    validate_reports(receipt, closure)
     global IMAGES, EXPECTED_ARCHIVE, TRACKED
     IMAGES = receipt["images"]
     EXPECTED_ARCHIVE = receipt["archiveIdentity"]
@@ -216,6 +212,29 @@ def load_review(review):
             == f"vocschool-independent-candidate-{S[:12]}-r{CANDIDATE_RUN}-{svc}:latest"
         )
         req(i["version"] == VERSION and i["revision"] == S)
+
+
+def validate_reports(receipt, closure):
+    bases, tools, scans = (receipt[k] for k in ("baseImages", "toolchains", "fullScans"))
+    req(set(bases) == set(base_images(ROOT)), "upstream image coverage")
+    req(set(tools) == {n for names in TOOL_STAGES.values() for n in names})
+    req(set(scans) == {"source", *SERVICES})
+    for group in (bases, tools, scans):
+        for name, item in group.items():
+            req(item["resultRecords"] > 0 and SHA.fullmatch(item["reportSHA256"]))
+            req(instant(item["checkedAt"]) <= instant(SOURCE_RECEIPT_AT))
+            if name != "source":
+                req(DIGEST.fullmatch(item["imageID"]) and SHA.fullmatch(item["archiveSHA256"]))
+            if group is bases:
+                req(isinstance(item["findings"], list))
+            else:
+                req(item["vulnerabilities"] == item["secrets"] == item["failedMisconfigurations"] == 0)
+    for name, files in build_outputs(closure).items():
+        req(files and tools[name]["outputs"] == files and all(SHA.fullmatch(h) for h in files.values()))
+    for name in SERVICES:
+        image = receipt["images"][name]
+        req(scans[name]["imageID"] == image["id"])
+        req(closure["images"][name] == receipt["archiveIdentity"][image["tag"]]["configSHA256"])
 
 
 def expected_assets():
