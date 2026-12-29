@@ -159,28 +159,72 @@ class Contracts(unittest.TestCase):
     def test_rejected_target_still_collects_remaining_reports_and_blocks_delivery(self):
         names = ["java-tools", "media-tools", "postgres-tools", "web-tools", c.scanner_identity.BUILD, c.scanner_identity.RUNTIME]
         outputs = {name: {"/compiled": "a" * 64} for name in names}
-        inspected = []
-
+        graph={"targets": {name: {"imageID": name+"-config"} for name in names}}
+        inspected, executed = [], []
         def docker(args, **kwargs):
             if args[1:3] == ["image", "save"]:
                 pathlib.Path(args[4]).touch()
             if args[1] == "run":
+                executed.append(args[-2])
                 return ("a" * 64 + "  /compiled").encode()
-
         def check(cache, work, name, archive, tag):
             self.assertTrue(archive.is_file())
             inspected.append(name)
+            summary = {"imageID": name+"-config", "vulnerabilities": 0, "secrets": 0, "failedMisconfigurations": 0}
             if name == "java-tools":
-                raise c.Blocked()
-            return {"imageID": name+"-config"}
-
-        graph={"targets": {name: {"imageID": name+"-config"} for name in names}}
+                raise c.KnownStaticFindings(summary | {"vulnerabilities": 1})
+            return summary
         with tempfile.TemporaryDirectory() as folder, patch.object(c, "run", docker), \
                 patch.object(c, "scan", check), patch.object(c, "build_outputs", return_value=outputs):
+            collection = c.StaticScanCollection()
             work = pathlib.Path(folder)
-            self.assertRaises(c.Blocked, c.audit_toolchains, c.ROOT, None, work, {}, graph)
+            result = c.audit_toolchains(c.ROOT, None, work, {}, graph, collection)
             self.assertCountEqual(inspected, names)
+            self.assertEqual(len(executed),len(names)-1)
+            self.assertNotIn("outputs",result["java-tools"])
+            self.assertRaises(c.Blocked, collection.require_clean, names)
             self.assertEqual(list(work.iterdir()), [])
+        # Unlike an identified ordinary finding, an executor/identity/unknown
+        # Blocked must not be swallowed to continue collecting other reports.
+        inspected.clear()
+        def unknown(*args):
+            inspected.append(args[2])
+            raise c.Blocked("incomplete actual evidence")
+        with tempfile.TemporaryDirectory() as folder, patch.object(c,"run",docker), \
+                patch.object(c,"scan",unknown), patch.object(c,"build_outputs",return_value=outputs):
+            self.assertRaises(c.Blocked,c.audit_toolchains,c.ROOT,None,pathlib.Path(folder),{},graph,c.StaticScanCollection())
+            self.assertEqual(inspected,["java-tools"])
+
+    def test_only_identified_static_report_is_deferrable_and_complete_clean_set_required(self):
+        good={"vulnerabilities":0,"secrets":0,"failedMisconfigurations":0}
+        c.static_scan_log_completed(b"2026-01-01T00:00Z INFO ordinary findings")
+        for unknown in (b"2026-01-01T00:00Z FATAL scan transport interrupted", b"ERROR invalid input"):
+            with self.assertRaises(c.Blocked) as failed:
+                c.static_scan_log_completed(unknown)
+            self.assertNotIsInstance(failed.exception,c.KnownStaticFindings)
+        recipe=(c.ROOT/"scripts/release/candidate.py").read_text(encoding="utf-8")
+        self.assertLess(recipe.index("collection.require_clean({"),recipe.index('current = "browser-setup"'))
+        self.assertLess(recipe.index("input_dispositions.validate(consumer_map,"),recipe.index('current = "browser-setup"'))
+        collection=c.StaticScanCollection()
+        collection.collect("source",lambda:good)
+        self.assertRaises(c.Blocked,collection.require_clean,{"source","api"})
+        collection.collect("api",lambda:good)
+        collection.require_clean({"source","api"})
+        self.assertRaises(c.Blocked,collection.collect,"api",lambda:good)
+        source=[{"Target": t,"Class":"lang-pkgs"} for t in ("pom.xml","web/package-lock.json")]
+        report={"SchemaVersion":2,"Trivy":{"Version":"0.77.0"},"ArtifactType":"filesystem",
+                "Results":source+[{"Target":"Dockerfile","Class":"config","Misconfigurations":[{"ID":"DS-SYNTHETIC","Severity":"LOW","Status":"FAIL"}]}]}
+        with self.assertRaises(c.KnownStaticFindings):c.scan_count(report,1,"source")
+        for bad,status in ((report,0),(report,2),(report|{"ArtifactType":"container_image"},1),
+                           (report|{"Results":source[:1]+report["Results"][-1:]},1),
+                           (report|{"Results":source+[{"Target":"Dockerfile","Class":"config","Secrets":[{"RuleID":"synthetic"}]}]},1),
+                           (report|{"Results":source+[{"Target":"Dockerfile","Class":"config","Misconfigurations":[{"Status":"FAIL"}]}]},1)):
+            with self.assertRaises(c.Blocked) as error:c.scan_count(bad,status,"source")
+            self.assertNotIsInstance(error.exception,c.KnownStaticFindings)
+        collection=c.StaticScanCollection()
+        collection.collect("source",lambda:c.scan_count(report,1,"source"))
+        collection.collect("api",lambda:good)
+        self.assertRaises(c.Blocked,collection.require_clean,{"source","api"})
 
     def test_graph_links_all_exported_stages_to_exact_final_consumers(self):
         config = {"services": {svc: {"build": {"context": str(c.ROOT / context),
