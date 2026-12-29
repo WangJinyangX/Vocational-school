@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${RUNNER_TEMP:?Only in isolated CI runner}"
-[[ "$DATABASE_URL" == 'jdbc:postgresql://127.0.0.1:19583/voc_browser' ]] || exit 1
+[[ "$DATABASE_URL" == 'jdbc:postgresql://127.0.0.1:19583/vocschool' ]] || exit 1
 export MEDIA_ROOT="$RUNNER_TEMP/voc-media"
 export FFMPEG_PATH="$(command -v ffmpeg)"
 export FFPROBE_PATH="$(command -v ffprobe)"

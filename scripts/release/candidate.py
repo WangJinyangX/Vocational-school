@@ -5,6 +5,7 @@ import base64, csv, datetime, gzip, hashlib, io, json, os, pathlib, re, secrets,
 P = pathlib.Path
 import xml.etree.ElementTree as ET
 import input_dispositions
+import scanner_identity
 
 ROOT = P(__file__).resolve().parents[2]
 VERSION = ET.parse(ROOT / "pom.xml").findtext("{*}version")
@@ -20,7 +21,8 @@ PROJECT = (
 )
 RESTORE = PROJECT + "-restore"
 SERVICES = ("db", "api", "web")
-TRIVY = "aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
+TRIVY = f"{PROJECT}-{scanner_identity.RUNTIME}:latest"
+VERIFY_POSTGRES = "ghcr.io/wangjinyangx/vocational-school-db@sha256:e9833e67b092a85ea58ea2d27accf30364ed931383757094497fd88e59f4a78e"
 DBS = {
     "db": (
         "trivy-db",
@@ -57,6 +59,7 @@ STAGES = {
     "api-build",
     "web-build",
     "image-identity",
+    "scanner-identity",
     "closure",
     "closure-native-db",
     "closure-native-api",
@@ -373,6 +376,9 @@ def scan_count(report, status, kind):
         req(any(x["Class"] == "os-pkgs" for x in results))
         if kind in ("api", "java-tools"):
             req(any(x.get("Type") == "jar" for x in results))
+        if kind in (scanner_identity.BUILD, scanner_identity.RUNTIME):
+            # The actual rebuilt scanner is a Go binary; zero without this inventory is incomplete.
+            req(any(x.get("Type") == "gobinary" and x.get("Packages") for x in results))
     v = sum(len(x.get("Vulnerabilities") or []) for x in results)
     s = sum(len(x.get("Secrets") or []) for x in results)
     m = sum(
@@ -401,6 +407,7 @@ TOOL_STAGES = {
     "Dockerfile": ("java-tools", "media-tools"),
     "deploy/docker/postgres/Dockerfile": ("postgres-tools",),
     "web/Dockerfile": ("web-tools",),
+    "deploy/docker/trivy/Dockerfile": (scanner_identity.BUILD, scanner_identity.RUNTIME),
 }
 
 
@@ -432,18 +439,22 @@ def base_images(source):
 
 
 def auxiliary_images(source):
-    # Keep the pinned real Verify database service and candidate scanner separate from redistributable images.
+    # Scan the exact previously published, source-built PostgreSQL 16.16 fixture used by both CI jobs.
+    # The locally rebuilt scanner itself has two real linked tool targets, never borrowed output.
     workflow = (source / ".github/workflows/verify.yml").read_text()
     images = re.findall(r"^\s+image:\s+(\S+)\s*$", workflow, re.M)
-    req(images and all(ref.startswith("postgres:") and DIGEST.fullmatch(ref.partition("@")[2]) for ref in images))
-    # Verify has more than one job using the same fixed test service.
-    return sorted(set(images) | {TRIVY})
+    req(len(images) == 2 and set(images) == {VERIFY_POSTGRES})
+    return [VERIFY_POSTGRES]
 
 
 def graph_layout():
     return {"db": ("deploy/docker/postgres", ("postgres-tools",)),
             "api": (".", ("java-tools", "media-tools")),
             "web": ("web", ("web-tools",))}
+
+
+def full_graph_layout():
+    return graph_layout() | {scanner_identity.RUNTIME: ("deploy/docker/trivy", (scanner_identity.BUILD,))}
 
 
 def graph_definition(config, source, revision, project):
@@ -463,7 +474,19 @@ def graph_definition(config, source, revision, project):
         # that stage in the final target; BuildKit links it to the exact exported target.
         targets[service] = dict(base, contexts={name: f"target:{name}" for name in stages},
                                 tags=[f"{project}-{service}:latest"])
+    # The maintenance scanner is a separate auxiliary product of the same explicit build solve.
+    targets.update(scanner_graph_targets(revision, project))
     return {"group": {"default": {"targets": sorted(targets)}}, "target": targets}
+
+
+def scanner_graph_targets(revision, project):
+    req(re.fullmatch(r"[a-f0-9]{40}", revision))
+    base = {"context": "deploy/docker/trivy", "dockerfile": "Dockerfile",
+            "args": {"SOURCE_REVISION": revision}, "platforms": ["linux/amd64"]}
+    builder, runtime = scanner_identity.BUILD, scanner_identity.RUNTIME
+    return {builder: dict(base, target=builder, tags=[f"{project}-{builder}:latest"]),
+            runtime: dict(base, target=runtime, contexts={builder: f"target:{builder}"},
+                          tags=[f"{project}-{runtime}:latest"])}
 
 
 def build_graph(source, srcdir, work, config, tree, env):
@@ -494,6 +517,32 @@ def build_graph(source, srcdir, work, config, tree, env):
     return summary
 
 
+def capture_scanner(graph, work):
+    # Read the exact same linked stage IDs exported by Buildx. Do not rebuild or use an official vulnerable tag.
+    builder, runtime = scanner_identity.BUILD, scanner_identity.RUNTIME
+    ids = {n: graph["targets"][n]["imageID"] for n in (builder, runtime)}
+    def from_image(name, program, *args):
+        return run(["docker", "run", "--rm", "--network", "none", "--entrypoint", program, ids[name], *args])
+    def sha(name, path):
+        pieces = from_image(name, "sha256sum", path).decode().split(maxsplit=1)
+        req(len(pieces) == 2 and HEX.fullmatch(pieces[0]) and pieces[1].strip()==path)
+        return pieces[0]
+    raw = {}
+    for name in scanner_identity.PROVENANCE:
+        value = from_image(builder, "cat", "/opt/scanner/provenance/" + name)
+        req(0 < len(value) <= 64 * 1024**2)
+        raw[name] = value
+        (work / ("scanner-provenance-" + name)).write_bytes(value)
+    a = sha(builder, "/opt/scanner/bin/trivy")
+    b = sha(runtime, "/usr/local/bin/trivy")
+    summary = scanner_identity.validate_raw(raw, a, b)
+    req(sha(runtime, "/usr/share/licenses/trivy/LICENSE") == summary["files"]["LICENSE"])
+    req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version"))
+    (work / "scanner-identity.json").write_bytes(js(summary) + b"\n")
+    print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"], flush=True)
+    return summary
+
+
 def build_outputs(closure):
     paths = {
         "java-tools": {"/work/target/vocschool.jar": closure["appJarSHA256"]},
@@ -506,7 +555,7 @@ def build_outputs(closure):
     for stage_name, service in (("postgres-tools", "db"), ("media-tools", "api")):
         files = closure["nativeSourceBuildEvidence"][service]
         paths[stage_name] = {path: sha for path, sha in files.items() if "/bin/" in path}
-    return paths
+    return paths | scanner_identity.outputs(closure["scannerAuxiliary"])
 
 
 def verify_outputs(expected, lines):
@@ -574,7 +623,7 @@ def audit_aux_images(source, cache, work):
 
 
 def review_inputs(source, work, bases, auxiliary, scans, tools):
-    mapping = input_dispositions.consumers(source, graph_layout())
+    mapping = input_dispositions.consumers(source, full_graph_layout())
     reports = {name: json.loads((work / (name+"-scan.json")).read_bytes())
                for name in [*scans, *tools, *(f"base-{i}" for i in range(len(mapping)))]}
     records = dict(scans) | dict(tools)
@@ -620,7 +669,10 @@ def scan(cache, work, kind, inputfile, image=None):
     for n in ("db", "java-db"):
         metadata_ok(json.loads((cache / n / "metadata.json").read_text()))
     report = work / (kind + "-scan.json")
-    common = ["docker", "run", "--rm", "--network", "none"]
+    common = ["docker", "run", "--rm", "--network", "none", "--pull", "never",
+              "--user", f"{os.getuid()}:{os.getgid()}", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"]
+    # Keep the cache parent writable by this isolated runner UID; DB inputs remain separately read-only.
+    common += ["--mount", f"type=bind,source={cache},target=/cache"]
     for k, (_, _, dbfilename, _) in DBS.items():
         for name in (dbfilename, "metadata.json"):
             common += [
@@ -982,6 +1034,7 @@ def compare_media_db(files, rows):
 
 
 def candidate():
+    global TRIVY
     source, temp, TREE, tracked_count = preflight()
     work = temp / "vocschool-candidate-private"
     delivery = temp / "vocschool-candidate-delivery"
@@ -1171,6 +1224,10 @@ def candidate():
         c(PROJECT, ["config", "--quiet"])
         rendered = json.loads(c(PROJECT, ["config", "--format", "json"]))
         graph = build_graph(source, srcdir, work, rendered, TREE, env)
+        current = "scanner-identity"
+        stage(current)
+        scanner = capture_scanner(graph, work)
+        TRIVY = graph["targets"][scanner_identity.RUNTIME]["imageID"]
         current = "image-identity"
         stage(current)
         images = {n: inspect_image(n) for n in SERVICES}
@@ -1386,6 +1443,7 @@ def candidate():
             },
             "webActualAssets": webassets,
             "appJarSHA256": filehash(jar)[0],
+            "scannerAuxiliary": scanner,
             "nativeOriginsRebound": 43,
             "mavenEmbeddedRebound": 56,
             "npmRuntimeDependencyClosure": 24,
@@ -1398,7 +1456,7 @@ def candidate():
         cache = work / "trivy"
         cache.mkdir()
         db_receipts = {k: obtain_db(cache, k) for k in DBS}
-        run(["docker", "pull", TRIVY], output=work / "trivy-pull.log")
+        req(DIGEST.fullmatch(TRIVY) and TRIVY == graph["targets"][scanner_identity.RUNTIME]["imageID"])
         scans = {}
         current = "source-scan"
         stage(current)
@@ -1640,6 +1698,7 @@ def candidate():
             "inputConsumerMap": consumer_map,
             "inputReview": input_review,
             "buildGraph": graph,
+            "scannerAuxiliary": scanner,
             "toolchains": tools,
             "fullScans": scans,
             "trivyDB": db_receipts,

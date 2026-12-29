@@ -10,13 +10,14 @@ import subprocess
 import tempfile
 import zipfile
 import input_dispositions
+import scanner_identity
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,60}-scan(?:-receipt)?\.json$")
 SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json"}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE}
 
 
 def allowed_name(name):
@@ -119,6 +120,10 @@ def verified_members(archive, source, run, receipt):
         bases = receipt["baseImages"]
         auxiliary = receipt["auxiliaryImages"]
         graph = receipt["buildGraph"]
+        scanner = receipt["scannerAuxiliary"]
+        require(json.loads(payloads["scanner-identity.json"]) == scanner,"scanner provenance summary differs")
+        provenance = {n: payloads["scanner-provenance-"+n] for n in scanner_identity.PROVENANCE}
+        require(scanner_identity.validate_raw(provenance, scanner["binarySHA256"], scanner["binarySHA256"]) == scanner,"actual scanner provenance differs")
         mapping, decision = receipt["inputConsumerMap"], receipt["inputReview"]
         require(json.loads(payloads["input-review.json"]) == {"consumerMap": mapping, "decision": decision}, "input treatment receipt mismatch")
         input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), decision)
@@ -128,7 +133,7 @@ def verified_members(archive, source, run, receipt):
         require(digest(payloads["build-definition.json"]) == graph["definitionSHA256"], "build definition mismatch")
         require(digest(payloads["build-metadata.json"]) == graph["metadataSHA256"], "build result metadata mismatch")
         require(set(scans) == {"source", "api", "web", "db"} and
-                set(tools) == {"java-tools", "media-tools", "postgres-tools", "web-tools"}
+                set(tools) == {"java-tools", "media-tools", "postgres-tools", "web-tools", scanner_identity.BUILD, scanner_identity.RUNTIME}
                 and bool(bases), "incomplete candidate coverage")
         expected = dict(scans) | dict(tools)
         for name, report in expected.items():
