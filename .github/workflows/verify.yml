@@ -41,6 +41,7 @@ jobs:
           python3 -B scripts/test_verify_results.py
           python3 -B scripts/test_ci_verified_jdk.py
           python3 -B scripts/release/test_candidate.py
+          python3 -B scripts/release/test_sealed_scan_reports.py
           python3 -B scripts/release/test_promote.py
       - name: Match the web package and OCI labels to the Maven project version
         run: |

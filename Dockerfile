@@ -71,7 +71,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # Only maintained Alpine 3.25 repositories; signed APK index/package validation is enabled.
 # The resulting exact resolved package inventory, source/licenses and security scan remain gates.
 ARG SOURCE_REVISION=development
-LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.0.3 org.opencontainers.image.title=Vocational-school-independent-api
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.image.version=1.1.0 org.opencontainers.image.title=Vocational-school-independent-api
 ARG JAVA_VERSION=21.0.13.1_p2-r0
 ARG X264_VERSION=0.164.3108-r1
 ARG CURL_VERSION=8.24.0-r0

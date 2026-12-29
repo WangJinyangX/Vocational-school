@@ -11,6 +11,10 @@ on:
       java_database:
         description: Official aquasecurity/trivy-java-db:1 manifest digest (sha256)
         required: true
+      scan_recipient:
+        description: Public DER certificate (base64) for owner-only scan evidence
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -26,6 +30,7 @@ jobs:
       TRIVY_DB_MANIFEST: ${{ inputs.database }}
       TRIVY_JAVA_MANIFEST: ${{ inputs.java_database }}
       PYTHONPATH: ${{ github.workspace }}/scripts
+      SCAN_RECIPIENT_CERT_DER: ${{ inputs.scan_recipient }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -37,8 +42,27 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: "24.24.0"
+      - name: Verify local-review encryption recipient before starting the build
+        id: recipient
+        run: |
+          python3 -B scripts/release/test_sealed_scan_reports.py
+          python3 -B scripts/release/sealed_scan_reports.py prepare
       - name: Actual fixed source candidate, full scans, browser and synthetic recovery
         run: python3 -B scripts/release/candidate.py candidate
+      - name: Seal exact scanner originals for authorized local review
+        if: ${{ always() && steps.recipient.outcome == 'success' }}
+        id: sealed_scans
+        run: python3 -B scripts/release/sealed_scan_reports.py seal
+      - name: Retain authenticated encrypted scanner evidence only
+        if: ${{ always() && steps.sealed_scans.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sealed-scan-evidence
+          path: ${{ runner.temp }}/vocschool-sealed-scans/reports.cms
+          if-no-files-found: error
+          overwrite: false
+          compression-level: 0
+          retention-days: 3
       - name: Upload only validated non-publishing artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

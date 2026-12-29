@@ -1,7 +1,7 @@
 """Publish a reviewed archive without rebuilding or overwriting existing tags."""
 
 from candidate import (
-    archive_identity, base_images, build_outputs, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
+    archive_identity, auxiliary_images, base_images, build_outputs, graph_layout, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
 )
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 
@@ -215,17 +215,32 @@ def load_review(review):
 
 
 def validate_reports(receipt, closure):
-    bases, tools, scans = (receipt[k] for k in ("baseImages", "toolchains", "fullScans"))
+    bases, auxiliary, tools, scans = (receipt[k] for k in ("baseImages", "auxiliaryImages", "toolchains", "fullScans"))
     req(set(bases) == set(base_images(ROOT)), "upstream image coverage")
+    req(set(auxiliary) == set(auxiliary_images(ROOT)), "test and scanner auxiliary image coverage")
     req(set(tools) == {n for names in TOOL_STAGES.values() for n in names})
     req(set(scans) == {"source", *SERVICES})
-    for group in (bases, tools, scans):
+    graph = receipt["buildGraph"]
+    req(graph["sourceCommit"] == receipt["sourceCommit"] and graph["sourceTree"] == receipt["sourceTree"])
+    req(SHA.fullmatch(graph["definitionSHA256"]) and SHA.fullmatch(graph["metadataSHA256"]))
+    req(set(graph["targets"]) == set(SERVICES) | set(tools))
+    for svc, (context, stages) in graph_layout().items():
+        recipe = (P(context)/"Dockerfile").as_posix()
+        expected_recipe = hashlib.sha256((ROOT/recipe).read_bytes()).hexdigest()
+        for target in (svc, *stages):
+            item = graph["targets"][target]
+            req(item["recipe"] == recipe and item["recipeSHA256"] == expected_recipe)
+            req(item["platform"] == "linux/amd64" and item["args"] == {"SOURCE_REVISION": receipt["sourceCommit"]})
+            req(item["stage"] == (None if target == svc else target))
+            req(item["dependsOn"] == (sorted(stages) if target == svc else []))
+            req(item["imageID"] == (scans[target]["imageID"] if target == svc else tools[target]["imageID"]))
+    for group in (bases, auxiliary, tools, scans):
         for name, item in group.items():
             req(item["resultRecords"] > 0 and SHA.fullmatch(item["reportSHA256"]))
             req(instant(item["checkedAt"]) <= instant(SOURCE_RECEIPT_AT))
             if name != "source":
                 req(DIGEST.fullmatch(item["imageID"]) and SHA.fullmatch(item["archiveSHA256"]))
-            if group is bases:
+            if group is bases or group is auxiliary:
                 req(isinstance(item["findings"], list))
             else:
                 req(item["vulnerabilities"] == item["secrets"] == item["failedMisconfigurations"] == 0)

@@ -51,6 +51,7 @@ STAGES = {
     "preflight",
     "resource",
     "source",
+    "build-graph",
     "db-build",
     "api-build",
     "web-build",
@@ -74,6 +75,7 @@ STAGES = {
     "api-scan",
     "web-scan",
     "base-images",
+    "aux-images",
     "toolchains",
     "browser-setup",
     "fresh-stack",
@@ -149,7 +151,7 @@ def run(
                     env=env,
                     stdin=inp,
                     stdout=out,
-                    stderr=subprocess.DEVNULL,
+                    stderr=subprocess.STDOUT if combined else subprocess.DEVNULL,
                 )
             if check:
                 req(p.returncode == 0)
@@ -375,7 +377,7 @@ def scan_count(report, status, kind):
         for x in results
     )
     print("Scan totals", v, s, m, flush=True)
-    if kind.startswith("base-"):
+    if kind.startswith(("base-", "aux-")):
         req(status in (0, 1) and s == 0 and m == 0)
         findings = [
             {k: item[k] for k in ("VulnerabilityID", "PkgName", "InstalledVersion", "Severity")}
@@ -426,6 +428,69 @@ def base_images(source):
     return sorted(images)
 
 
+def auxiliary_images(source):
+    # Keep the pinned real Verify database service and candidate scanner separate from redistributable images.
+    workflow = (source / ".github/workflows/verify.yml").read_text()
+    images = re.findall(r"^\s+image:\s+(\S+)\s*$", workflow, re.M)
+    req(images and all(ref.startswith("postgres:") and DIGEST.fullmatch(ref.partition("@")[2]) for ref in images))
+    # Verify has more than one job using the same fixed test service.
+    return sorted(set(images) | {TRIVY})
+
+
+def graph_layout():
+    return {"db": ("deploy/docker/postgres", ("postgres-tools",)),
+            "api": (".", ("java-tools", "media-tools")),
+            "web": ("web", ("web-tools",))}
+
+
+def graph_definition(config, source, revision, project):
+    req(set(config["services"]) == set(SERVICES))
+    targets = {}
+    for service, (context, stages) in graph_layout().items():
+        build = config["services"][service]["build"]
+        req(set(build) <= {"context", "dockerfile", "args"})
+        req(P(build["context"]).resolve() == (source / context).resolve())
+        req(build.get("dockerfile", "Dockerfile") == "Dockerfile")
+        req(build.get("args") == {"SOURCE_REVISION": revision})
+        base = {"context": context, "dockerfile": "Dockerfile",
+                "args": {"SOURCE_REVISION": revision}, "platforms": ["linux/amd64"]}
+        for name in stages:
+            targets[name] = dict(base, target=name, tags=[f"{project}-{name}:latest"])
+        # The named additional context with the same name as COPY --from overrides
+        # that stage in the final target; BuildKit links it to the exact exported target.
+        targets[service] = dict(base, contexts={name: f"target:{name}" for name in stages},
+                                tags=[f"{project}-{service}:latest"])
+    return {"group": {"default": {"targets": sorted(targets)}}, "target": targets}
+
+
+def build_graph(source, srcdir, work, config, tree, env):
+    definition = graph_definition(config, source, S, PROJECT)
+    path = work / "build-definition.json"
+    path.write_bytes(js(definition) + b"\n")
+    metadata_path = work / "build-metadata.json"
+    run(["docker", "buildx", "bake", "--file", "-", "--load", "--progress", "plain",
+         "--metadata-file", str(metadata_path), "default"], cwd=srcdir, env=env,
+         inputfile=path, output=work/"build-graph.log", combined=True)
+    metadata = json.loads(metadata_path.read_bytes())
+    req(set(metadata) == set(definition["target"]))
+    records = {}
+    for name, target in definition["target"].items():
+        config_id = metadata[name]["containerimage.config.digest"]
+        tag, = target["tags"]
+        actual = run(["docker", "image", "inspect", "--format", "{{.Id}}", tag]).decode().strip()
+        req(DIGEST.fullmatch(config_id) and actual == config_id)
+        recipe = P(target["context"]) / target["dockerfile"]
+        req(recipe.as_posix() in TOOL_STAGES)
+        records[name] = {"imageID": actual, "recipe": recipe.as_posix(),
+                         "recipeSHA256": filehash(srcdir/recipe)[0],
+                         "stage": target.get("target"), "args": target["args"],
+                         "dependsOn": sorted(target.get("contexts", {})), "platform": "linux/amd64"}
+    summary = {"sourceCommit": S, "sourceTree": tree, "definitionSHA256": filehash(path)[0],
+               "metadataSHA256": filehash(metadata_path)[0], "targets": records}
+    (work/"build-graph.json").write_bytes(js(summary)+b"\n")
+    return summary
+
+
 def build_outputs(closure):
     paths = {
         "java-tools": {"/work/target/vocschool.jar": closure["appJarSHA256"]},
@@ -447,7 +512,7 @@ def verify_outputs(expected, lines):
         req(HEX.fullmatch(sha) and line.split(maxsplit=1) == [sha, path])
 
 
-def audit_toolchains(source, cache, work, closure):
+def audit_toolchains(source, cache, work, closure, graph):
     expected = build_outputs(closure)
     blocked = False
     results = {}
@@ -457,10 +522,10 @@ def audit_toolchains(source, cache, work, closure):
             tag = f"{PROJECT}-{name}:latest"
             archive = work / (name + ".tar")
             try:
-                run(["docker", "build", "--target", name, "--tag", tag,
-                     str((source / recipe).parent)], output=work / (name + "-build.log"))
+                # No rebuild: these are the linked targets from the same candidate solve.
                 run(["docker", "image", "save", "--output", str(archive), tag])
                 results[name] = scan(cache, work, name, archive, tag)
+                req(results[name]["imageID"] == graph["targets"][name]["imageID"])
                 outputs = expected[name]
                 actual = run([
                     "docker", "run", "--rm", "--network", "none", "--entrypoint",
@@ -489,6 +554,20 @@ def audit_inputs(source, cache, work):
         inputs[ref] = scan(cache, work, name, archive, ref)
         archive.unlink()
     return inputs
+
+
+def audit_aux_images(source, cache, work):
+    results = {}
+    for index, ref in enumerate(auxiliary_images(source)):
+        name = f"aux-{index}"
+        archive = work / (name + ".tar")
+        run(["docker", "pull", ref], output=work / (name + "-pull.log"))
+        run(["docker", "image", "save", "--output", str(archive), ref])
+        try:
+            results[ref] = scan(cache, work, name, archive, ref)
+        finally:
+            archive.unlink()
+    return results
 
 
 def report_summary(data):
@@ -585,6 +664,8 @@ def scan(cache, work, kind, inputfile, image=None):
         req(DIGEST.fullmatch(image_id))
         identity.update(imageID=image_id, archiveSHA256=filehash(inputfile)[0])
     event = dict(identity, target=kind, status=status, secretRules=report_summary(data))
+    # Bind the original bytes to the exact target even if the next gate rejects the scan.
+    (work / (kind + "-scan-receipt.json")).write_bytes(js(event) + b"\n")
     print("CANDIDATE_REPORT", js(event).decode(), flush=True)
     return scan_count(data, status, kind) | identity
 
@@ -1056,17 +1137,16 @@ def candidate():
         srcdir = work / "source"
         srcdir.mkdir()
         run(["tar", "-xf", str(source_archive), "-C", str(srcdir)])
-        for n in SERVICES:
-            current = n + "-build"
-            stage(current)
-            req(shutil.disk_usage(work).free >= 3 * 1024**3)
-            c(PROJECT, ["config", "--quiet"])
-            subprocess.run(
-                compose(PROJECT, ["build", n]), cwd=source, env=env, check=True
-            )
+        current = "build-graph"
+        stage(current)
+        req(shutil.disk_usage(work).free >= 6 * 1024**3)
+        c(PROJECT, ["config", "--quiet"])
+        rendered = json.loads(c(PROJECT, ["config", "--format", "json"]))
+        graph = build_graph(source, srcdir, work, rendered, TREE, env)
         current = "image-identity"
         stage(current)
         images = {n: inspect_image(n) for n in SERVICES}
+        req(all(images[n]["id"] == graph["targets"][n]["imageID"] for n in SERVICES))
         current = "closure"
         stage(current)
         native = []
@@ -1307,9 +1387,12 @@ def candidate():
         current = "base-images"
         stage(current)
         inputs = audit_inputs(source, cache, work)
+        current = "aux-images"
+        stage(current)
+        auxiliary = audit_aux_images(source, cache, work)
         current = "toolchains"
         stage(current)
-        tools = audit_toolchains(source, cache, work, closure)
+        tools = audit_toolchains(source, cache, work, closure, graph)
         current = "browser-setup"
         stage(current)
         run(["sudo", "apt-get", "update"], output=work / "apt-update.log")
@@ -1518,6 +1601,8 @@ def candidate():
             "images": images,
             "archiveIdentity": identities,
             "baseImages": inputs,
+            "auxiliaryImages": auxiliary,
+            "buildGraph": graph,
             "toolchains": tools,
             "fullScans": scans,
             "trivyDB": db_receipts,
