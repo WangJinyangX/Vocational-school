@@ -53,7 +53,17 @@ class Contracts(unittest.TestCase):
 
     def test_stage_outputs_must_match_delivered_contents(self):
         sha = "b" * 64
+        scanner=dict(identity=c.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
+                     selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
+                     files={n:sha for n in c.scanner_identity.PROVENANCE})
+        scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(c.scanner_identity.PATCHED.items())}
+        scanner["moduleRolesSHA256"]=sha
+        scanner["removedUnusedIndirect"]=c.scanner_identity.REMOVED_UNUSED_INDIRECT
+        scanner["moduleAdvisories"].update(outOfExecutionScopeFindings=[],unresolvedFindings=0,unresolvedFindingCoordinates=[],scopeRoleSHA256=sha)
+        scanner["files"]["original-go.mod"]=c.scanner_identity.ORIGINAL_MOD_SHA
+        scanner["files"]["LICENSE"]=c.scanner_identity.LICENSE_SHA
         expected = c.build_outputs({
+            "scannerAuxiliary": scanner,"mavenBuild":{"pomSHA256":sha,"classRealm":{"sha256":sha}},
             "appJarSHA256": sha,
             "webActualAssets": {"index.html": sha, "50x.html": "c" * 64},
             "nativeSourceBuildEvidence": {
@@ -67,13 +77,15 @@ class Contracts(unittest.TestCase):
             ("media-tools", "/opt/vocmedia/bin/ffmpeg"),
             ("postgres-tools", "/opt/postgresql/bin/postgres"),
         ):
-            c.verify_outputs(expected[name], [sha + "  " + path])
-            for lines in ([], ["a" * 64 + "  " + path], [sha + "  wrong"]):
+            self.assertEqual(expected[name][path],sha)
+            actual=[digest+"  "+name for name,digest in expected[name].items()]
+            c.verify_outputs(expected[name],actual)
+            for lines in ([], ["a" * 64 + "  " + path], [sha + "  wrong"], actual[:-1]):
                 self.assertRaises(c.Blocked, c.verify_outputs, expected[name], lines)
         self.assertRaises(c.Blocked, c.verify_outputs, {}, [])
 
     def test_rejected_target_still_collects_remaining_reports_and_blocks_delivery(self):
-        names = ["java-tools", "media-tools", "postgres-tools", "web-tools"]
+        names = ["java-tools", "media-tools", "postgres-tools", "web-tools", c.scanner_identity.BUILD, c.scanner_identity.RUNTIME]
         outputs = {name: {"/compiled": "a" * 64} for name in names}
         inspected = []
 
@@ -98,12 +110,17 @@ class Contracts(unittest.TestCase):
             self.assertCountEqual(inspected, names)
             self.assertEqual(list(work.iterdir()), [])
 
-    def test_graph_links_all_four_exported_stages_to_exact_final_consumers(self):
+    def test_graph_links_all_exported_stages_to_exact_final_consumers(self):
         config = {"services": {svc: {"build": {"context": str(c.ROOT / context),
                    "dockerfile": "Dockerfile", "args": {"SOURCE_REVISION": "a"*40}}}
                    for svc, (context, _) in c.graph_layout().items()}}
         graph = c.graph_definition(config, c.ROOT, "a"*40, "synthetic-review")
-        self.assertEqual(len(graph["target"]), 7)
+        self.assertEqual(len(graph["target"]), 9)
+        self.assertEqual(graph["target"][c.scanner_identity.RUNTIME]["contexts"], {c.scanner_identity.BUILD: "target:"+c.scanner_identity.BUILD})
+        self.assertEqual(graph["target"][c.scanner_identity.RUNTIME]["target"], c.scanner_identity.RUNTIME)
+        origins=c.input_dispositions.consumers(c.ROOT,c.full_graph_layout())
+        self.assertTrue(any({c.scanner_identity.BUILD,c.scanner_identity.RUNTIME} <= set(names) for names in origins.values()))
+        self.assertEqual(c.auxiliary_images(c.ROOT),[c.VERIFY_POSTGRES])
         self.assertEqual(graph["target"]["api"]["contexts"], {"java-tools": "target:java-tools", "media-tools": "target:media-tools"})
         for svc, (_, stages) in c.graph_layout().items():
             for stage in stages:
@@ -113,6 +130,17 @@ class Contracts(unittest.TestCase):
                 self.assertEqual(graph["target"][stage]["platforms"], ["linux/amd64"])
         config["services"]["api"]["build"]["args"]["UNEXPECTED"] = "change"
         self.assertRaises(c.Blocked, c.graph_definition, config, c.ROOT, "a"*40, "synthetic-review")
+
+    def test_actual_scanner_requires_real_go_binary_inventory(self):
+        data={"Results":[{"Target":"Alpine","Class":"os-pkgs"}]}
+        with self.assertRaises(c.Blocked): c.scan_count(data,0,c.scanner_identity.RUNTIME)
+        data["Results"].append({"Target":"usr/local/bin/trivy","Class":"lang-pkgs","Type":"gobinary","Packages":[{"Name":"stdlib","Version":"v1.27.5"}]})
+        with self.assertRaises(c.Blocked):c.scan_count(data,0,c.scanner_identity.RUNTIME)
+        from test_scanner_identity import test_fixture,scanner_report_fixture
+        data=scanner_report_fixture(test_fixture(),c.scanner_identity.RUNTIME)
+        self.assertEqual(c.scan_count(data,0,c.scanner_identity.RUNTIME)["vulnerabilities"],0)
+        data["Results"][1]["Vulnerabilities"]=[{"VulnerabilityID":"SYNTHETIC"}]
+        with self.assertRaises(c.Blocked): c.scan_count(data,1,c.scanner_identity.RUNTIME)
 
     def test_failed_report_omits_match_and_path(self):
         report = {"Results": [{

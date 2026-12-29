@@ -47,6 +47,9 @@ jobs:
         run: |
           python3 -B scripts/release/test_sealed_scan_reports.py
           python3 -B scripts/release/test_input_dispositions.py
+          python3 -B scripts/release/test_scanner_identity.py
+          python3 -B scripts/release/test_oci_export.py
+          python3 -B scripts/release/test_maven_stage_identity.py
           python3 -B scripts/release/sealed_scan_reports.py prepare
       - name: Actual fixed source candidate, full scans, browser and synthetic recovery
         run: python3 -B scripts/release/candidate.py candidate

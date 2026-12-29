@@ -27,25 +27,41 @@ class PublicationTests(unittest.TestCase):
                        nativeSourceBuildEvidence={
                            "api": {"/opt/vocmedia/bin/ffmpeg": sha},
                            "db": {"/opt/postgresql/bin/postgres": sha}})
+        scanner=dict(identity=p.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
+                     selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
+                     files={n:sha for n in p.scanner_identity.PROVENANCE})
+        scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(p.scanner_identity.PATCHED.items())}
+        scanner["moduleRolesSHA256"]=sha
+        scanner["removedUnusedIndirect"]=p.scanner_identity.REMOVED_UNUSED_INDIRECT
+        scanner["moduleAdvisories"].update(outOfExecutionScopeFindings=[],unresolvedFindings=0,unresolvedFindingCoordinates=[],scopeRoleSHA256=sha)
+        scanner["files"]["original-go.mod"]=p.scanner_identity.ORIGINAL_MOD_SHA
+        scanner["files"]["LICENSE"]=p.scanner_identity.LICENSE_SHA
+        closure["scannerAuxiliary"]=scanner
+        from test_maven_stage_identity import maven_fixture
+        maven,_=maven_fixture(hashlib.sha256((p.ROOT/"pom.xml").read_bytes()).hexdigest(),sha,image);closure["mavenBuild"]=maven
         targets = {}
-        for svc, (context, stages) in p.graph_layout().items():
+        for svc, (context, stages) in p.full_graph_layout().items():
             recipe = (p.P(context)/"Dockerfile").as_posix()
             for target in (svc, *stages):
-                targets[target] = dict(imageID=image, recipe=recipe,
+                targets[target] = dict(imageID=image, exportBinding=dict(kind="direct-config",config=image,engineID=image), recipe=recipe,
                     recipeSHA256=hashlib.sha256((p.ROOT/recipe).read_bytes()).hexdigest(),
                     platform="linux/amd64", args={"SOURCE_REVISION": sha[:40]},
-                    stage=None if target==svc else target,
+                    stage=None if target==svc and svc in p.SERVICES else target,
                     dependsOn=sorted(stages) if target==svc else [])
         receipt = dict(sourceCommit=sha[:40], sourceTree=sha[:40],
             buildGraph=dict(sourceCommit=sha[:40], sourceTree=sha[:40], definitionSHA256=sha, metadataSHA256=sha, targets=targets),
             baseImages={n: dict(info, findings=[]) for n in p.base_images(p.ROOT)},
             auxiliaryImages={n: dict(info, findings=[]) for n in p.auxiliary_images(p.ROOT)},
-            inputConsumerMap=p.input_dispositions.consumers(p.ROOT, p.graph_layout()),
+            inputConsumerMap=p.input_dispositions.consumers(p.ROOT, p.full_graph_layout()),
+            scannerAuxiliary=scanner.copy(),
+            mavenBuild=maven.copy(),
             inputReview=dict(resolved=[], unresolved=[]),
             toolchains={n: dict(clean, outputs=v) for n, v in p.build_outputs(closure).items()},
             fullScans={n: clean.copy() for n in [*p.SERVICES, "source"]},
             images={n: dict(id=image, tag=n) for n in p.SERVICES},
             archiveIdentity={n: dict(configSHA256=image) for n in p.SERVICES})
+        for kind,path in ((p.scanner_identity.BUILD,"opt/scanner/bin/trivy"),(p.scanner_identity.RUNTIME,"usr/local/bin/trivy")):
+            receipt['toolchains'][kind]['binaryInventory']=dict(target=path,packages=380,packageCoordinatesSHA256=sha)
         with patch.object(p, "SOURCE_RECEIPT_AT", "2026-01-01T00:01:00Z", create=True):
             p.validate_reports(receipt, closure)
             for target, change in (
@@ -60,6 +76,9 @@ class PublicationTests(unittest.TestCase):
                 (receipt["fullScans"]["api"], dict(checkedAt="2026-01-02T00:00:00Z")),
                 (receipt["archiveIdentity"]["web"], dict(configSHA256="sha256:" + "b"*64)),
                 (receipt["toolchains"]["media-tools"], dict(secrets=1)),
+                (receipt["scannerAuxiliary"], dict(binarySHA256="b"*64)),
+                (receipt["toolchains"][p.scanner_identity.RUNTIME], dict(outputs={})),
+                (receipt["buildGraph"]["targets"][p.scanner_identity.RUNTIME], dict(dependsOn=[])),
             ):
                 with patch.dict(target, change):
                     self.assertRaises(p.Blocked, p.validate_reports, receipt, closure)

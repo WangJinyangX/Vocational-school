@@ -10,13 +10,17 @@ import subprocess
 import tempfile
 import zipfile
 import input_dispositions
+import scanner_identity
+import scanner_module_audit
+import oci_export
+import maven_stage_identity
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,60}-scan(?:-receipt)?\.json$")
 SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json"}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json", "scanner-module-roles.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
 
 
 def allowed_name(name):
@@ -119,16 +123,31 @@ def verified_members(archive, source, run, receipt):
         bases = receipt["baseImages"]
         auxiliary = receipt["auxiliaryImages"]
         graph = receipt["buildGraph"]
+        scanner = receipt["scannerAuxiliary"]
+        require(json.loads(payloads["scanner-identity.json"]) == scanner,"scanner provenance summary differs")
+        provenance = {n: payloads["scanner-provenance-"+n] for n in scanner_identity.PROVENANCE}
+        actual_scanner=scanner_identity.validate_raw(provenance,scanner["binarySHA256"],scanner["binarySHA256"])
+        actual_scanner["moduleAdvisories"]=scanner_module_audit.validate(provenance,payloads["scanner-module-advisories.json"])
+        require(scanner_identity.module_roles_bytes(provenance)==payloads["scanner-module-roles.json"],"actual module role and graph inventory differs")
+        scanner_identity.validate_summary(actual_scanner)
+        require(actual_scanner==scanner,"actual scanner provenance or module advisory coverage differs")
+        maven=receipt["mavenBuild"];require(json.loads(payloads["maven-stage-identity.json"])==maven,"Maven stage identity differs")
+        actual=maven_stage_identity.summarize(*(payloads[n] for n in maven_stage_identity.RAW_FILES),maven["pomSHA256"],maven["appJarSHA256"],maven["stage"],maven["stageImageID"])
+        maven_stage_identity.validate_summary(actual);require(actual==maven and actual["stageImageID"]==graph["targets"]["java-tools"]["imageID"],"actual Maven raw material/advisory proof differs")
         mapping, decision = receipt["inputConsumerMap"], receipt["inputReview"]
         require(json.loads(payloads["input-review.json"]) == {"consumerMap": mapping, "decision": decision}, "input treatment receipt mismatch")
         input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), decision)
         raw = {name.removesuffix("-scan.json"): json.loads(data) for name, data in payloads.items() if name.endswith("-scan.json")}
         input_dispositions.validate_raw(mapping, decision, raw, bases, auxiliary)
+        for kind in (scanner_identity.BUILD, scanner_identity.RUNTIME):
+            require(scanner_identity.validate_binary_inventory(raw[kind],kind,provenance)==tools[kind]["binaryInventory"],"exact scanner inventory differs")
         require(json.loads(payloads["build-graph.json"]) == graph, "build graph receipt mismatch")
         require(digest(payloads["build-definition.json"]) == graph["definitionSHA256"], "build definition mismatch")
         require(digest(payloads["build-metadata.json"]) == graph["metadataSHA256"], "build result metadata mismatch")
+        metadata=json.loads(payloads["build-metadata.json"]);require(set(metadata)==set(graph["targets"]),"build output target mismatch")
+        for kind,target in graph["targets"].items(): oci_export.validate_export(metadata[kind],target["exportBinding"],target["imageID"])
         require(set(scans) == {"source", "api", "web", "db"} and
-                set(tools) == {"java-tools", "media-tools", "postgres-tools", "web-tools"}
+                set(tools) == {"java-tools", "media-tools", "postgres-tools", "web-tools", scanner_identity.BUILD, scanner_identity.RUNTIME}
                 and bool(bases), "incomplete candidate coverage")
         expected = dict(scans) | dict(tools)
         for name, report in expected.items():

@@ -17,18 +17,19 @@ jobs:
         working-directory: Vocational-school-independent
     services:
       postgres:
-        image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+        image: ghcr.io/wangjinyangx/vocational-school-db@sha256:e9833e67b092a85ea58ea2d27accf30364ed931383757094497fd88e59f4a78e
         env:
-          POSTGRES_DB: voc_test
-          POSTGRES_USER: voc_test
-          POSTGRES_PASSWORD: synthetic-ci-database-only
+          POSTGRES_DB: vocschool
+          POSTGRES_USER: voc_admin
+          POSTGRES_PASSWORD: synthetic-ci-database-only-admin
+          VOC_APP_PASSWORD: synthetic-ci-database-only
         ports: ["19583:5432"]
         options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U voc_test -d voc_test"
+          --health-cmd "pg_isready -h 127.0.0.1 -U voc_app -d vocschool"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: jdbc:postgresql://127.0.0.1:19583/voc_test
-      DATABASE_USER: voc_test
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:19583/vocschool
+      DATABASE_USER: voc_app
       DATABASE_PASSWORD: synthetic-ci-database-only
       VOC_INTEGRATION_DATABASE: "true"
     steps:
@@ -42,7 +43,11 @@ jobs:
           python3 -B scripts/test_ci_verified_jdk.py
           python3 -B scripts/release/test_candidate.py
           python3 -B scripts/release/test_sealed_scan_reports.py
+          python3 -B scripts/release/test_seal_go_codeql.py
           python3 -B scripts/release/test_input_dispositions.py
+          python3 -B scripts/release/test_scanner_identity.py
+          python3 -B scripts/release/test_oci_export.py
+          python3 -B scripts/release/test_maven_stage_identity.py
           python3 -B scripts/release/test_promote.py
       - name: Match the web package and OCI labels to the Maven project version
         run: |
@@ -66,6 +71,10 @@ jobs:
                   raise SystemExit(f"{path} version differs from Maven {version}")
           print(f"Application version matched: {version}")
           PY
+      - name: Verify actual fixed PostgreSQL service role without superuser privileges
+        env:
+          FIXTURE_ID: ${{ job.services.postgres.id }}
+        run: sh scripts/ci-postgres-identity.sh
       - name: Verify exact official Temurin archive
         run: python3 scripts/ci-verified-jdk.py download
       - name: Install exact signed Temurin archive into private runner directory
@@ -101,8 +110,12 @@ jobs:
           echo "MEDIA_ROOT=$RUNNER_TEMP/voc-media" >> "$GITHUB_ENV"
       - name: Verify actual persistent workflows
         run: |
-          "$RUNNER_TEMP/maven/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" verify
+          "$RUNNER_TEMP/maven/bin/mvn" -X -B -ntp -C "-Dmaven.repo.local=$PWD/.local/m2" verify > "$RUNNER_TEMP/vocschool-maven-debug.log" 2>&1 || { grep -E '^\[(ERROR|WARNING)\]' "$RUNNER_TEMP/vocschool-maven-debug.log" | tail -60; exit 1; }
+          sh scripts/maven-classrealm.sh "$RUNNER_TEMP/vocschool-maven-debug.log" > "$RUNNER_TEMP/vocschool-maven-realm.txt"
+          rm "$RUNNER_TEMP/vocschool-maven-debug.log"
           python3 scripts/verify_results.py backend target/surefire-reports
+      - name: All actual Maven resolver and launcher inputs, classpath and public advisories
+        run: python3 -B scripts/release/maven_stage_identity.py --resolver .local/m2 --launcher "$RUNNER_TEMP/maven" --realm "$RUNNER_TEMP/vocschool-maven-realm.txt" --output "$RUNNER_TEMP/vocschool-maven-stage" --kind verify-persistent
       - name: Locked web build and registry audit
         run: |
           cd web
@@ -124,6 +137,21 @@ jobs:
           $expected=(Invoke-RestMethod "$url.sha1").Trim()
           if((Get-FileHash $file -Algorithm SHA1).Hash -ne $expected){throw 'Official checksum mismatch'}
           ./scripts/audit-dependencies.ps1 -QueryOSV
+      - name: Retain original public Maven build-input advisory evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maven-persistent-public-input-evidence
+          path: |
+            ${{ runner.temp }}/vocschool-maven-stage/maven-resolver-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-launcher-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-classrealm.txt
+            ${{ runner.temp }}/vocschool-maven-stage/maven-archive-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-module-advisories.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-stage-identity.json
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3
   browser:
     needs: persistent-and-security
     runs-on: ubuntu-24.04
@@ -133,24 +161,29 @@ jobs:
         working-directory: Vocational-school-independent
     services:
       postgres:
-        image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+        image: ghcr.io/wangjinyangx/vocational-school-db@sha256:e9833e67b092a85ea58ea2d27accf30364ed931383757094497fd88e59f4a78e
         env:
-          POSTGRES_DB: voc_browser
-          POSTGRES_USER: voc_browser
-          POSTGRES_PASSWORD: synthetic-browser-database-only
+          POSTGRES_DB: vocschool
+          POSTGRES_USER: voc_admin
+          POSTGRES_PASSWORD: synthetic-browser-database-only-admin
+          VOC_APP_PASSWORD: synthetic-browser-database-only
         ports: ["19583:5432"]
         options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U voc_browser -d voc_browser"
+          --health-cmd "pg_isready -h 127.0.0.1 -U voc_app -d vocschool"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATABASE_URL: jdbc:postgresql://127.0.0.1:19583/voc_browser
-      DATABASE_USER: voc_browser
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:19583/vocschool
+      DATABASE_USER: voc_app
       DATABASE_PASSWORD: synthetic-browser-database-only
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           path: Vocational-school-independent
           persist-credentials: false
+      - name: Verify actual fixed PostgreSQL service role without superuser privileges
+        env:
+          FIXTURE_ID: ${{ job.services.postgres.id }}
+        run: sh scripts/ci-postgres-identity.sh
       - name: Verify exact official Temurin archive
         run: python3 scripts/ci-verified-jdk.py download
       - name: Install exact signed Temurin archive into private runner directory
@@ -163,7 +196,10 @@ jobs:
       - name: Build separate candidate and browser fixture
         run: |
           bash scripts/ci-maven.sh
-          "$RUNNER_TEMP/maven/bin/mvn" -B -ntp "-Dmaven.repo.local=$PWD/.local/m2" -DskipTests package
+          "$RUNNER_TEMP/maven/bin/mvn" -X -B -ntp -C "-Dmaven.repo.local=$PWD/.local/m2" -DskipTests package > "$RUNNER_TEMP/vocschool-maven-debug.log" 2>&1 || { grep -E '^\[(ERROR|WARNING)\]' "$RUNNER_TEMP/vocschool-maven-debug.log" | tail -60; exit 1; }
+          sh scripts/maven-classrealm.sh "$RUNNER_TEMP/vocschool-maven-debug.log" > "$RUNNER_TEMP/vocschool-maven-realm.txt"
+          rm "$RUNNER_TEMP/vocschool-maven-debug.log"
+          python3 -B scripts/release/maven_stage_identity.py --resolver .local/m2 --launcher "$RUNNER_TEMP/maven" --realm "$RUNNER_TEMP/vocschool-maven-realm.txt" --output "$RUNNER_TEMP/vocschool-maven-stage" --kind verify-browser
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           cd web
@@ -172,3 +208,85 @@ jobs:
           node node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Actual three-role browser acceptance
         run: bash scripts/ci-browser.sh
+      - name: Retain original public Maven build-input advisory evidence only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maven-browser-public-input-evidence
+          path: |
+            ${{ runner.temp }}/vocschool-maven-stage/maven-resolver-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-launcher-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-classrealm.txt
+            ${{ runner.temp }}/vocschool-maven-stage/maven-archive-inventory.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-module-advisories.json
+            ${{ runner.temp }}/vocschool-maven-stage/maven-stage-identity.json
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3
+  # The actual maintenance-source compile must be green in the ordinary PR before merge.
+  # A merge whose Git tree, scanner recipe, architecture and locked inputs match that review
+  # reuses this source-review receipt. Main candidate still builds and scans both real targets.
+  scanner-maintenance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and verify the real pinned maintenance scanner source
+        run: python3 -B scripts/release/check_scanner_build.py
+      - name: Retain original public scanner module advisory responses only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scanner-public-module-advisories
+          path: |
+            ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-advisories.json
+            ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-roles.json
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3
+      - name: Retain actual public scanner compiler and test provenance
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scanner-public-module-provenance
+          path: ${{ runner.temp }}/vocschool-public-scanner-provenance/*
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3
+  # The additional Go source is not visible to GitHub Default Setup until it is on main.
+  # This PR-only official CLI analysis does not upload to or replace the four existing languages.
+  go-source-analysis:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare owner-controlled public recipient for Go source scan originals
+        env:
+          PR_SCAN_RECIPIENT_CERT_DER: ${{ vars.VOCSCHOOL_PR_SCAN_RECIPIENT_DER }}
+        run: python3 -B scripts/release/seal_go_codeql.py prepare
+      - name: Analyze the actual Go verifier with the runner's official CodeQL bundle
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/ci-go-codeql.sh
+      - name: Seal actual Go scan originals and diagnostics for the project owner
+        if: ${{ always() }}
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B scripts/release/seal_go_codeql.py seal
+      - name: Retain only authenticated-encrypted Go originals and minimal source identity receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: go-source-codeql-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/vocschool-go-codeql-proof/go-codeql-reports.cms
+            ${{ runner.temp }}/vocschool-go-codeql-proof/receipt-public.json
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3

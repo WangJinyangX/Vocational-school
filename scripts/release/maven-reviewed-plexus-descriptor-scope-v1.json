@@ -1,0 +1,2128 @@
+{
+  "actualPlexusClassRealmEntries": [
+    "plugin>org.apache.maven.plugins:maven-compiler-plugin:3.16.0|org.codehaus.plexus:plexus-utils:jar:4.0.3",
+    "plugin>org.apache.maven.plugins:maven-jar-plugin:3.5.1|org.codehaus.plexus:plexus-utils:jar:4.0.3",
+    "plugin>org.apache.maven.plugins:maven-resources-plugin:3.5.0|org.codehaus.plexus:plexus-utils:jar:3.6.1",
+    "plugin>org.springframework.boot:spring-boot-maven-plugin:4.2.1|org.codehaus.plexus:plexus-utils:jar:3.6.4"
+  ],
+  "advisoryAlias": "CVE-2025-67030",
+  "approvedPublicArchives": [
+    {
+      "bytes": 57559,
+      "coordinate": "org.codehaus.plexus:plexus-classworlds:2.12.2",
+      "inspectionSHA256": "1147e9447ab7fb4ff73e977f0076fc211fe8e3cc0d15c7e04178929fcad00d80",
+      "path": "boot/plexus-classworlds-2.12.2.jar",
+      "role": "launcher",
+      "sha256": "7aa884e2cd9f300693b151b19ed3197ad2ac1c4bc3f730929b372fda6e36bfa6"
+    },
+    {
+      "bytes": 4467,
+      "coordinate": "aopalliance:aopalliance:1.0",
+      "inspectionSHA256": "d5e10c5e91ac92d1bbbf455f39adc210db739cd95b68493213e8dffad191d038",
+      "path": "lib/aopalliance-1.0.jar",
+      "role": "launcher",
+      "sha256": "0addec670fedcd3f113c5c8091d783280d23f75e3acb841b61a9cdb079376a08"
+    },
+    {
+      "bytes": 131138,
+      "coordinate": "org.ow2.asm:asm:9.11.1",
+      "inspectionSHA256": "df766003643788f85714e3c86dd920ee6da1983042d8af72b56207c9121dcba3",
+      "path": "lib/asm-9.11.1.jar",
+      "role": "launcher",
+      "sha256": "ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c"
+    },
+    {
+      "bytes": 110167,
+      "coordinate": "commons-cli:commons-cli:1.11.0",
+      "inspectionSHA256": "f4af9946ca9f66d2fdd0870f6f4c8552d8d6e49ae6f1acafd3c93a2c375954fd",
+      "path": "lib/commons-cli-1.11.0.jar",
+      "role": "launcher",
+      "sha256": "8f7f8605d68e15bf32db61ec94eac6fdafc51b1bdbe1e0e0802b57d23f387792"
+    },
+    {
+      "bytes": 440773,
+      "coordinate": "commons-codec:commons-codec:1.23.0",
+      "inspectionSHA256": "504d93b90af00a922b963d3b0313c0a68ee389fd1c6e6e8ecaa3e52f137260a2",
+      "path": "lib/commons-codec-1.23.0.jar",
+      "role": "launcher",
+      "sha256": "47504a3ce71d73a1b0af07675546b8d8c5af87f82ef12b6381f9eb3c17dd5a5b"
+    },
+    {
+      "bytes": 75828,
+      "coordinate": "commons-logging:commons-logging:1.4.0",
+      "inspectionSHA256": "700051ba4e95b145e0ae135540494ae79ca4e6c4085138182db357731d470a2f",
+      "path": "lib/commons-logging-1.4.0.jar",
+      "role": "launcher",
+      "sha256": "d175dbd751dd782a63bde28c7a039520e971f25e84b79c19b8435edc3603e0dc"
+    },
+    {
+      "bytes": 20252,
+      "coordinate": "com.google.errorprone:error_prone_annotations:2.50.0",
+      "inspectionSHA256": "1f74ad5c00993e6d67f87e7ae03c5653f6400b721f81df9d549e365f03a80a91",
+      "path": "lib/error_prone_annotations-2.50.0.jar",
+      "role": "launcher",
+      "sha256": "4667724877f1d37a689202da191e23efa7657c62eef93ccdac406eccfe5cdd0a"
+    },
+    {
+      "bytes": 10763,
+      "coordinate": "com.google.guava:failureaccess:1.0.3",
+      "inspectionSHA256": "4eb334e16e7ec97edcd19888ebdcf5595ac5a82b7975158273b429c1d8ff502f",
+      "path": "lib/failureaccess-1.0.3.jar",
+      "role": "launcher",
+      "sha256": "cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb"
+    },
+    {
+      "bytes": 316396,
+      "coordinate": "com.google.code.gson:gson:2.15.0",
+      "inspectionSHA256": "b6cda16f138d0392995133d306c820f4471fa16e0bb0534705fd0b309439287e",
+      "path": "lib/gson-2.15.0.jar",
+      "role": "launcher",
+      "sha256": "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
+    },
+    {
+      "bytes": 3070217,
+      "coordinate": "com.google.guava:guava:33.8.0-jre",
+      "inspectionSHA256": "8d08c7a5d1bb72328d1ada648c63f6355ccd3cb8a01799fc6d15de337ddd201a",
+      "path": "lib/guava-33.8.0-jre.jar",
+      "role": "launcher",
+      "sha256": "97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161"
+    },
+    {
+      "bytes": 656919,
+      "coordinate": "com.google.inject:guice:5.1.0",
+      "inspectionSHA256": "d6512f8abe005154891e59438d1ce182b439adc8487dd3aeb6e70ebe0609c1b2",
+      "path": "lib/guice-5.1.0-classes.jar",
+      "role": "launcher",
+      "sha256": "142ad4475e19524d2fe3ac995b3f7cbc962fc726f2edb9dbdccc61feab9b2bf9"
+    },
+    {
+      "bytes": 785639,
+      "coordinate": "org.apache.httpcomponents:httpclient:4.5.14",
+      "inspectionSHA256": "be9253433f34a189ad72090b2e0fa248b3a9281b39f704b02c99efe1816e0223",
+      "path": "lib/httpclient-4.5.14.jar",
+      "role": "launcher",
+      "sha256": "c8bc7e1c51a6d4ce72f40d2ebbabf1c4b68bfe76e732104b04381b493478e9d6"
+    },
+    {
+      "bytes": 327891,
+      "coordinate": "org.apache.httpcomponents:httpcore:4.4.16",
+      "inspectionSHA256": "d8c0e3a8701095907f9275d9f801c86e2a8dc3f177116094b0cc6b7fb1125487",
+      "path": "lib/httpcore-4.4.16.jar",
+      "role": "launcher",
+      "sha256": "6c9b3dd142a09dc468e23ad39aad6f75a0f2b85125104469f026e52a474e464f"
+    },
+    {
+      "bytes": 25058,
+      "coordinate": "jakarta.annotation:jakarta.annotation-api:1.3.5",
+      "inspectionSHA256": "728dc6a26ad431c835c36f83e45e8e2e2cdce548b5ff1b48d3b9bb76e771932d",
+      "path": "lib/jakarta.annotation-api-1.3.5.jar",
+      "role": "launcher",
+      "sha256": "85fb03fc054cdf4efca8efd9b6712bbb418e1ab98241c4539c8585bbc23e1b8a"
+    },
+    {
+      "bytes": 2497,
+      "coordinate": "javax.inject:javax.inject:1",
+      "inspectionSHA256": "57f4fe78b054d1e0f6b9323012c3e5b84c4fabb5b511bfef0c413ca2ba8caad7",
+      "path": "lib/javax.inject-1.jar",
+      "role": "launcher",
+      "sha256": "91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff"
+    },
+    {
+      "bytes": 3064,
+      "coordinate": "org.jspecify:jspecify:1.0.1",
+      "inspectionSHA256": "0db77c87931fa49b04a40709ede61c852a259b6a39eebde201b4d98b3411b25f",
+      "path": "lib/jspecify-1.0.1.jar",
+      "role": "launcher",
+      "sha256": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66"
+    },
+    {
+      "bytes": 58888,
+      "coordinate": "org.apache.maven:maven-artifact:3.10.3",
+      "inspectionSHA256": "c0117d5511a411292e83518b2fca7c8c9ea49f32156b4e924651149fa88299a8",
+      "path": "lib/maven-artifact-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "e5044315a2f99866089144f7862d257480f01f167f6c428d6b75f4f369bc01f7"
+    },
+    {
+      "bytes": 14481,
+      "coordinate": "org.apache.maven:maven-builder-support:3.10.3",
+      "inspectionSHA256": "7698818cb31a12145ea1f25061361dae7dcf972f3938d9bf9fe3f0c27c9bbb77",
+      "path": "lib/maven-builder-support-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "32444a6d18ba51082aca43e59a98198b02b4d65d78d49d967a5bf6a968478dff"
+    },
+    {
+      "bytes": 268087,
+      "coordinate": "org.apache.maven:maven-compat:3.10.3",
+      "inspectionSHA256": "d5e143b6b3a35b1bee91212dd7efe102937ec9e272064deb765e1d0b19133d61",
+      "path": "lib/maven-compat-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "249261663ab6157e0907a9266ee8547a8af9343e32c585a4b1472aac0009ecf0"
+    },
+    {
+      "bytes": 769079,
+      "coordinate": "org.apache.maven:maven-core:3.10.3",
+      "inspectionSHA256": "c36059bb1a485fe8a3ef7e1d2108ae04e829d1bd2aebd3833627b47454f6de2d",
+      "path": "lib/maven-core-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "d1ef57a40d37094cc111f4ef6f9ed01ab9dedff5d07c6c397914114078a00500"
+    },
+    {
+      "bytes": 125534,
+      "coordinate": "org.apache.maven:maven-embedder:3.10.3",
+      "inspectionSHA256": "58a6c06b9b2cb606575b8dd2f5a22d0c15d50589eed7cdda0c1331fb72850e27",
+      "path": "lib/maven-embedder-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "78819d1544d079c28f9699421abdd99533131a852b2ef36cabb4564ba1d1ee7c"
+    },
+    {
+      "bytes": 31700,
+      "coordinate": "org.apache.maven:maven-jline:3.10.3",
+      "inspectionSHA256": "8206021126d8377f9b60ee6b86046a805724f7694f985e4ab76fb336aeaf351d",
+      "path": "lib/maven-jline-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "48dd6b989c95a3f1c87c5d7a8816abd0dd842549adb0976a7f8e5629216bfa9d"
+    },
+    {
+      "bytes": 218025,
+      "coordinate": "org.apache.maven:maven-model:3.10.3",
+      "inspectionSHA256": "167cffb48e5471734cf19a509a943c73de1f9a28d93dd47cf72c3a884a7a7049",
+      "path": "lib/maven-model-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "aa4c9c86469b754962e32b025f15fa5debe544123e162afdec77639401c99b38"
+    },
+    {
+      "bytes": 221965,
+      "coordinate": "org.apache.maven:maven-model-builder:3.10.3",
+      "inspectionSHA256": "bd604931e8a4125f7236dfd30f55b96f42f9851a9df09dfc0f301fb3209abe61",
+      "path": "lib/maven-model-builder-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "bedde5fe97be6613065ab62714bc1cd2175af48e416f6167d131b7afecfa8d69"
+    },
+    {
+      "bytes": 47742,
+      "coordinate": "org.apache.maven:maven-plugin-api:3.10.3",
+      "inspectionSHA256": "a9354841f2a38bfaa68b0f5dbb3da0d2735ff5ba5c0f3074e0c72908693e86ad",
+      "path": "lib/maven-plugin-api-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "e39f2d5ba75151f7c165c15ae2c2542893d9d28c9ea40577468adaac730fb98d"
+    },
+    {
+      "bytes": 28616,
+      "coordinate": "org.apache.maven:maven-repository-metadata:3.10.3",
+      "inspectionSHA256": "2897f6199ed08c0c884ae64348b45f630875e71ae02e6834e88841fe835c336c",
+      "path": "lib/maven-repository-metadata-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "7aada7ece98a409ae5b8b52bd50f5b8418014b356cd64ada8baeb110aefbb6bd"
+    },
+    {
+      "bytes": 191282,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-api:2.0.27",
+      "inspectionSHA256": "b4a15f517e770a77f102653eb7815f62a5174eaf7c371e375607c51298594ea4",
+      "path": "lib/maven-resolver-api-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "336cebe6c14baa755b656701681eaa34b501145212f504a5b71b5a4b480a67b9"
+    },
+    {
+      "bytes": 41878,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-connector-basic:2.0.27",
+      "inspectionSHA256": "5ce582fd58908008e37ef93f5bbd237eb4374fe4326c9c8fda1fd708decad6af",
+      "path": "lib/maven-resolver-connector-basic-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "c768094a7f54237646de7220334d6e6f9cb3d4d711b76ef3fc9b5b482134538e"
+    },
+    {
+      "bytes": 450066,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-impl:2.0.27",
+      "inspectionSHA256": "0867e3cf95941764e99c29e06c40840583b260e0297f0d0863c38dd74766afe0",
+      "path": "lib/maven-resolver-impl-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "11e879d1f305c0dcbe3231f49dda878991b5abbbc55d65d5fcf6bb1e82a15379"
+    },
+    {
+      "bytes": 45963,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-named-locks:2.0.27",
+      "inspectionSHA256": "20d0ded36ba6a0cf81277a18086779661b81d92e654caefe30e73244c253a377",
+      "path": "lib/maven-resolver-named-locks-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "81f2b4a0f3a17094020cb8ff4a57e59761539b77b8215c459cde543e3dabc62e"
+    },
+    {
+      "bytes": 111503,
+      "coordinate": "org.apache.maven:maven-resolver-provider:3.10.3",
+      "inspectionSHA256": "4d92709a8bd79a7c3454f18cf2f7cdc903ce7e4b7d1165d0b158c44841770146",
+      "path": "lib/maven-resolver-provider-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "eda37dd932ee9dca3c8c6ff2f233b844b0191609111821310ed6a5d89a04ad96"
+    },
+    {
+      "bytes": 89338,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-spi:2.0.27",
+      "inspectionSHA256": "d77fb9bad740393afa30f76a59affb7d3696ceaf3fac3f5457e45d3ec23da57b",
+      "path": "lib/maven-resolver-spi-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "3c99c26d631d3b1595e243543cb313968c2edffe7633ca4bf7d322de1203e22c"
+    },
+    {
+      "bytes": 64687,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-transport-apache:2.0.27",
+      "inspectionSHA256": "678cb5fb8dac53a43cce13713a799a1151f77bf7a8007f66d4b8dd96000fb1d6",
+      "path": "lib/maven-resolver-transport-apache-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "c65931a15c2495fd3b575615c177bec851d2c492febd1b128a0c73ec39501e29"
+    },
+    {
+      "bytes": 18645,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-transport-file:2.0.27",
+      "inspectionSHA256": "e3149e03fa062b14519b838f89cd7bfcc8c856fb81d465b50f43cfaacb49eb45",
+      "path": "lib/maven-resolver-transport-file-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "91b4eb3e8cda0b451ee2a3d840715e7d5377307bfa063edabe1418c9917e512c"
+    },
+    {
+      "bytes": 34435,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-transport-wagon:2.0.27",
+      "inspectionSHA256": "2310e9019404d9fdbe2f9515042ba37b63ca1335e70005dc6cb1993d8b27f9e3",
+      "path": "lib/maven-resolver-transport-wagon-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "05c78796c7cd89e238ec0b7dfb5bd6282810c9190d14e12456bdc996786ad102"
+    },
+    {
+      "bytes": 296344,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-util:2.0.27",
+      "inspectionSHA256": "691b9db95f0b14d6e2bb27f21e5ccbab4a8d61f966e689f8435f0d032182d679",
+      "path": "lib/maven-resolver-util-2.0.27.jar",
+      "role": "launcher",
+      "sha256": "132108fc95454967c93ed68630a23ece30d0f30539c3f37edef405662f2fe9dd"
+    },
+    {
+      "bytes": 45694,
+      "coordinate": "org.apache.maven:maven-settings:3.10.3",
+      "inspectionSHA256": "b5323c443e55615e40bf57e44a498cff719c9297b0e6e886536c50e3d951ac23",
+      "path": "lib/maven-settings-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "7b4e96b71cc4cd34e0e32ac094699910bc749be1ea2f2483bbd55810b9f79c69"
+    },
+    {
+      "bytes": 44948,
+      "coordinate": "org.apache.maven:maven-settings-builder:3.10.3",
+      "inspectionSHA256": "a5f0ff72ef393f03cf208babf3aecceca05625836f5121427efb5231c224fd0a",
+      "path": "lib/maven-settings-builder-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "32962eec3aef215cd7af2795d17440ae6afcf6234537d8e76faaa4346a76d94d"
+    },
+    {
+      "bytes": 23921,
+      "coordinate": "org.apache.maven:maven-slf4j-provider:3.10.3",
+      "inspectionSHA256": "adf5407877183e97637f4d3dc390a1c248a33458e68ca25e4f133788cd765de7",
+      "path": "lib/maven-slf4j-provider-3.10.3.jar",
+      "role": "launcher",
+      "sha256": "e751a06cf4c550c95e8ad901ea5e69596aa436127ec7c243d99df08bc112012a"
+    },
+    {
+      "bytes": 307559,
+      "coordinate": "org.eclipse.sisu:org.eclipse.sisu.inject:1.1.2",
+      "inspectionSHA256": "14bc98bbadf9792adb40bd40368617dfc9fc47e15e114f25e4672ebd4887692d",
+      "path": "lib/org.eclipse.sisu.inject-1.1.2.jar",
+      "role": "launcher",
+      "sha256": "6e1b54f45c95627d02808979a3357f6d937088739668feea552c825c6cbbe07f"
+    },
+    {
+      "bytes": 216493,
+      "coordinate": "org.eclipse.sisu:org.eclipse.sisu.plexus:1.1.2",
+      "inspectionSHA256": "0ead2eef64cbd3e3ad3fb9ca68bc9708597a6cb92652de7dd2b4368a2a709328",
+      "path": "lib/org.eclipse.sisu.plexus-1.1.2.jar",
+      "role": "launcher",
+      "sha256": "fc3753740258c74ef9ee26bb8b0b23215da03dc6d32d0c5f1a2d1fd40017e117"
+    },
+    {
+      "bytes": 13003,
+      "coordinate": "org.codehaus.plexus:plexus-cipher:2.0",
+      "inspectionSHA256": "bb89e707c1b2697417e250b2fa3f67df281ce1a8b4422b8e40b0aedf926930a3",
+      "path": "lib/plexus-cipher-2.0.jar",
+      "role": "launcher",
+      "sha256": "9a7f1b5c5a9effd61eadfd8731452a2f76a8e79111fac391ef75ea801bea203a"
+    },
+    {
+      "bytes": 4151,
+      "coordinate": "org.codehaus.plexus:plexus-component-annotations:2.2.0",
+      "inspectionSHA256": "81a290af212246a72345a65e133d4064edbaa126e6e71cd35619fe4c4b0ad466",
+      "path": "lib/plexus-component-annotations-2.2.0.jar",
+      "role": "launcher",
+      "sha256": "50edb93c73786e62822b4fe1336e22880fdf147191373cf5c911370e16748fcf"
+    },
+    {
+      "bytes": 87894,
+      "coordinate": "org.codehaus.plexus:plexus-interpolation:1.30.1",
+      "inspectionSHA256": "2fab835d22a2caab1a8bcbf99ce87379af74922eab8e17b57a404282da3fbacf",
+      "path": "lib/plexus-interpolation-1.30.1.jar",
+      "role": "launcher",
+      "sha256": "2eae20215d286bc263e13583c4235544ce306a501c93f2001e6fc6e33d8f78e9"
+    },
+    {
+      "bytes": 23604,
+      "coordinate": "org.codehaus.plexus:plexus-sec-dispatcher:2.0",
+      "inspectionSHA256": "24c3f3b0d0ebc4b663e075a6ee1330bdee020a46799dc799338620b4aa83eff8",
+      "path": "lib/plexus-sec-dispatcher-2.0.jar",
+      "role": "launcher",
+      "sha256": "873139960c4c780176dda580b003a2c4bf82188bdce5bb99234e224ef7acfceb"
+    },
+    {
+      "bytes": 273534,
+      "coordinate": "org.codehaus.plexus:plexus-utils:3.7.0",
+      "inspectionSHA256": "5bd15a5fb9f73ae16ffff691ea600b8cc85d863a7a82cee3e3908b2ba39a30f5",
+      "path": "lib/plexus-utils-3.7.0.jar",
+      "role": "launcher",
+      "sha256": "89f182529e4919ff6206481b42a6f36984ef8368c2c9fbb2f0b729d72cbe0c2b"
+    },
+    {
+      "bytes": 70255,
+      "coordinate": "org.slf4j:slf4j-api:2.0.20",
+      "inspectionSHA256": "f48aefa916fd2bf286934852646b31d8e5de59dbfa667b4070cc35f2e285096c",
+      "path": "lib/slf4j-api-2.0.20.jar",
+      "role": "launcher",
+      "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+    },
+    {
+      "bytes": 11350,
+      "coordinate": "org.apache.maven.wagon:wagon-file:3.5.3",
+      "inspectionSHA256": "c69e2273123e21a690fcd6efa415f0fe9a4fbd9ac0d12de577d20e01fafaf684",
+      "path": "lib/wagon-file-3.5.3.jar",
+      "role": "launcher",
+      "sha256": "afc9216fa97b78dad227b4a8d4d67b9897bf113a57f80598d62993841113e103"
+    },
+    {
+      "bytes": 9405,
+      "coordinate": "org.apache.maven.wagon:wagon-http:3.5.3",
+      "inspectionSHA256": "c69e2273123e21a690fcd6efa415f0fe9a4fbd9ac0d12de577d20e01fafaf684",
+      "path": "lib/wagon-http-3.5.3.jar",
+      "role": "launcher",
+      "sha256": "d2b6e48c9fcbe579e1858c622d14464011ff265fa6e28e794004a6882154a509"
+    },
+    {
+      "bytes": 40832,
+      "coordinate": "org.apache.maven.wagon:wagon-http-shared:3.5.3",
+      "inspectionSHA256": "a61967723343ae71c29a491eafc3c551884c485a060c2bb57b11baa254b1662b",
+      "path": "lib/wagon-http-shared-3.5.3.jar",
+      "role": "launcher",
+      "sha256": "8e7da766f55164fde8779aaaa125832506c2848cab4876b5305138873e28037f"
+    },
+    {
+      "bytes": 55101,
+      "coordinate": "org.apache.maven.wagon:wagon-provider-api:3.5.3",
+      "inspectionSHA256": "365affe87ba85777e5132685cacf3d95ca7dd02e0e01db0f7340790d00fa826d",
+      "path": "lib/wagon-provider-api-3.5.3.jar",
+      "role": "launcher",
+      "sha256": "5e72000338945ed3e96f8e4f578d1d0672e1af7e19c0e9014197ae5b31af3ef4"
+    },
+    {
+      "bytes": 311241,
+      "coordinate": "ch.qos.logback:logback-classic:1.6.8",
+      "inspectionSHA256": "c8667361f4791991a60535829387703b3012a93c3256d7a02a1c97264b24f5d1",
+      "path": "ch/qos/logback/logback-classic/1.6.8/logback-classic-1.6.8.jar",
+      "role": "resolver",
+      "sha256": "3fb623a3dd20bcc00790616165a0d53b40b3a7407d78e56d985ad3a7bd1d2ef0"
+    },
+    {
+      "bytes": 654301,
+      "coordinate": "ch.qos.logback:logback-core:1.6.8",
+      "inspectionSHA256": "fc707582abd743f440b8fea96457f9fa2cea536689ad7cc4bd0aaf71ea1fb9ed",
+      "path": "ch/qos/logback/logback-core/1.6.8/logback-core-1.6.8.jar",
+      "role": "resolver",
+      "sha256": "dc59a732c3fcb60b9a5df01c459a705fccf7dbe3b4858267265ffc72706685fa"
+    },
+    {
+      "bytes": 77322,
+      "coordinate": "com.fasterxml:classmate:1.8.0",
+      "inspectionSHA256": "15544e142ab3ef22d6537b9b14c1a4165981b198c53c866164bc881ff319e859",
+      "path": "com/fasterxml/classmate/1.8.0/classmate-1.8.0.jar",
+      "role": "resolver",
+      "sha256": "87356fc32fbb01f8cffd826281abe4f0677d9643c7e2912de11b11789a43aa62"
+    },
+    {
+      "bytes": 82104,
+      "coordinate": "com.fasterxml.jackson.core:jackson-annotations:2.21",
+      "inspectionSHA256": "967f5b1892e4f40ebf7e151139a685feec02d1cd4a539a2ac75829b6d216610b",
+      "path": "com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21.jar",
+      "role": "resolver",
+      "sha256": "53ca085f4a150f703f49e1aabd935bd03b43e1ea3d55d135438292af22cef56b"
+    },
+    {
+      "bytes": 1493312,
+      "coordinate": "com.github.javaparser:javaparser-core:3.28.2",
+      "inspectionSHA256": "1e447d0869908fc310e42d742675eedb8bbbebdbf3a03b2e2f912300fd53fffa",
+      "path": "com/github/javaparser/javaparser-core/3.28.2/javaparser-core-3.28.2.jar",
+      "role": "resolver",
+      "sha256": "b5499a3b1c40b16c0671fabe478c9aafeab38160c6fde74a6c13f42d86716ecd"
+    },
+    {
+      "bytes": 6461857,
+      "coordinate": "com.github.luben:zstd-jni:1.5.7-16",
+      "inspectionSHA256": "48ebf196ec35e5b425313c4f6b9065ebc750f67464b6bbdfd567a456a37f04c3",
+      "path": "com/github/luben/zstd-jni/1.5.7-16/zstd-jni-1.5.7-16.jar",
+      "role": "resolver",
+      "sha256": "d84360d39f57a40dc1e26ea2d4bb66da0cb88057ba117edae67431a719057edc"
+    },
+    {
+      "bytes": 19936,
+      "coordinate": "com.google.code.findbugs:jsr305:3.0.2",
+      "inspectionSHA256": "0429019cff74143c0e49706ebb0424e3a0a61fe3ffecd603858f43ef26655807",
+      "path": "com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar",
+      "role": "resolver",
+      "sha256": "766ad2a0783f2687962c8ad74ceecc38a28b9f72a2d085ee438b7813e928d0c7"
+    },
+    {
+      "bytes": 287913,
+      "coordinate": "com.jayway.jsonpath:json-path:3.0.0",
+      "inspectionSHA256": "04865ad295acbc7f7236a3a7c81455d315c139a29efa8073108ce8c5ff5e6b1f",
+      "path": "com/jayway/jsonpath/json-path/3.0.0/json-path-3.0.0.jar",
+      "role": "resolver",
+      "sha256": "e4e49440701674ace75af44a98840d9e13f53b34aab280446707661318405dc8"
+    },
+    {
+      "bytes": 18279,
+      "coordinate": "com.vaadin.external.google:android-json:0.0.20131108.vaadin1",
+      "inspectionSHA256": "e7dcd914d09269ee7c587f443773796a1c1196d4dd147deb59d9cdb52a2d2ea2",
+      "path": "com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar",
+      "role": "resolver",
+      "sha256": "dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79"
+    },
+    {
+      "bytes": 172996,
+      "coordinate": "com.zaxxer:HikariCP:7.1.0",
+      "inspectionSHA256": "b20bb4742deca224c9d10caf373fe0f5c1f5331a46ecf979b4651b691fabf0b5",
+      "path": "com/zaxxer/HikariCP/7.1.0/HikariCP-7.1.0.jar",
+      "role": "resolver",
+      "sha256": "2be45c641b841e81df87292e181f2c203500c5f0e9a1676f135927387f3cf40b"
+    },
+    {
+      "bytes": 374716,
+      "coordinate": "commons-codec:commons-codec:1.19.0",
+      "inspectionSHA256": "fe50d7fde2b668a1d1137698ac43ceb42ae5e79fe97420fc2a65b66cc6886e88",
+      "path": "commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar",
+      "role": "resolver",
+      "sha256": "5c3881e4f556855e9c532927ee0c9dfde94cc66760d5805c031a59887070af5f"
+    },
+    {
+      "bytes": 563971,
+      "coordinate": "commons-io:commons-io:2.20.0",
+      "inspectionSHA256": "886a0da81fc3808d01b4ac4d05e97f4a9cc9924ebed23e00ee90dd574357c0f2",
+      "path": "commons-io/commons-io/2.20.0/commons-io-2.20.0.jar",
+      "role": "resolver",
+      "sha256": "df90bba0fe3cb586b7f164e78fe8f8f4da3f2dd5c27fa645f888100ccc25dd72"
+    },
+    {
+      "bytes": 609182,
+      "coordinate": "commons-io:commons-io:2.22.0",
+      "inspectionSHA256": "20ebf840dd072f7c794a0b71fa3ce6c7b4e1ac4b849b3c3b4137bcd8ce29423d",
+      "path": "commons-io/commons-io/2.22.0/commons-io-2.22.0.jar",
+      "role": "resolver",
+      "sha256": "2b9a7b1f726fb86216dbd2c8321eabe0221dbd5b1be81c18e1cb53811b104758"
+    },
+    {
+      "bytes": 73737,
+      "coordinate": "commons-logging:commons-logging:1.3.5",
+      "inspectionSHA256": "74384aa23bcfb8cfe73d9beec612565bf27f163fecf31f3d92398614fcbe7733",
+      "path": "commons-logging/commons-logging/1.3.5/commons-logging-1.3.5.jar",
+      "role": "resolver",
+      "sha256": "6d7a744e4027649fbb50895df9497d109f98c766a637062fe8d2eabbb3140ba4"
+    },
+    {
+      "bytes": 75828,
+      "coordinate": "commons-logging:commons-logging:1.4.0",
+      "inspectionSHA256": "700051ba4e95b145e0ae135540494ae79ca4e6c4085138182db357731d470a2f",
+      "path": "commons-logging/commons-logging/1.4.0/commons-logging-1.4.0.jar",
+      "role": "resolver",
+      "sha256": "d175dbd751dd782a63bde28c7a039520e971f25e84b79c19b8435edc3603e0dc"
+    },
+    {
+      "bytes": 51342,
+      "coordinate": "io.micrometer:micrometer-commons:1.18.1",
+      "inspectionSHA256": "03cf840fae71fd22af5285646bfc3399e70a1fad77c730a8372cbc9bdd6ccf90",
+      "path": "io/micrometer/micrometer-commons/1.18.1/micrometer-commons-1.18.1.jar",
+      "role": "resolver",
+      "sha256": "d01cbe477254327d478c7b830240a25500d63a409893dd1c6b080c012b1160c5"
+    },
+    {
+      "bytes": 84297,
+      "coordinate": "io.micrometer:micrometer-observation:1.18.1",
+      "inspectionSHA256": "2c34faeebbe3dbff7f5075745d3cfbcf0c0c008ffa25edbc4b6a0b0d10dc9944",
+      "path": "io/micrometer/micrometer-observation/1.18.1/micrometer-observation-1.18.1.jar",
+      "role": "resolver",
+      "sha256": "cbb7900c87820e8d86908b88b2e9132cd3ab72c4d5fa64454c226912683563d5"
+    },
+    {
+      "bytes": 67380,
+      "coordinate": "jakarta.activation:jakarta.activation-api:2.1.4",
+      "inspectionSHA256": "b803be59e32adc25771752b39c2a0d4edb1195ad1965e3955aa8da0b9dfaf87e",
+      "path": "jakarta/activation/jakarta.activation-api/2.1.4/jakarta.activation-api-2.1.4.jar",
+      "role": "resolver",
+      "sha256": "c9db52100ce6c8aac95cc39075f95720d2e561b11f8051b81c121ad4effd7004"
+    },
+    {
+      "bytes": 26378,
+      "coordinate": "jakarta.annotation:jakarta.annotation-api:3.0.0",
+      "inspectionSHA256": "8b277c961641b1c6e3a50b35396a1578c11e66a89495445086ae90b21eda7055",
+      "path": "jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar",
+      "role": "resolver",
+      "sha256": "b01f55552284cfb149411e64eabca75e942d26d2e1786b32914250e4330afaa2"
+    },
+    {
+      "bytes": 106136,
+      "coordinate": "jakarta.validation:jakarta.validation-api:3.1.1",
+      "inspectionSHA256": "f11b494ac60a5ee2362cb42f94719901680ead530075fb4b9615a29d5f1d5657",
+      "path": "jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar",
+      "role": "resolver",
+      "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+    },
+    {
+      "bytes": 131219,
+      "coordinate": "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5",
+      "inspectionSHA256": "944d5546c7b2507433f7c965275265e595ec9dab2c60861c7200f6f0b81303cd",
+      "path": "jakarta/xml/bind/jakarta.xml.bind-api/4.0.5/jakarta.xml.bind-api-4.0.5.jar",
+      "role": "resolver",
+      "sha256": "5e489b6c874c4119e003ff1403db523ee3a8959ec499f3de29e77245efccf216"
+    },
+    {
+      "bytes": 2497,
+      "coordinate": "javax.inject:javax.inject:1",
+      "inspectionSHA256": "57f4fe78b054d1e0f6b9323012c3e5b84c4fabb5b511bfef0c413ca2ba8caad7",
+      "path": "javax/inject/javax.inject/1/javax.inject-1.jar",
+      "role": "resolver",
+      "sha256": "91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff"
+    },
+    {
+      "bytes": 291380,
+      "coordinate": "net.bytebuddy:byte-buddy-agent:1.18.17",
+      "inspectionSHA256": "3ebaf5989639c4c718c7a91c277ee79b861d955d49e9c1938e269dd5f37b9541",
+      "path": "net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar",
+      "role": "resolver",
+      "sha256": "4d72f491b272f461d9476018aada019fa366ddb07a6feece9340bb5b5ab64bdd"
+    },
+    {
+      "bytes": 4663772,
+      "coordinate": "net.bytebuddy:byte-buddy:1.18.17",
+      "inspectionSHA256": "a92339de0aa5745e8557c5f4a4814cb7d76f4ec81d6ee8923e4642b33b276917",
+      "path": "net/bytebuddy/byte-buddy/1.18.17/byte-buddy-1.18.17.jar",
+      "role": "resolver",
+      "sha256": "bb78cc9d290d13e27e86fe89fb171521516a33c9822a528c0f151bece5790276"
+    },
+    {
+      "bytes": 1378617,
+      "coordinate": "net.java.dev.jna:jna-platform:5.17.0",
+      "inspectionSHA256": "ce2c2f195b989856a8c18bae3f93b4d9145588a9ad099520b9a2a94640030bc2",
+      "path": "net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar",
+      "role": "resolver",
+      "sha256": "b7e3d46c87bad2eb409b0e704916bcd81206168e357312dfddd0e253679cd9e0"
+    },
+    {
+      "bytes": 2002589,
+      "coordinate": "net.java.dev.jna:jna:5.17.0",
+      "inspectionSHA256": "2b228a089101da4ae38f9acfe18790caf8b92865a55471f54b147f9ceeb110fc",
+      "path": "net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar",
+      "role": "resolver",
+      "sha256": "b3a9408e7c51e08ef0e3bfcc08f443f6ec0f6191ba8cd7c18d53d2b22e5bdbc0"
+    },
+    {
+      "bytes": 30254,
+      "coordinate": "net.minidev:accessors-smart:2.6.1",
+      "inspectionSHA256": "6a5332d86cc91af6c818bb3d91a208832d632fbf04371c8904708950d1b1eb27",
+      "path": "net/minidev/accessors-smart/2.6.1/accessors-smart-2.6.1.jar",
+      "role": "resolver",
+      "sha256": "05d0bbc1ca20163b8ed60a45596d95ed526a71732c47e5cc58e6454d6a5c9694"
+    },
+    {
+      "bytes": 123245,
+      "coordinate": "net.minidev:json-smart:2.6.1",
+      "inspectionSHA256": "3668b79bf7741b04480f9b800c34d1a733bdf5bb21d76fca913968fec816ad9e",
+      "path": "net/minidev/json-smart/2.6.1/json-smart-2.6.1.jar",
+      "role": "resolver",
+      "sha256": "30f83e94e2ed0fe0e090b5d00fcae8bc0c95aa6883d3b9601ea67fc51418237e"
+    },
+    {
+      "bytes": 337904,
+      "coordinate": "org.antlr:antlr4-runtime:4.7.2",
+      "inspectionSHA256": "d0ee095ad38d59b6d6d82e6f0b3bd006330126f6888ef2bb34f71655a2103e9d",
+      "path": "org/antlr/antlr4-runtime/4.7.2/antlr4-runtime-4.7.2.jar",
+      "role": "resolver",
+      "sha256": "4c518b87d4bdff8b44cd8cbc1af816e944b62a3fe5b80b781501cf1f4759bbc4"
+    },
+    {
+      "bytes": 1117221,
+      "coordinate": "org.apache.commons:commons-compress:1.28.0",
+      "inspectionSHA256": "dc707ff64fd8cd65ed1e087e3c582cd08e975942c6fd229bd1de2e4f83a76da4",
+      "path": "org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar",
+      "role": "resolver",
+      "sha256": "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"
+    },
+    {
+      "bytes": 702952,
+      "coordinate": "org.apache.commons:commons-lang3:3.18.0",
+      "inspectionSHA256": "b6aa67306f7d03622a9fcb4fe03535655271b9d543b8cb9ea7a94d4402e63f3b",
+      "path": "org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar",
+      "role": "resolver",
+      "sha256": "4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720"
+    },
+    {
+      "bytes": 749083,
+      "coordinate": "org.apache.commons:commons-lang3:3.21.0",
+      "inspectionSHA256": "9b837d1acfeacb4085ecabe23c1a6a842b31833912d531a472c173a788788d40",
+      "path": "org/apache/commons/commons-lang3/3.21.0/commons-lang3-3.21.0.jar",
+      "role": "resolver",
+      "sha256": "a2af247ec4db6eb8947e18e23e0433e4871a7c5d0a40e1f92e46ede54ae1defe"
+    },
+    {
+      "bytes": 1059031,
+      "coordinate": "org.apache.httpcomponents.client5:httpclient5:5.6.5",
+      "inspectionSHA256": "4900344d6ac2b440bb62e9cae1446717d49cafbb6c92caca5f4a3c65ec29c1aa",
+      "path": "org/apache/httpcomponents/client5/httpclient5/5.6.5/httpclient5-5.6.5.jar",
+      "role": "resolver",
+      "sha256": "a10b555f7c85a720d1011a086d679d854b155816cde91a40198cc98c2b0867e8"
+    },
+    {
+      "bytes": 263674,
+      "coordinate": "org.apache.httpcomponents.core5:httpcore5-h2:5.4.4",
+      "inspectionSHA256": "0bb25d4f319d575ab190c78485d4064ff2a8e47281041c60a4529534761bc081",
+      "path": "org/apache/httpcomponents/core5/httpcore5-h2/5.4.4/httpcore5-h2-5.4.4.jar",
+      "role": "resolver",
+      "sha256": "9a61441889f9b222ce99581977cc549b4dfca7ac9d2841582c1e57a31fa65b48"
+    },
+    {
+      "bytes": 955270,
+      "coordinate": "org.apache.httpcomponents.core5:httpcore5:5.4.4",
+      "inspectionSHA256": "440dd0368086097e626721ee694e3e113c9cf34bd6010a167833bce6c69401cf",
+      "path": "org/apache/httpcomponents/core5/httpcore5/5.4.4/httpcore5-5.4.4.jar",
+      "role": "resolver",
+      "sha256": "b08e3c3a440fec2029e89980134c7c787dd6796454641ad1eafb81478d7e8b0b"
+    },
+    {
+      "bytes": 351428,
+      "coordinate": "org.apache.logging.log4j:log4j-api:2.26.1",
+      "inspectionSHA256": "bdaa4a448801711f125843db3746081e194ecafd57ef4b9cf9d16c313d7d4776",
+      "path": "org/apache/logging/log4j/log4j-api/2.26.1/log4j-api-2.26.1.jar",
+      "role": "resolver",
+      "sha256": "f1810a4704ccce019d02bba029dc02a4f2ac0c997f647b465e7d409c1927f822"
+    },
+    {
+      "bytes": 24196,
+      "coordinate": "org.apache.logging.log4j:log4j-to-slf4j:2.26.1",
+      "inspectionSHA256": "b33421e68684b2c2574474fbf72cee0618a7503c58ade5da7df84a4f253d4e1d",
+      "path": "org/apache/logging/log4j/log4j-to-slf4j/2.26.1/log4j-to-slf4j-2.26.1.jar",
+      "role": "resolver",
+      "sha256": "6b10bc838a3c773b3fd02979c7ef4e7a443371fa89bda4415d89099bbee224df"
+    },
+    {
+      "bytes": 29301,
+      "coordinate": "org.apache.maven:maven-archiver:3.7.0",
+      "inspectionSHA256": "075da6225a159b4eb4044a1ca6e2d56d01b6a6b45faddb3ab6a4ef2a0cf9a2ca",
+      "path": "org/apache/maven/maven-archiver/3.7.0/maven-archiver-3.7.0.jar",
+      "role": "resolver",
+      "sha256": "2cad9f35bfeecde81ba89a2db6177c1393017d6750bcfc66ca871704eb4d3456"
+    },
+    {
+      "bytes": 98401,
+      "coordinate": "org.apache.maven.plugins:maven-compiler-plugin:3.16.0",
+      "inspectionSHA256": "ce26a94ffcf4a19ab4288557a02d57bd8f58e5b2c2190869286cb918b832f53a",
+      "path": "org/apache/maven/plugins/maven-compiler-plugin/3.16.0/maven-compiler-plugin-3.16.0.jar",
+      "role": "resolver",
+      "sha256": "f2a6a4668dd833cfe559dd345929196e7b61ed13f6c03f8e087ffba3d85be807"
+    },
+    {
+      "bytes": 35024,
+      "coordinate": "org.apache.maven.plugins:maven-jar-plugin:3.5.1",
+      "inspectionSHA256": "ee4f22ad8b9ca502620d12b31aa8c9b09ca71145bca3cac61a06d21fcfce17b4",
+      "path": "org/apache/maven/plugins/maven-jar-plugin/3.5.1/maven-jar-plugin-3.5.1.jar",
+      "role": "resolver",
+      "sha256": "c83db6059be3fec9a4a68a0e226caefaa944663008617c697e087444415181d5"
+    },
+    {
+      "bytes": 32121,
+      "coordinate": "org.apache.maven.plugins:maven-resources-plugin:3.5.0",
+      "inspectionSHA256": "26682f4066747d4efc01302a58cb92a76a1c5075437179c38022c0f225c06b45",
+      "path": "org/apache/maven/plugins/maven-resources-plugin/3.5.0/maven-resources-plugin-3.5.0.jar",
+      "role": "resolver",
+      "sha256": "2c923c63a197565a3e78f2b16d762d0f49bb83250dd2b1e6286704ea0f447060"
+    },
+    {
+      "bytes": 149925,
+      "coordinate": "org.apache.maven.plugins:maven-shade-plugin:3.6.2",
+      "inspectionSHA256": "c285493ac9e32bb8a142925a995a7a576341fc4d4190b4ba968b1c6c1797f270",
+      "path": "org/apache/maven/plugins/maven-shade-plugin/3.6.2/maven-shade-plugin-3.6.2.jar",
+      "role": "resolver",
+      "sha256": "185c3e9b816f3fc6c4fd2f3bf17e550b196f9115e3b4c993db16ba4e1d1e6f49"
+    },
+    {
+      "bytes": 49366,
+      "coordinate": "org.apache.maven.plugins:maven-surefire-plugin:3.6.1",
+      "inspectionSHA256": "47e75ad69b5be6f91d601c54d9f4d00a1d18db283c8b9cae968d128019771099",
+      "path": "org/apache/maven/plugins/maven-surefire-plugin/3.6.1/maven-surefire-plugin-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "a67d0fee7dd2db3cf5678a6fa8bdcd8faa4c4454c2ce4a69c327e92b5a653015"
+    },
+    {
+      "bytes": 148983,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-api:1.4.1",
+      "inspectionSHA256": "b59a902134a48c6c5cd2d9fd7bb8c6b3f0134e8ce4cd8092acd32932dbf912ea",
+      "path": "org/apache/maven/resolver/maven-resolver-api/1.4.1/maven-resolver-api-1.4.1.jar",
+      "role": "resolver",
+      "sha256": "33dc67306cc95da14e5444e8b494d967924abf1d01bae1894676164cbd3f6112"
+    },
+    {
+      "bytes": 189112,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-api:2.0.24",
+      "inspectionSHA256": "80459abcc6a33c4afd05dba168fe8b725ec63de176922aa6be6111a6ff2e5e2c",
+      "path": "org/apache/maven/resolver/maven-resolver-api/2.0.24/maven-resolver-api-2.0.24.jar",
+      "role": "resolver",
+      "sha256": "1ec0c3370158fd631dc3dcfc8b8f24041e6081f34f329dab1b8fe75c1007ca33"
+    },
+    {
+      "bytes": 167529,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-util:1.4.1",
+      "inspectionSHA256": "bc5b4bf966f0e0f9d7197add80cc4de9c58efca9bb2e9d6bc70776b4e888d0cb",
+      "path": "org/apache/maven/resolver/maven-resolver-util/1.4.1/maven-resolver-util-1.4.1.jar",
+      "role": "resolver",
+      "sha256": "6b2184872fa7cc2ef5a90481b56af9711c15b371e69ab52f0f31bf24e910dd82"
+    },
+    {
+      "bytes": 286900,
+      "coordinate": "org.apache.maven.resolver:maven-resolver-util:2.0.24",
+      "inspectionSHA256": "e2f6095a21d38052942521744ce097e20d6c6ea20c02d0d1c764abb504564325",
+      "path": "org/apache/maven/resolver/maven-resolver-util/2.0.24/maven-resolver-util-2.0.24.jar",
+      "role": "resolver",
+      "sha256": "3fb490e1799f18aa22a05babdc57a74a3a1020c924890865a4cab7a7a34cd286"
+    },
+    {
+      "bytes": 25912,
+      "coordinate": "org.apache.maven.shared:file-management:3.2.0",
+      "inspectionSHA256": "0ed9ca52fb34bc6eb8674ee68aea21eb1435461c39aa41c2d7f70374bdc5ced7",
+      "path": "org/apache/maven/shared/file-management/3.2.0/file-management-3.2.0.jar",
+      "role": "resolver",
+      "sha256": "32ac469785dd1547ac71437e4c3916c4a56a3d69303cb08d789ecdd0bfd1d6de"
+    },
+    {
+      "bytes": 58459,
+      "coordinate": "org.apache.maven.shared:maven-common-artifact-filters:3.4.0",
+      "inspectionSHA256": "b46f70f2a28e6e58c532a5add9a90427cad6bb4f8c4a1fbdd03c92f26980cc0a",
+      "path": "org/apache/maven/shared/maven-common-artifact-filters/3.4.0/maven-common-artifact-filters-3.4.0.jar",
+      "role": "resolver",
+      "sha256": "931a77aa9dad6c91f10fcfafa70adc7608c004576b4924c74ecbffb27568a880"
+    },
+    {
+      "bytes": 60963,
+      "coordinate": "org.apache.maven.shared:maven-filtering:3.5.1",
+      "inspectionSHA256": "678cb5fb8dac53a43cce13713a799a1151f77bf7a8007f66d4b8dd96000fb1d6",
+      "path": "org/apache/maven/shared/maven-filtering/3.5.1/maven-filtering-3.5.1.jar",
+      "role": "resolver",
+      "sha256": "3320e4e99c858c71920b45c577521fdbe43b3a8b3149d9da5bcddb33fcbb6036"
+    },
+    {
+      "bytes": 13538,
+      "coordinate": "org.apache.maven.shared:maven-shared-incremental:1.1",
+      "inspectionSHA256": "add5b347276b6bee67dd900e86f71fad8d453d20ead401d20ac2342733eea0f5",
+      "path": "org/apache/maven/shared/maven-shared-incremental/1.1/maven-shared-incremental-1.1.jar",
+      "role": "resolver",
+      "sha256": "61988e54486a5dc38f06c70fdae5b108556c63bd433697b9f4305fcdb30fa40e"
+    },
+    {
+      "bytes": 149712,
+      "coordinate": "org.apache.maven.shared:maven-shared-utils:3.5.0",
+      "inspectionSHA256": "3359e84ba5121cd92571b1cae97138c5bd5d8d13067854d7d7188680204fdca9",
+      "path": "org/apache/maven/shared/maven-shared-utils/3.5.0/maven-shared-utils-3.5.0.jar",
+      "role": "resolver",
+      "sha256": "d7beec59f8fbf6e49f88b954c9bda16e15d2a84fb8c93a313fafbc2dd2c7f18a"
+    },
+    {
+      "bytes": 15644,
+      "coordinate": "org.apache.maven.surefire:common-java5:3.6.1",
+      "inspectionSHA256": "ff0fabdbb1e3185c67a725452351c4580237b7a8616468bcfa57231d7889c801",
+      "path": "org/apache/maven/surefire/common-java5/3.6.1/common-java5-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "40a6bdfd6e9243c77aaf4119c242b04c7dc72c4886272700a4bc9abcd38df9d9"
+    },
+    {
+      "bytes": 335490,
+      "coordinate": "org.apache.maven.surefire:maven-surefire-common:3.6.1",
+      "inspectionSHA256": "78de16078e2d55fa23bf9e271269ecf86825df9ba49964327ca194672be3f988",
+      "path": "org/apache/maven/surefire/maven-surefire-common/3.6.1/maven-surefire-common-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "c71d5496fa762827db549389422c26bb27d44bb9fef790a51935caaf50350552"
+    },
+    {
+      "bytes": 177690,
+      "coordinate": "org.apache.maven.surefire:surefire-api:3.6.1",
+      "inspectionSHA256": "1dcf3ec5a72e514546f5be027bb3216a9cb58c10e32277ade807b47bb774a88a",
+      "path": "org/apache/maven/surefire/surefire-api/3.6.1/surefire-api-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "de84c80cedda049456cea40dd8bdc2027be13b51187c64a5718c741e7e7fb78c"
+    },
+    {
+      "bytes": 121987,
+      "coordinate": "org.apache.maven.surefire:surefire-booter:3.6.1",
+      "inspectionSHA256": "8f32c9122aa292af4c6dc50ddcbcbdfe6b62c42ab72ac5fafe8bedb9ee8e1fe0",
+      "path": "org/apache/maven/surefire/surefire-booter/3.6.1/surefire-booter-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "7acdda087826580c5a5cb0fcbdbd3e6163298feb3235acc553119c0f11623b47"
+    },
+    {
+      "bytes": 26867,
+      "coordinate": "org.apache.maven.surefire:surefire-extensions-api:3.6.1",
+      "inspectionSHA256": "4a34e8eda900c2322d1d3dd60984cd0c279b62e72b26fad4ed824d65de7533fe",
+      "path": "org/apache/maven/surefire/surefire-extensions-api/3.6.1/surefire-extensions-api-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "619e0a465e7506c019c5d1627d4629b495c7a171004a778fd9baf3297e8df11e"
+    },
+    {
+      "bytes": 8267,
+      "coordinate": "org.apache.maven.surefire:surefire-extensions-spi:3.6.1",
+      "inspectionSHA256": "b5aed32158980011c567d4706408f15a553c5242b14785074e38a94dd26ab137",
+      "path": "org/apache/maven/surefire/surefire-extensions-spi/3.6.1/surefire-extensions-spi-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "99ec0c43fd9f644d618d34c44bb8ec98c43a035448a80d623c0205b89d593b3a"
+    },
+    {
+      "bytes": 61924,
+      "coordinate": "org.apache.maven.surefire:surefire-junit-platform:3.6.1",
+      "inspectionSHA256": "00a577ef0d1f4aa0e58bcc1049bda257277b3121659d0d76a5838edd58f66ca8",
+      "path": "org/apache/maven/surefire/surefire-junit-platform/3.6.1/surefire-junit-platform-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "0bcc42a6b4bf8615fcefacc99ceed15a2b46aeb43cb53e2a828465cd6ab33921"
+    },
+    {
+      "bytes": 13385,
+      "coordinate": "org.apache.maven.surefire:surefire-logger-api:3.6.1",
+      "inspectionSHA256": "0577c51217d537516eb77ab3e73cf4ef319725bfe8134fa074b9df2bbe1cb6d5",
+      "path": "org/apache/maven/surefire/surefire-logger-api/3.6.1/surefire-logger-api-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "8b785827526c78367dc3554b86f7520b1a432808f70eb3d84b1a5fc13a8449fa"
+    },
+    {
+      "bytes": 3027298,
+      "coordinate": "org.apache.maven.surefire:surefire-shared-utils:3.6.1",
+      "inspectionSHA256": "ba9ba4e558e248ea8ced00b9952b626c4713997ef46fac1d1f7aa6c4b166a0f9",
+      "path": "org/apache/maven/surefire/surefire-shared-utils/3.6.1/surefire-shared-utils-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "a6c12347651a68928a9153cd328410c0efbd4b76ea6b1963cf8004716ee3fecc"
+    },
+    {
+      "bytes": 3726531,
+      "coordinate": "org.apache.tomcat.embed:tomcat-embed-core:11.0.30",
+      "inspectionSHA256": "f874acda5521525b7ae10cac35132976593df03218fea9aecefaa421488d4292",
+      "path": "org/apache/tomcat/embed/tomcat-embed-core/11.0.30/tomcat-embed-core-11.0.30.jar",
+      "role": "resolver",
+      "sha256": "0743278a16033d44e83f70dd26f5a7cfad2d8d7f6068c76cfc3201c89a1323a9"
+    },
+    {
+      "bytes": 276407,
+      "coordinate": "org.apache.tomcat.embed:tomcat-embed-el:11.0.30",
+      "inspectionSHA256": "a0bdef036facde46e02894d8cd516a41100ead65b2073c17ae60583ed3f5750b",
+      "path": "org/apache/tomcat/embed/tomcat-embed-el/11.0.30/tomcat-embed-el-11.0.30.jar",
+      "role": "resolver",
+      "sha256": "86efcb8abd3a2aba0abafc8cf970fe83a4cbaa74ea81d80e5a55b32a38046396"
+    },
+    {
+      "bytes": 297402,
+      "coordinate": "org.apache.tomcat.embed:tomcat-embed-websocket:11.0.30",
+      "inspectionSHA256": "ee6c2e2622ef3be2240e4acf2ba4908935e8b124b7df05bf13ea15c12b58b438",
+      "path": "org/apache/tomcat/embed/tomcat-embed-websocket/11.0.30/tomcat-embed-websocket-11.0.30.jar",
+      "role": "resolver",
+      "sha256": "0c3ec8f4da2fb0235c9d95b2043f08e6966233cb1bc93264fe58a685e37ef0e9"
+    },
+    {
+      "bytes": 6806,
+      "coordinate": "org.apiguardian:apiguardian-api:1.1.2",
+      "inspectionSHA256": "96c978aec1f7e528f6ff9a644d94b5120d34ac0fe871c7f262ba15c265af53b5",
+      "path": "org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar",
+      "role": "resolver",
+      "sha256": "b509448ac506d607319f182537f0b35d71007582ec741832a1f111e5b5b70b38"
+    },
+    {
+      "bytes": 1399383,
+      "coordinate": "org.assertj:assertj-core:3.27.7",
+      "inspectionSHA256": "79bf9dc8be4b234490eb947d561b8caf5d19ab2ce86c3ad9eef808f6a311b18e",
+      "path": "org/assertj/assertj-core/3.27.7/assertj-core-3.27.7.jar",
+      "role": "resolver",
+      "sha256": "c4a445426c3c2861666863b842cc4ec7bbb1c4226fefd370b6d2fe83d6c4ff0f"
+    },
+    {
+      "bytes": 97552,
+      "coordinate": "org.awaitility:awaitility:4.3.0",
+      "inspectionSHA256": "af53eb7412e4c8cccfd89aff8e13951dd5576fe6a08fe5e80285b7c9b7672a08",
+      "path": "org/awaitility/awaitility/4.3.0/awaitility-4.3.0.jar",
+      "role": "resolver",
+      "sha256": "ee58568ea5945dcf988551501655183dc184e23e45a8e013fdfd9036194e6f7b"
+    },
+    {
+      "bytes": 241885,
+      "coordinate": "org.checkerframework:checker-qual:3.55.1",
+      "inspectionSHA256": "fe1f7d11f1fc9c12b8c7110c559a5bdcbe40e0656d06d572cb59301c627cc59b",
+      "path": "org/checkerframework/checker-qual/3.55.1/checker-qual-3.55.1.jar",
+      "role": "resolver",
+      "sha256": "857658c8bdcbff794949a8d9922f88d63ee3751c203c7cd7d21ea97f9e745288"
+    },
+    {
+      "bytes": 287409,
+      "coordinate": "org.codehaus.plexus:plexus-archiver:4.16.1",
+      "inspectionSHA256": "335f834e7bb0086f1d4b7b1f06f1bdae58f40cf1dfe1c84c97be4bdd5fe608cd",
+      "path": "org/codehaus/plexus/plexus-archiver/4.16.1/plexus-archiver-4.16.1.jar",
+      "role": "resolver",
+      "sha256": "0a364a5b219ebc20220ddfbcc883374c915728da9a0894173193ce471d309640"
+    },
+    {
+      "bytes": 6585,
+      "coordinate": "org.codehaus.plexus:plexus-build-api:1.2.0",
+      "inspectionSHA256": "513099f0e78fe97e19e3862d1ad0cc5fd8eedc9a7413a41253fdc2c5da6ce248",
+      "path": "org/codehaus/plexus/plexus-build-api/1.2.0/plexus-build-api-1.2.0.jar",
+      "role": "resolver",
+      "sha256": "570ae55a95e1887c3004882d30dc4e9035d2a46ba8d58b991de04175f141d88f"
+    },
+    {
+      "bytes": 29218,
+      "coordinate": "org.codehaus.plexus:plexus-compiler-api:2.17.0",
+      "inspectionSHA256": "ab7a648b20dbe26683c263bb4c6ec24840dc3fa577f1a36bdcb4e46536ae6e4c",
+      "path": "org/codehaus/plexus/plexus-compiler-api/2.17.0/plexus-compiler-api-2.17.0.jar",
+      "role": "resolver",
+      "sha256": "b748c05658b1fed1ceb73f527a05983593572e351d90b411f780ed1fa05b4afa"
+    },
+    {
+      "bytes": 30735,
+      "coordinate": "org.codehaus.plexus:plexus-compiler-javac:2.17.0",
+      "inspectionSHA256": "c260ab5d5c3a9a457fd90a7586de45ac0c4d411c37936e906a3bbe008a4e3ff3",
+      "path": "org/codehaus/plexus/plexus-compiler-javac/2.17.0/plexus-compiler-javac-2.17.0.jar",
+      "role": "resolver",
+      "sha256": "b183ab7658582be5b77105a96b69a57643fa0098d30217b9bb19967881f61de4"
+    },
+    {
+      "bytes": 5398,
+      "coordinate": "org.codehaus.plexus:plexus-compiler-manager:2.17.0",
+      "inspectionSHA256": "2c45f6ba4cd3b470ffcab09fd73844f7eecfea7370af97558bee4a59b6af9618",
+      "path": "org/codehaus/plexus/plexus-compiler-manager/2.17.0/plexus-compiler-manager-2.17.0.jar",
+      "role": "resolver",
+      "sha256": "0f18f85a552c6d3f702867938985d75ec32632209384fe8d76edf8014cedf2c2"
+    },
+    {
+      "bytes": 88118,
+      "coordinate": "org.codehaus.plexus:plexus-interpolation:1.29",
+      "inspectionSHA256": "2fab835d22a2caab1a8bcbf99ce87379af74922eab8e17b57a404282da3fbacf",
+      "path": "org/codehaus/plexus/plexus-interpolation/1.29/plexus-interpolation-1.29.jar",
+      "role": "resolver",
+      "sha256": "088d444dbcedfb384630d8686697ece3c401d6f33c8f8b3aa7259ea1c6996878"
+    },
+    {
+      "bytes": 87894,
+      "coordinate": "org.codehaus.plexus:plexus-interpolation:1.30.1",
+      "inspectionSHA256": "2fab835d22a2caab1a8bcbf99ce87379af74922eab8e17b57a404282da3fbacf",
+      "path": "org/codehaus/plexus/plexus-interpolation/1.30.1/plexus-interpolation-1.30.1.jar",
+      "role": "resolver",
+      "sha256": "2eae20215d286bc263e13583c4235544ce306a501c93f2001e6fc6e33d8f78e9"
+    },
+    {
+      "bytes": 83155,
+      "coordinate": "org.codehaus.plexus:plexus-io:3.8.3",
+      "inspectionSHA256": "ad9ace8b29746a46684c8724033474f98371534882cb926746542e81d917372e",
+      "path": "org/codehaus/plexus/plexus-io/3.8.3/plexus-io-3.8.3.jar",
+      "role": "resolver",
+      "sha256": "b3179e6316b8e35d9735bb05bd165c1c1fc537b0b9fce94619352a58f59877ad"
+    },
+    {
+      "bytes": 57721,
+      "coordinate": "org.codehaus.plexus:plexus-java:1.6.0",
+      "inspectionSHA256": "da1830ccfd7333c8efbef28d787a07653b88e07b8ac90f37f50413e433017767",
+      "path": "org/codehaus/plexus/plexus-java/1.6.0/plexus-java-1.6.0.jar",
+      "role": "resolver",
+      "sha256": "6baf4d39fe0797a5d623218215568252b2b94049c984d71e8b4da2925e024705"
+    },
+    {
+      "bytes": 272101,
+      "coordinate": "org.codehaus.plexus:plexus-utils:3.6.1",
+      "inspectionSHA256": "bd4633bc937b7bf6188e1fb65fce1788da188ad5dd5642583ba7d4d83357a064",
+      "path": "org/codehaus/plexus/plexus-utils/3.6.1/plexus-utils-3.6.1.jar",
+      "role": "resolver",
+      "sha256": "05a63effd67e2d6b9d610cc82e2bd7473289d34802e57a529b28110f28af5679"
+    },
+    {
+      "bytes": 272180,
+      "coordinate": "org.codehaus.plexus:plexus-utils:3.6.4",
+      "inspectionSHA256": "c32a0d8f5288422e6d1172f47b1f1bd6bb050977cd53c6abb9d47eb7532c61cf",
+      "path": "org/codehaus/plexus/plexus-utils/3.6.4/plexus-utils-3.6.4.jar",
+      "role": "resolver",
+      "sha256": "ce50e7e865a648d42497a53880a6860de5a85b354c58aac2502bc97b084671ec"
+    },
+    {
+      "bytes": 193088,
+      "coordinate": "org.codehaus.plexus:plexus-utils:4.0.3",
+      "inspectionSHA256": "b03d79d087f8f0a3c857e1b52fe2648ed00e96be23d8ea135627199c5e350af3",
+      "path": "org/codehaus/plexus/plexus-utils/4.0.3/plexus-utils-4.0.3.jar",
+      "role": "resolver",
+      "sha256": "421ff6ed146c53a9d4eaade8f629b52b12af7187101f1bd06c2c64e904019f3c"
+    },
+    {
+      "bytes": 94331,
+      "coordinate": "org.codehaus.plexus:plexus-xml:3.0.1",
+      "inspectionSHA256": "e6d4b986c4730ca87fe7f022f48da3fcf7a8daf662998db4c489e7dff0dfe916",
+      "path": "org/codehaus/plexus/plexus-xml/3.0.1/plexus-xml-3.0.1.jar",
+      "role": "resolver",
+      "sha256": "c1a510a87a62bd2d74ac1472dd31c3f9e9b0b8b8568f37d77c0f135415bebd05"
+    },
+    {
+      "bytes": 215833,
+      "coordinate": "org.eclipse.sisu:org.eclipse.sisu.plexus:0.9.0.M4",
+      "inspectionSHA256": "d39a2a3a27852b14283026b0b94268092f8f4adbe74181fa712a0a02c6b2f449",
+      "path": "org/eclipse/sisu/org.eclipse.sisu.plexus/0.9.0.M4/org.eclipse.sisu.plexus-0.9.0.M4.jar",
+      "role": "resolver",
+      "sha256": "b90579bc652eac7331436e0a25533fce14130b9c6e015f2dd3a3d4bb07e942b7"
+    },
+    {
+      "bytes": 809726,
+      "coordinate": "org.flywaydb:flyway-core:12.11.0",
+      "inspectionSHA256": "bb00351d4722731870219639a63c929819c21a921effe568ce73920b638646e6",
+      "path": "org/flywaydb/flyway-core/12.11.0/flyway-core-12.11.0.jar",
+      "role": "resolver",
+      "sha256": "34c9696e6fd4ebae87ba36e021fa491dfcb853c72e8dbe3e4177da22a1e9eacc"
+    },
+    {
+      "bytes": 50806,
+      "coordinate": "org.flywaydb:flyway-database-postgresql:12.11.0",
+      "inspectionSHA256": "3fd10696ecfe09dfb1531fce18357a0a0571a56abde3a8e1d1b7b90933691495",
+      "path": "org/flywaydb/flyway-database-postgresql/12.11.0/flyway-database-postgresql-12.11.0.jar",
+      "role": "resolver",
+      "sha256": "38836ae3d6851869e7235d5e2093c0eb4c45b97507b625de5cc38701f56a0439"
+    },
+    {
+      "bytes": 126373,
+      "coordinate": "org.hamcrest:hamcrest:3.0",
+      "inspectionSHA256": "c0967d83155df0f6e561e5bd6edd86313261e8d89f857475b74fa8ad41ce80ef",
+      "path": "org/hamcrest/hamcrest/3.0/hamcrest-3.0.jar",
+      "role": "resolver",
+      "sha256": "5d66b6a4a680755cb6ed7cb104fa7835ef644667586ff0737adeb977c39ecdbc"
+    },
+    {
+      "bytes": 1409428,
+      "coordinate": "org.hibernate.validator:hibernate-validator:9.1.6.Final",
+      "inspectionSHA256": "b40b60e1f8f57393e862fb8d9230d3ee739bd2f5da1392ba337308ae0605b5ae",
+      "path": "org/hibernate/validator/hibernate-validator/9.1.6.Final/hibernate-validator-9.1.6.Final.jar",
+      "role": "resolver",
+      "sha256": "cfd28c001c726db7a4ff68c25c8cfe4cf85af067cb068fca539c33d492339ff6"
+    },
+    {
+      "bytes": 62672,
+      "coordinate": "org.jboss.logging:jboss-logging:3.6.3.Final",
+      "inspectionSHA256": "12084d698ab8eb2744b05ab9254c7f7e112696fe392a9e2f60ddcbb756dbf3ee",
+      "path": "org/jboss/logging/jboss-logging/3.6.3.Final/jboss-logging-3.6.3.Final.jar",
+      "role": "resolver",
+      "sha256": "7c12ee575508f81e22b1db9334b969d0ec54ef0fd1dcba24eeab1a44235fc366"
+    },
+    {
+      "bytes": 327806,
+      "coordinate": "org.jdom:jdom2:2.0.6.1",
+      "inspectionSHA256": "a95c25f61be2b8862d522a1f19f5799ba2d28e5a8d5deca5de64e11d946db210",
+      "path": "org/jdom/jdom2/2.0.6.1/jdom2-2.0.6.1.jar",
+      "role": "resolver",
+      "sha256": "0b20f45e3a0fd8f0d12cdc5316b06776e902b1365db00118876f9175c60f302c"
+    },
+    {
+      "bytes": 3819,
+      "coordinate": "org.jspecify:jspecify:1.0.0",
+      "inspectionSHA256": "39e427c12360f53e1d8b059309500de565f15f944488d7f68085d6285d6fa7c4",
+      "path": "org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar",
+      "role": "resolver",
+      "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+    },
+    {
+      "bytes": 3064,
+      "coordinate": "org.jspecify:jspecify:1.0.1",
+      "inspectionSHA256": "0db77c87931fa49b04a40709ede61c852a259b6a39eebde201b4d98b3411b25f",
+      "path": "org/jspecify/jspecify/1.0.1/jspecify-1.0.1.jar",
+      "role": "resolver",
+      "sha256": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66"
+    },
+    {
+      "bytes": 312568,
+      "coordinate": "org.junit.jupiter:junit-jupiter-api:6.1.3",
+      "inspectionSHA256": "e5e755c8bef808b808b7cb28a2b628d1a0231cb0160ebfb7c440f889f20f87a0",
+      "path": "org/junit/jupiter/junit-jupiter-api/6.1.3/junit-jupiter-api-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "555d6cf20fa1710884dd01b86cc5785397ba73e21ada2d4b784f5f1a14dcafc4"
+    },
+    {
+      "bytes": 352591,
+      "coordinate": "org.junit.jupiter:junit-jupiter-engine:6.1.3",
+      "inspectionSHA256": "aa53106ee4361e0a9ce5425d987e4e583ba095de9179ca18cf91b2c64afb0631",
+      "path": "org/junit/jupiter/junit-jupiter-engine/6.1.3/junit-jupiter-engine-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "414559e78bbfa3bdb2eab009ac3ab1e22369ac31117c270a0bd666da115c5c6c"
+    },
+    {
+      "bytes": 303149,
+      "coordinate": "org.junit.jupiter:junit-jupiter-params:6.1.3",
+      "inspectionSHA256": "2e9791fca8ed4a400c2c61d66437194ab9860566b1017b2c208c07ab6f6e1c80",
+      "path": "org/junit/jupiter/junit-jupiter-params/6.1.3/junit-jupiter-params-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "05c51cedba2c06a9770707391e006cee825876937dea580b94a265ce145d4939"
+    },
+    {
+      "bytes": 6378,
+      "coordinate": "org.junit.jupiter:junit-jupiter:6.1.3",
+      "inspectionSHA256": "5f65de600025135a30432f761e6ac6baf7864d40fc8caaeedd981d09d985fbc4",
+      "path": "org/junit/jupiter/junit-jupiter/6.1.3/junit-jupiter-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "6b0a14075c74221de53047e363860b7d19fce802bebc152df2c35c4089c6c379"
+    },
+    {
+      "bytes": 164357,
+      "coordinate": "org.junit.platform:junit-platform-commons:1.14.4",
+      "inspectionSHA256": "58015389991796e9f0b29222e7d0b06ed1711be296c5da5b164e50aae76056f5",
+      "path": "org/junit/platform/junit-platform-commons/1.14.4/junit-platform-commons-1.14.4.jar",
+      "role": "resolver",
+      "sha256": "55c8a0c069ac1bc4e1f8bbb26b5eae95cbd10e4ff1b23248441ab61a607381e1"
+    },
+    {
+      "bytes": 175869,
+      "coordinate": "org.junit.platform:junit-platform-commons:6.1.3",
+      "inspectionSHA256": "68b7ad13dd4c88152646c7beb65c6dce8954dac8d53a4fd969dc0b48c551d344",
+      "path": "org/junit/platform/junit-platform-commons/6.1.3/junit-platform-commons-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "a4774ae923c109544034aeae7c762cf017fbcdd1342403ba90e0921984b608c3"
+    },
+    {
+      "bytes": 271664,
+      "coordinate": "org.junit.platform:junit-platform-engine:1.14.4",
+      "inspectionSHA256": "1a6003ac7ff39df0142fbb97a59f1cad0dfc4dac9a1473072fb97139d332f441",
+      "path": "org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4.jar",
+      "role": "resolver",
+      "sha256": "3c7f3f84a6747aef0db6bd5fdd2a6c8fe37132e653c939bd67387377af66d91c"
+    },
+    {
+      "bytes": 324855,
+      "coordinate": "org.junit.platform:junit-platform-engine:6.1.3",
+      "inspectionSHA256": "5428c6080b0ee1eb7414885fdbf830ba69140bc06f82a23efd9180111a37846e",
+      "path": "org/junit/platform/junit-platform-engine/6.1.3/junit-platform-engine-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "21ad7ad3a35beda16387979317be1833a72a71d812f9a66ee4b9a7bafb56334c"
+    },
+    {
+      "bytes": 223151,
+      "coordinate": "org.junit.platform:junit-platform-launcher:1.14.4",
+      "inspectionSHA256": "32492ce4a00f20306480aa89b04f06bd3c760ee82a177fb35ead349e00724c03",
+      "path": "org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4.jar",
+      "role": "resolver",
+      "sha256": "768d62f1b2a523713b702db53609c230af62bbd645fc2c07a7d794df4da32228"
+    },
+    {
+      "bytes": 252729,
+      "coordinate": "org.junit.platform:junit-platform-launcher:6.1.3",
+      "inspectionSHA256": "f4468697388ad2001a54c714d108b3d647ef00c12c2f2e10ef7a76ea8c0c7b91",
+      "path": "org/junit/platform/junit-platform-launcher/6.1.3/junit-platform-launcher-6.1.3.jar",
+      "role": "resolver",
+      "sha256": "1dec64b1fc0b7c47a11302aa5b4d37d8160c041b396e27067709ce775601a7b6"
+    },
+    {
+      "bytes": 728768,
+      "coordinate": "org.mockito:mockito-core:5.24.0",
+      "inspectionSHA256": "85ade6d90174b38bcdba7595233677138f8b78c8e0655745221c408a3502ad61",
+      "path": "org/mockito/mockito-core/5.24.0/mockito-core-5.24.0.jar",
+      "role": "resolver",
+      "sha256": "97a1f835ad84075255aa37809e4379eff541273c02c6201cbad49bd5950932cd"
+    },
+    {
+      "bytes": 9428,
+      "coordinate": "org.mockito:mockito-junit-jupiter:5.24.0",
+      "inspectionSHA256": "22cc57647194d0e30ec20fee834f4d624bb4d708b5c3110f3b75cdf842279cb8",
+      "path": "org/mockito/mockito-junit-jupiter/5.24.0/mockito-junit-jupiter-5.24.0.jar",
+      "role": "resolver",
+      "sha256": "904d4ba9769284739dd720eceffe3792a67e9c0e78d8a50ad46925283386e048"
+    },
+    {
+      "bytes": 49423,
+      "coordinate": "org.objenesis:objenesis:3.3",
+      "inspectionSHA256": "dfdd59d78d9c05bdad8808111876cd3dd1c30b5fa4ceaca810de475bd52fd422",
+      "path": "org/objenesis/objenesis/3.3/objenesis-3.3.jar",
+      "role": "resolver",
+      "sha256": "02dfd0b0439a5591e35b708ed2f5474eb0948f53abf74637e959b8e4ef69bfeb"
+    },
+    {
+      "bytes": 14304,
+      "coordinate": "org.opentest4j:opentest4j:1.3.0",
+      "inspectionSHA256": "d5e10c5e91ac92d1bbbf455f39adc210db739cd95b68493213e8dffad191d038",
+      "path": "org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar",
+      "role": "resolver",
+      "sha256": "48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b"
+    },
+    {
+      "bytes": 75010,
+      "coordinate": "org.ow2.asm:asm-commons:9.9.1",
+      "inspectionSHA256": "6b1e1e647229b08b6729ee5d5dbcdcaf45e8f6a81759e8aa28cf368bca93f9f3",
+      "path": "org/ow2/asm/asm-commons/9.9.1/asm-commons-9.9.1.jar",
+      "role": "resolver",
+      "sha256": "c2319e014ce7199f2b7f7d56d6bb991863168c3f4b6cd6c9f542a4937ef7ef88"
+    },
+    {
+      "bytes": 51963,
+      "coordinate": "org.ow2.asm:asm-tree:9.9.1",
+      "inspectionSHA256": "de163b0a6083b4561601b2333ff5b401498a9cf0ed2ce0b6c1a8d23be4c05f9c",
+      "path": "org/ow2/asm/asm-tree/9.9.1/asm-tree-9.9.1.jar",
+      "role": "resolver",
+      "sha256": "0f3555096b720b820bbacab0b515589bee0200bee099bda14c561738ae837ba1"
+    },
+    {
+      "bytes": 126151,
+      "coordinate": "org.ow2.asm:asm:9.10.1",
+      "inspectionSHA256": "de163b0a6083b4561601b2333ff5b401498a9cf0ed2ce0b6c1a8d23be4c05f9c",
+      "path": "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
+      "role": "resolver",
+      "sha256": "ed825d10ab1399c8c0cb669e688cf0c8c82629b4c8399b58352b68e92ca10fcb"
+    },
+    {
+      "bytes": 131138,
+      "coordinate": "org.ow2.asm:asm:9.11.1",
+      "inspectionSHA256": "df766003643788f85714e3c86dd920ee6da1983042d8af72b56207c9121dcba3",
+      "path": "org/ow2/asm/asm/9.11.1/asm-9.11.1.jar",
+      "role": "resolver",
+      "sha256": "ae4e6e10d59d0a1500317764b21881ad883f8550e33c66e6142f7032c6fb566c"
+    },
+    {
+      "bytes": 126252,
+      "coordinate": "org.ow2.asm:asm:9.9.1",
+      "inspectionSHA256": "de163b0a6083b4561601b2333ff5b401498a9cf0ed2ce0b6c1a8d23be4c05f9c",
+      "path": "org/ow2/asm/asm/9.9.1/asm-9.9.1.jar",
+      "role": "resolver",
+      "sha256": "6f3828a215c920059a5efa2fb55c233d6c54ec5cadca99ce1b1bdd10077c7ddd"
+    },
+    {
+      "bytes": 1223422,
+      "coordinate": "org.postgresql:postgresql:42.7.15",
+      "inspectionSHA256": "47e5046fd118fa2448e1e571c4668e7916cfc97bc4606d16fcfde5fd74da09f7",
+      "path": "org/postgresql/postgresql/42.7.15/postgresql-42.7.15.jar",
+      "role": "resolver",
+      "sha256": "9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881"
+    },
+    {
+      "bytes": 31077,
+      "coordinate": "org.skyscreamer:jsonassert:1.5.3",
+      "inspectionSHA256": "f68528fe98f9744915d261bca4371a4039411b869e4cd881ac52ac7011cb1b3d",
+      "path": "org/skyscreamer/jsonassert/1.5.3/jsonassert-1.5.3.jar",
+      "role": "resolver",
+      "sha256": "719095c07d4203961320da593441d8b3b643c18eb1d81aa98ea933bb7eb351ba"
+    },
+    {
+      "bytes": 6345,
+      "coordinate": "org.slf4j:jul-to-slf4j:2.0.20",
+      "inspectionSHA256": "963812636ba95f2c14aa3ec8786fcdaaf974ccbccb2e466c600607b8673b7843",
+      "path": "org/slf4j/jul-to-slf4j/2.0.20/jul-to-slf4j-2.0.20.jar",
+      "role": "resolver",
+      "sha256": "062249d0677a0e08039120a2292a8db064c69d04282bf562af2e54c53ff06976"
+    },
+    {
+      "bytes": 41125,
+      "coordinate": "org.slf4j:slf4j-api:1.7.36",
+      "inspectionSHA256": "51fc0a5b53333c6ec81d93e3abf7369bb49d260d5c4c9ae4e7341d22eb956cf0",
+      "path": "org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "role": "resolver",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    },
+    {
+      "bytes": 70255,
+      "coordinate": "org.slf4j:slf4j-api:2.0.20",
+      "inspectionSHA256": "f48aefa916fd2bf286934852646b31d8e5de59dbfa667b4070cc35f2e285096c",
+      "path": "org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar",
+      "role": "resolver",
+      "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+    },
+    {
+      "bytes": 8482,
+      "coordinate": "org.sonatype.plexus:plexus-build-api:0.0.7",
+      "inspectionSHA256": "1a4f82c0bd8015618eb9781fbd25865381da4221e1424285c29a038f5c7c3976",
+      "path": "org/sonatype/plexus/plexus-build-api/0.0.7/plexus-build-api-0.0.7.jar",
+      "role": "resolver",
+      "sha256": "934171640fbd3d2495c50b79b0d9adb11e2c83e65bad157df8fe34bcac0ff798"
+    },
+    {
+      "bytes": 379440,
+      "coordinate": "org.springframework.boot:spring-boot-autoconfigure:4.2.1",
+      "inspectionSHA256": "396d7108cf7218414d0091650d160314fa6f80d73c7e044885a53aefc27efe88",
+      "path": "org/springframework/boot/spring-boot-autoconfigure/4.2.1/spring-boot-autoconfigure-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "7d4ee86a4419b322bf9a54fc68543f02302c5c7a247c8b2cbd7778e084e5ffcb"
+    },
+    {
+      "bytes": 336332,
+      "coordinate": "org.springframework.boot:spring-boot-buildpack-platform:4.2.1",
+      "inspectionSHA256": "6060ce4388ccbca579af80e5b7254222685b782792f6d736385b2cfc67607efc",
+      "path": "org/springframework/boot/spring-boot-buildpack-platform/4.2.1/spring-boot-buildpack-platform-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "e31034852c2e380471a78a97b20e3bb9c4498d8e3e5fe79a4c02f7588c5e6397"
+    },
+    {
+      "bytes": 79403,
+      "coordinate": "org.springframework.boot:spring-boot-flyway:4.2.1",
+      "inspectionSHA256": "084cbdc81414f08137e51cc7a1037743555892e5ba4f47e6e47e7527090c6086",
+      "path": "org/springframework/boot/spring-boot-flyway/4.2.1/spring-boot-flyway-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "dd1997207b5d538b67df1610ca5f601133a6eadbfbe1cac451acfe6490552a41"
+    },
+    {
+      "bytes": 51266,
+      "coordinate": "org.springframework.boot:spring-boot-http-converter:4.2.1",
+      "inspectionSHA256": "dfdd59d78d9c05bdad8808111876cd3dd1c30b5fa4ceaca810de475bd52fd422",
+      "path": "org/springframework/boot/spring-boot-http-converter/4.2.1/spring-boot-http-converter-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "52e88a70cfd06fffc129e1efc3280dfe1586dbdcffcb81a9755b2fb5f4c98e31"
+    },
+    {
+      "bytes": 84930,
+      "coordinate": "org.springframework.boot:spring-boot-jackson:4.2.1",
+      "inspectionSHA256": "64e7251f08bab3a9fb831f4ed06fef9375ccc780e92a85590818fde6296336fa",
+      "path": "org/springframework/boot/spring-boot-jackson/4.2.1/spring-boot-jackson-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "514380571a85f316c83d810e1c77e6edc738dae2fc6a97099d0a474c948f704c"
+    },
+    {
+      "bytes": 209810,
+      "coordinate": "org.springframework.boot:spring-boot-jdbc:4.2.1",
+      "inspectionSHA256": "27e63bbcaa375d644e778187ea30a209b04edb9d175defcfb7f8bc893d15286f",
+      "path": "org/springframework/boot/spring-boot-jdbc/4.2.1/spring-boot-jdbc-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "0976b7dbe40b8173caa6700a79b7bb6d9886a5a4ef166179c50b590d0fd7dfc3"
+    },
+    {
+      "bytes": 366826,
+      "coordinate": "org.springframework.boot:spring-boot-loader-tools:4.2.1",
+      "inspectionSHA256": "b18e108e9e18dc7fbeadfc0895b8915357bcc6bf138df5eadd00de683879c2c2",
+      "path": "org/springframework/boot/spring-boot-loader-tools/4.2.1/spring-boot-loader-tools-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "4162c9061c94a1ff3cda7d12ed7cf966c3bed171e5eb4e60bd604602d5fb8c03"
+    },
+    {
+      "bytes": 150303,
+      "coordinate": "org.springframework.boot:spring-boot-maven-plugin:4.2.1",
+      "inspectionSHA256": "d0a8363097c111797451c0004ce051790b532788e1caf1a86ce1584c5934fede",
+      "path": "org/springframework/boot/spring-boot-maven-plugin/4.2.1/spring-boot-maven-plugin-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "fb53a8c7f91fadb919989039ce512406ffcf88eb682464b4936d7884e2ba3282"
+    },
+    {
+      "bytes": 18460,
+      "coordinate": "org.springframework.boot:spring-boot-persistence:4.2.1",
+      "inspectionSHA256": "c9e1b5ab464732c7bf3e0da80b2058818a082b04230a780ea699691a3ef6a27e",
+      "path": "org/springframework/boot/spring-boot-persistence/4.2.1/spring-boot-persistence-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "f3299bc9cc76763c422aeea0619a4a9dada0f5d515c3ec977f368a7738a41c6b"
+    },
+    {
+      "bytes": 38204,
+      "coordinate": "org.springframework.boot:spring-boot-resttestclient:4.2.1",
+      "inspectionSHA256": "ac1c7cbe36b6603fee6b690f26f1049c15f56315eb3e425cfd976a1f9711375f",
+      "path": "org/springframework/boot/spring-boot-resttestclient/4.2.1/spring-boot-resttestclient-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "26627ba09c23764e90aa8976553916fab7ac2360d56c2b15278018c4ff41ddf0"
+    },
+    {
+      "bytes": 105385,
+      "coordinate": "org.springframework.boot:spring-boot-security:4.2.1",
+      "inspectionSHA256": "76ef76b639883ea0b19966a388413636f109897cef1c9c9c9b20072794ad99b1",
+      "path": "org/springframework/boot/spring-boot-security/4.2.1/spring-boot-security-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "0b2484cd8e188379960b193513075b1ea5d0d11773c20c44fd41feca71a50de5"
+    },
+    {
+      "bytes": 49479,
+      "coordinate": "org.springframework.boot:spring-boot-servlet:4.2.1",
+      "inspectionSHA256": "349b095170cf0970aee8b6217d8af9c8e0092a7dde753681930e49292ab13cd1",
+      "path": "org/springframework/boot/spring-boot-servlet/4.2.1/spring-boot-servlet-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "521d9f36c4feb1c7ef3cfdb672a78f413e7847b5d92ac0c2bb5aed647944e1c6"
+    },
+    {
+      "bytes": 38497,
+      "coordinate": "org.springframework.boot:spring-boot-sql:4.2.1",
+      "inspectionSHA256": "982e1186eff2c6ef6ca6328b4a7f2f874c032f4f620d0618beb732a199d226b8",
+      "path": "org/springframework/boot/spring-boot-sql/4.2.1/spring-boot-sql-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "2b312ff03d726f5983ebc650dd6411f0fa06b21fea8c4b468238e366931f6f55"
+    },
+    {
+      "bytes": 7182,
+      "coordinate": "org.springframework.boot:spring-boot-starter-flyway:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-flyway/4.2.1/spring-boot-starter-flyway-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "ad9025019c2ecb8ea36635efc9e585852a015ff2a4dacdacf7faea193e1d4e22"
+    },
+    {
+      "bytes": 7174,
+      "coordinate": "org.springframework.boot:spring-boot-starter-jackson-test:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-jackson-test/4.2.1/spring-boot-starter-jackson-test-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "cb6ee098b7f766b55f03a530de9a6bd3017a8c252c355c94e5314c4586ed8cb0"
+    },
+    {
+      "bytes": 7171,
+      "coordinate": "org.springframework.boot:spring-boot-starter-jackson:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-jackson/4.2.1/spring-boot-starter-jackson-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "fef900b8428a85bc18bedeb516b395cb36aeb8bcdb78c6d03a1ec430ff6c8c83"
+    },
+    {
+      "bytes": 7199,
+      "coordinate": "org.springframework.boot:spring-boot-starter-jdbc:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-jdbc/4.2.1/spring-boot-starter-jdbc-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "911d6dcc51dc47cf5f23e7ef3fedeffc3cbf7ee5c8300e0beaa45b3a34f46e7b"
+    },
+    {
+      "bytes": 7173,
+      "coordinate": "org.springframework.boot:spring-boot-starter-logging:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-logging/4.2.1/spring-boot-starter-logging-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "210c635f5f931659b528c112ccbd14a28324a48e96913945cd81a41e54edc2b1"
+    },
+    {
+      "bytes": 7171,
+      "coordinate": "org.springframework.boot:spring-boot-starter-security:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-security/4.2.1/spring-boot-starter-security-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "3c540a6688bcd2843c9016b2e0fd19429a2fe3ed208487585d3786646ffcfa3d"
+    },
+    {
+      "bytes": 7221,
+      "coordinate": "org.springframework.boot:spring-boot-starter-test:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-test/4.2.1/spring-boot-starter-test-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "6d5ec9c8a0eed728edc92be9535589da78c3d0ad9e8c75f701ab48b44595bd0b"
+    },
+    {
+      "bytes": 7175,
+      "coordinate": "org.springframework.boot:spring-boot-starter-tomcat-runtime:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-tomcat-runtime/4.2.1/spring-boot-starter-tomcat-runtime-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "a0c1ec6802d0b076fdab987ec33d3fc1ca681b64dbbc243b88806223f02d22b9"
+    },
+    {
+      "bytes": 7194,
+      "coordinate": "org.springframework.boot:spring-boot-starter-tomcat:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-tomcat/4.2.1/spring-boot-starter-tomcat-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "4294c1d64547b6e0c1d79196ad8464ed3ace23669bbab6b8621b187ad6d1b544"
+    },
+    {
+      "bytes": 7197,
+      "coordinate": "org.springframework.boot:spring-boot-starter-validation:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-validation/4.2.1/spring-boot-starter-validation-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "e4470ca0a51e7799ce54a5905536a9619393ccd9fc370af6dcbafdcc45e840dc"
+    },
+    {
+      "bytes": 7183,
+      "coordinate": "org.springframework.boot:spring-boot-starter-webmvc-test:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-webmvc-test/4.2.1/spring-boot-starter-webmvc-test-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "dac7de3e5b3406708538c7187429bfc2ecf2ac88d1a111ca3a0cc81dd7b527ab"
+    },
+    {
+      "bytes": 7179,
+      "coordinate": "org.springframework.boot:spring-boot-starter-webmvc:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter-webmvc/4.2.1/spring-boot-starter-webmvc-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "aa7bc07fac837ee905b0b528fe18c9b49e73c0699250ae2591d4660184699280"
+    },
+    {
+      "bytes": 7198,
+      "coordinate": "org.springframework.boot:spring-boot-starter:4.2.1",
+      "inspectionSHA256": "4a2fd8b17917651f079d5ab927751a1bece6ed91be8b2961c1c8460775d0736a",
+      "path": "org/springframework/boot/spring-boot-starter/4.2.1/spring-boot-starter-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "c747a43ea326190c5a09cbfd8fa29a225a68d07413c75dddbeac8b7e769241e5"
+    },
+    {
+      "bytes": 30309,
+      "coordinate": "org.springframework.boot:spring-boot-test-autoconfigure:4.2.1",
+      "inspectionSHA256": "3fd10696ecfe09dfb1531fce18357a0a0571a56abde3a8e1d1b7b90933691495",
+      "path": "org/springframework/boot/spring-boot-test-autoconfigure/4.2.1/spring-boot-test-autoconfigure-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "4c42329e3659018afebf240c19a66ed35ad0ced53565c2ac573a1fa150ffa355"
+    },
+    {
+      "bytes": 213227,
+      "coordinate": "org.springframework.boot:spring-boot-test:4.2.1",
+      "inspectionSHA256": "85e091d7c00a3115c9f09732e234f1d25dcf49b8e9deffca52f6fd2921b6ca05",
+      "path": "org/springframework/boot/spring-boot-test/4.2.1/spring-boot-test-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "b49f517b37b33beba72d90e35a1f53f972e25fd57dda47469d908479553e4beb"
+    },
+    {
+      "bytes": 136868,
+      "coordinate": "org.springframework.boot:spring-boot-tomcat:4.2.1",
+      "inspectionSHA256": "3dfcadae97d20d897a853b09c899da94b55e67bad9bbf9741f2088ed118a7f74",
+      "path": "org/springframework/boot/spring-boot-tomcat/4.2.1/spring-boot-tomcat-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "554efe0c0fc5d873785f15a4bc9cce5c4e7efd19bee5a9254deb5103b5645f7d"
+    },
+    {
+      "bytes": 23453,
+      "coordinate": "org.springframework.boot:spring-boot-transaction:4.2.1",
+      "inspectionSHA256": "37a4ca3f16f4ecd456ab2436e521635f4714cc4b93749e55021634341e765ca8",
+      "path": "org/springframework/boot/spring-boot-transaction/4.2.1/spring-boot-transaction-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "c6bcf50777381dfb21320f630af7417ad90ceba679986fb96e38ce298ebd0b5e"
+    },
+    {
+      "bytes": 17647,
+      "coordinate": "org.springframework.boot:spring-boot-validation:4.2.1",
+      "inspectionSHA256": "ff0fabdbb1e3185c67a725452351c4580237b7a8616468bcfa57231d7889c801",
+      "path": "org/springframework/boot/spring-boot-validation/4.2.1/spring-boot-validation-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "7d103f7b60bca44971c66fc3d969ff4ca29f134f565630594059f66705348ff6"
+    },
+    {
+      "bytes": 188351,
+      "coordinate": "org.springframework.boot:spring-boot-web-server:4.2.1",
+      "inspectionSHA256": "f24b0e424b35dd35b967415c0cc8b1a24cf7a9938dd5a4b1375222ab5926ae01",
+      "path": "org/springframework/boot/spring-boot-web-server/4.2.1/spring-boot-web-server-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "bf5d0e1b3bd2a76b3d5e94aa7b83dba2c3902f8fc94f16b41212961c4753f6cb"
+    },
+    {
+      "bytes": 48261,
+      "coordinate": "org.springframework.boot:spring-boot-webmvc-test:4.2.1",
+      "inspectionSHA256": "5ae19e824bf6c2d0078794c4c4cae5650af7fe9f52f5d2f22c25ec713069b0f5",
+      "path": "org/springframework/boot/spring-boot-webmvc-test/4.2.1/spring-boot-webmvc-test-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "77b47ea53aee8081dc2bf4709fed5f34fb13a1a12231d0dcbe9d05a785dbe1cf"
+    },
+    {
+      "bytes": 177695,
+      "coordinate": "org.springframework.boot:spring-boot-webmvc:4.2.1",
+      "inspectionSHA256": "f7e0392ec3d14ee1082c7898ed30841f9b68afca03f82cc8d525463e20466bc5",
+      "path": "org/springframework/boot/spring-boot-webmvc/4.2.1/spring-boot-webmvc-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "84a9021d0aeecd3b1bdf6851f20aee6d9c0a3e81755f204974808109b216ad99"
+    },
+    {
+      "bytes": 1399377,
+      "coordinate": "org.springframework.boot:spring-boot:4.2.1",
+      "inspectionSHA256": "bf5463da64c296dbaf82ab06842a0b9e5f7485be26ef40000988a9181436be3e",
+      "path": "org/springframework/boot/spring-boot/4.2.1/spring-boot-4.2.1.jar",
+      "role": "resolver",
+      "sha256": "c1871a30b4b2ee99281e4beb1edddc429182e59991523774b3fad30f39850e7f"
+    },
+    {
+      "bytes": 2188322,
+      "coordinate": "org.springframework.security:spring-security-config:7.2.1",
+      "inspectionSHA256": "f8f69758a231081b4ed3254e1f9ea5d39d8b332df91c83b1ac505cf2e98087d0",
+      "path": "org/springframework/security/spring-security-config/7.2.1/spring-security-config-7.2.1.jar",
+      "role": "resolver",
+      "sha256": "dafaaf6ebcebb0fe0b56afbf8e14e264cd47ae6fac7e495ae22dfa3a97c37da0"
+    },
+    {
+      "bytes": 642942,
+      "coordinate": "org.springframework.security:spring-security-core:7.2.1",
+      "inspectionSHA256": "357e507b23cd592c048b3564899284271e4f9da00df52bd19725c62a98833f4c",
+      "path": "org/springframework/security/spring-security-core/7.2.1/spring-security-core-7.2.1.jar",
+      "role": "resolver",
+      "sha256": "720f15562b95ca381cb338a2101ac0a068f4dce5af9b0e32d1e7345ab2b0557a"
+    },
+    {
+      "bytes": 118828,
+      "coordinate": "org.springframework.security:spring-security-crypto:7.2.1",
+      "inspectionSHA256": "c2bbe1f808225d85431d475fd158c14973f97aa35145074174408480d05d1367",
+      "path": "org/springframework/security/spring-security-crypto/7.2.1/spring-security-crypto-7.2.1.jar",
+      "role": "resolver",
+      "sha256": "121d3f29944aef02233274dfb791d02a961913fc7f8bcde376688747d5656901"
+    },
+    {
+      "bytes": 144343,
+      "coordinate": "org.springframework.security:spring-security-test:7.2.1",
+      "inspectionSHA256": "d10ef763703b05f4dc7312a37cdf6d3940986f8a2759f1fe394c4310aebccaa4",
+      "path": "org/springframework/security/spring-security-test/7.2.1/spring-security-test-7.2.1.jar",
+      "role": "resolver",
+      "sha256": "5bd4fa7ed836df38b5b652ff9846fdb14c5c1ca089ec000048c689b79b397d54"
+    },
+    {
+      "bytes": 941913,
+      "coordinate": "org.springframework.security:spring-security-web:7.2.1",
+      "inspectionSHA256": "2f4b6c6381fa5ad101fd6549166b7d27c98397f5b8ceb02d5d137ed545ff52f9",
+      "path": "org/springframework/security/spring-security-web/7.2.1/spring-security-web-7.2.1.jar",
+      "role": "resolver",
+      "sha256": "fc5e327a70b0dbe7226342f4796b29865191b5fdc8322129a34f55ab82d173ee"
+    },
+    {
+      "bytes": 430093,
+      "coordinate": "org.springframework:spring-aop:7.1.1",
+      "inspectionSHA256": "b81ac392375f978fdceb21101bbb6b847b59db1bf5b3eb35cdae2047b5315fb1",
+      "path": "org/springframework/spring-aop/7.1.1/spring-aop-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "5df8b5560545306fa31afeab4439491772faee6774e22f815f823e1482161df4"
+    },
+    {
+      "bytes": 951291,
+      "coordinate": "org.springframework:spring-beans:7.1.1",
+      "inspectionSHA256": "88634380d203e24335165372b0cc715f6f6d1e91a58559c9984b0bfc02a3937a",
+      "path": "org/springframework/spring-beans/7.1.1/spring-beans-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "62abcf01b50bfbec2833e4a20feb81ba7a0115716b20f6e1b3e5bbbdafd3481b"
+    },
+    {
+      "bytes": 1409905,
+      "coordinate": "org.springframework:spring-context:7.1.1",
+      "inspectionSHA256": "ff0d23277b7ee46498528c1baea54056f233666cec9279b9da551d87ac1997f5",
+      "path": "org/springframework/spring-context/7.1.1/spring-context-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "94981c5460f843a749400816b367f2d6f8d73a3f46b84c594ac5b8fe280a8d41"
+    },
+    {
+      "bytes": 2075088,
+      "coordinate": "org.springframework:spring-core:7.1.1",
+      "inspectionSHA256": "0c591286343e559530b847b6b45106275617d117827b4a12f9c02e4ebcb61000",
+      "path": "org/springframework/spring-core/7.1.1/spring-core-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "a3509bf54dddca757288445a9866f60eead836685884344bc3be8419a3764b62"
+    },
+    {
+      "bytes": 331630,
+      "coordinate": "org.springframework:spring-expression:7.1.1",
+      "inspectionSHA256": "a10c29c38e2143a23532a07076cdd6512025301b5d3ac1fc53896cc059ba101a",
+      "path": "org/springframework/spring-expression/7.1.1/spring-expression-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "b52dd08738d00c169f8dafe74aab192f68815dce47c59b7a3e95e692e7fd97b9"
+    },
+    {
+      "bytes": 491363,
+      "coordinate": "org.springframework:spring-jdbc:7.1.1",
+      "inspectionSHA256": "0167d9712deda6c7e15e4dee24cf02d202f2f0ed19b4656bd25da13977a27faa",
+      "path": "org/springframework/spring-jdbc/7.1.1/spring-jdbc-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "079b3325743d3049d4a03af81eb68db0994d08489246f0845614c09790507858"
+    },
+    {
+      "bytes": 1114222,
+      "coordinate": "org.springframework:spring-test:7.1.1",
+      "inspectionSHA256": "e9a172e999742cf84f7677bf998e1ff16657705826a9180a61dee559e38718cf",
+      "path": "org/springframework/spring-test/7.1.1/spring-test-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "082d749d9707cc391851e9c05bda3e2a457a01980299928cb7cce86a4cb751e3"
+    },
+    {
+      "bytes": 291686,
+      "coordinate": "org.springframework:spring-tx:7.1.1",
+      "inspectionSHA256": "35b9141fe9bf3a16c9141c7a1b7655786f853544d7c24b781a98c61df553a230",
+      "path": "org/springframework/spring-tx/7.1.1/spring-tx-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "a921da9f3c51d6a75b6e5ef63bac2666346f366e0f6c7df9fbb37bd83156d246"
+    },
+    {
+      "bytes": 2309832,
+      "coordinate": "org.springframework:spring-web:7.1.1",
+      "inspectionSHA256": "bf53c6b95091bd7959e6f353e574f533ba1768e476d7d6d4499148e4ae4f4d1f",
+      "path": "org/springframework/spring-web/7.1.1/spring-web-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "9435f94c2060143380c8a83537fb65ca3e93212d8d60197d4c84cb56b1e0ce95"
+    },
+    {
+      "bytes": 1101526,
+      "coordinate": "org.springframework:spring-webmvc:7.1.1",
+      "inspectionSHA256": "3814536be6a3dda94c27b6d51b1b8890e726e7b0d32c606c8227ae0eed699de3",
+      "path": "org/springframework/spring-webmvc/7.1.1/spring-webmvc-7.1.1.jar",
+      "role": "resolver",
+      "sha256": "d9f40e13f6481472ba3af66f723c6b8d7aadbae36a60ceb6976668394b527cb6"
+    },
+    {
+      "bytes": 157156,
+      "coordinate": "org.tomlj:tomlj:1.0.0",
+      "inspectionSHA256": "a5dd14642f9a8f6055907ecdaab0db170a72ad24553c324bc70cff67121ef6df",
+      "path": "org/tomlj/tomlj/1.0.0/tomlj-1.0.0.jar",
+      "role": "resolver",
+      "sha256": "32697c7567b2921c473678a820b13fc64700aa87bb14576eeb48d0ed5847cfd4"
+    },
+    {
+      "bytes": 168792,
+      "coordinate": "org.tukaani:xz:1.12",
+      "inspectionSHA256": "3619ac1556fae74610c9d79f72e6625d4c7516717efa1df44e4e0e767f224718",
+      "path": "org/tukaani/xz/1.12/xz-1.12.jar",
+      "role": "resolver",
+      "sha256": "3e158a87bd73d8afb4b6e8239c013b7d049c48563f45860ce99cd2e448cf4a6b"
+    },
+    {
+      "bytes": 487750,
+      "coordinate": "org.vafer:jdependency:2.15",
+      "inspectionSHA256": "51116b7f0604be429a1fad81bd9ced09775b90e45760dc195c3ebe61894cb384",
+      "path": "org/vafer/jdependency/2.15/jdependency-2.15.jar",
+      "role": "resolver",
+      "sha256": "f28343d5a0d68e9618788e366df5a0443806195539172ed1d3205c62be4e4193"
+    },
+    {
+      "bytes": 179911,
+      "coordinate": "org.xmlunit:xmlunit-core:2.14.0",
+      "inspectionSHA256": "66f9f3cb43e8b49744766be8c94ec3655fd3613af48849c08df7e45bd9fd9ed3",
+      "path": "org/xmlunit/xmlunit-core/2.14.0/xmlunit-core-2.14.0.jar",
+      "role": "resolver",
+      "sha256": "93f975e2bb1e35db5a88c687e7899fd850e7c6d883a2afa011adcd7a671eb724"
+    },
+    {
+      "bytes": 332460,
+      "coordinate": "org.yaml:snakeyaml:2.7",
+      "inspectionSHA256": "bd39eabfcdf331890a8365251c200485c65458ab4d9f95035a34d3a32976d5f9",
+      "path": "org/yaml/snakeyaml/2.7/snakeyaml-2.7.jar",
+      "role": "resolver",
+      "sha256": "2e194eba45a67dee19a4e272f4a04b18de8054e9f598b094382f6dae0b0e4b5e"
+    },
+    {
+      "bytes": 610183,
+      "coordinate": "tools.jackson.core:jackson-core:3.1.9",
+      "inspectionSHA256": "480b2d8affc3d39962b51d41e5aebb97318f75c27e0ad995f5a28bd95b170a91",
+      "path": "tools/jackson/core/jackson-core/3.1.9/jackson-core-3.1.9.jar",
+      "role": "resolver",
+      "sha256": "dc6e0d853415795ada57874748af9bbe48ac20d402f8d327368569fa1732ddb6"
+    },
+    {
+      "bytes": 1961638,
+      "coordinate": "tools.jackson.core:jackson-databind:3.1.9",
+      "inspectionSHA256": "0d68864184ed03ad414ea08d5fb463c288d8aac6aa14a9933c0929b6c78696e2",
+      "path": "tools/jackson/core/jackson-databind/3.1.9/jackson-databind-3.1.9.jar",
+      "role": "resolver",
+      "sha256": "925583a256e5be730f9b58b86c76f63ab25f26e1a43ff52544de60418653a229"
+    }
+  ],
+  "classRealmSHA256": "8a170b25a718f3f256f2d73b9fddc16c830fbf1e81c5b25ff7e3303233489d51",
+  "launcherInventorySHA256": "8ff7255424702b4de400d68d72e53aece5b9b3f88e9c02a6b6c8d332906d1b5d",
+  "officialDescriptorInputs": [
+    {
+      "name": "org.apache.maven.plugins:maven-resources-plugin",
+      "pomSHA256": "9f2275ca2ba3a3ab38caf6c2bc21be787c7305ea5333d1c33f52a530afc0bc7f",
+      "version": "3.5.0"
+    },
+    {
+      "name": "org.apache.maven.plugins:maven-shade-plugin",
+      "pomSHA256": "7458c23a0ceeb99210b2db695ff285cd08ebc2934bbc69e9fc1547149044783b",
+      "version": "3.6.2"
+    },
+    {
+      "name": "org.apache.maven.shared:maven-filtering",
+      "pomSHA256": "52c982435d60ccb0c479df7cae5c288adde3c0f4baa3fc22413daf1d500aaa31",
+      "version": "3.5.1"
+    },
+    {
+      "name": "org.codehaus.plexus:plexus-utils",
+      "pomSHA256": "6138300481471c7fe6aeb115f912961f886e1a46ee9c2bd2841b65184824da28",
+      "version": "3.6.0"
+    }
+  ],
+  "originalFinding": [
+    "org.codehaus.plexus:plexus-utils",
+    "3.6.0",
+    "GHSA-6fmv-xxpf-w3cw"
+  ],
+  "projectPomSHA256": "847dfeacfeab099a900f11412fb2346433d3b5f10810d81a60c544ea74171767",
+  "proofOfIndependentReview": {
+    "archiveInventorySHA256": "c635521e251cdca1c5628bc7ab64691d8313cc966fd8c53efc7d46cd2bff41b8",
+    "artifactId": 18180770934,
+    "artifactSHA256": "c6613d2d84fbf0c2080c7e33181d761797b276549e70ed70cf4f56bf3e861994",
+    "officialAdvisorySHA256": "cb9f838f7f0d1ec2e24c269d16a6c58d842de495fbceeb8b4abe51e861ce7fe7",
+    "officialDescriptorReceiptSHA256": "3d51ad4eea5035b40c4eda150632746b36b42703fcf99b11ec25310d6e6f4043",
+    "officialRelocationReceiptSHA256": "b04d75ddaf88593d9b160f5c647ad01c6792cb2ce4a90f66110d9de966eb47b4",
+    "originalCoordinates": 371,
+    "originalKnownFindings": 1,
+    "runAttempt": 1,
+    "runId": 52604719196,
+    "sourceCommit": "9e11fd405f38e101100a677a9ed53d43c673075d"
+  },
+  "resolverInventorySHA256": "115c944a8984b9ac2c27120d0076f9cc6cb18507218f3dd546bc7409a08fc2e0",
+  "reviewedApplication": {
+    "bytes": 29872647,
+    "inspectionSHA256": "101d4c98303cb130ae445c8d1b580b8dac78d06f26bacefd19303492de462d6f",
+    "runtimeLibraries": [
+      {
+        "bytes": 654301,
+        "memberPathSHA256": "0547a92fb7b4ebcc9d8d7cea340900b7340eb4fd2171c0dd1f57cd6ab78ee5c0",
+        "sha256": "dc59a732c3fcb60b9a5df01c459a705fccf7dbe3b4858267265ffc72706685fa"
+      },
+      {
+        "bytes": 84930,
+        "memberPathSHA256": "05f83bce7452110202e33b495cba3f8f65186020bce2af902eb069939ca87158",
+        "sha256": "514380571a85f316c83d810e1c77e6edc738dae2fc6a97099d0a474c948f704c"
+      },
+      {
+        "bytes": 809726,
+        "memberPathSHA256": "0bcc31e7766ef9064ffd919874d99abef5028d58007bb85de864d76e458f2d26",
+        "sha256": "34c9696e6fd4ebae87ba36e021fa491dfcb853c72e8dbe3e4177da22a1e9eacc"
+      },
+      {
+        "bytes": 79403,
+        "memberPathSHA256": "0ca59518afdb519f758b77a6aed19efe037a053ca9b126d074ba1b2246514ebc",
+        "sha256": "dd1997207b5d538b67df1610ca5f601133a6eadbfbe1cac451acfe6490552a41"
+      },
+      {
+        "bytes": 50806,
+        "memberPathSHA256": "1c9d31666697817185f15f1e0ba38972dc054282d5c922b1f941513ea28c60f7",
+        "sha256": "38836ae3d6851869e7235d5e2093c0eb4c45b97507b625de5cc38701f56a0439"
+      },
+      {
+        "bytes": 84297,
+        "memberPathSHA256": "22c426d67eefdf55f50ff693c8e99828c885e023f0175d7df43b3a37581078a6",
+        "sha256": "cbb7900c87820e8d86908b88b2e9132cd3ab72c4d5fa64454c226912683563d5"
+      },
+      {
+        "bytes": 106136,
+        "memberPathSHA256": "2718c68c08236d1383b773203a2b16b6e4717c8d997bdf0ed57a21b62af6b4de",
+        "sha256": "63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab"
+      },
+      {
+        "bytes": 77322,
+        "memberPathSHA256": "2771c1000f9077176fc28a2097b87c37c179c280bc1d8715546ddc5c74360183",
+        "sha256": "87356fc32fbb01f8cffd826281abe4f0677d9643c7e2912de11b11789a43aa62"
+      },
+      {
+        "bytes": 23453,
+        "memberPathSHA256": "2966c90f2794642ddd04c8537ab3b44433beaaa02d8913ddc7d0c295cd88b700",
+        "sha256": "c6bcf50777381dfb21320f630af7417ad90ceba679986fb96e38ce298ebd0b5e"
+      },
+      {
+        "bytes": 332460,
+        "memberPathSHA256": "2b59f109773e8daadc1869256b2e75c6fd878d0637169566fca2112b23efc5e9",
+        "sha256": "2e194eba45a67dee19a4e272f4a04b18de8054e9f598b094382f6dae0b0e4b5e"
+      },
+      {
+        "bytes": 26378,
+        "memberPathSHA256": "2b84cd01a4a1b088d2c80704dab137e993fa85ab2dd51b51ef047c438ea4b981",
+        "sha256": "b01f55552284cfb149411e64eabca75e942d26d2e1786b32914250e4330afaa2"
+      },
+      {
+        "bytes": 17647,
+        "memberPathSHA256": "2c2b6428585a2babd7c4e52b9fa4a211042e967ec75e1d9ddfbc4071f5d644ab",
+        "sha256": "7d103f7b60bca44971c66fc3d969ff4ca29f134f565630594059f66705348ff6"
+      },
+      {
+        "bytes": 70255,
+        "memberPathSHA256": "2e138e0f3b3a5ee1fb6e9f0fe2badefa1c847e523a5443bf32d441e222d3b0b9",
+        "sha256": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
+      },
+      {
+        "bytes": 1409428,
+        "memberPathSHA256": "313184a8b81df0ddc61f54cc5872b5770e680831860fe69448ea2933e0588994",
+        "sha256": "cfd28c001c726db7a4ff68c25c8cfe4cf85af067cb068fca539c33d492339ff6"
+      },
+      {
+        "bytes": 491363,
+        "memberPathSHA256": "3beb3863e02ce06c3b9b0b7e026ceb420d0a284f73fa2ce462cc7a9eafd10797",
+        "sha256": "079b3325743d3049d4a03af81eb68db0994d08489246f0845614c09790507858"
+      },
+      {
+        "bytes": 209810,
+        "memberPathSHA256": "3f0a0e5d292416a24ae351be0a2684c280c8c9da7f9ffaf83792154390e2e747",
+        "sha256": "0976b7dbe40b8173caa6700a79b7bb6d9886a5a4ef166179c50b590d0fd7dfc3"
+      },
+      {
+        "bytes": 351428,
+        "memberPathSHA256": "42e55d47b15240d6e8d0bf3e887fdea634df45c521cdbf6864ef72ce023d98fb",
+        "sha256": "f1810a4704ccce019d02bba029dc02a4f2ac0c997f647b465e7d409c1927f822"
+      },
+      {
+        "bytes": 38497,
+        "memberPathSHA256": "45bdd1defb0b0d768631002a1730b3de09703ba2ef7b2c09a185c59408759a3c",
+        "sha256": "2b312ff03d726f5983ebc650dd6411f0fa06b21fea8c4b468238e366931f6f55"
+      },
+      {
+        "bytes": 3064,
+        "memberPathSHA256": "463722250cb16c1ae90f1fbe4758f0e342058f441d2e6a1df5b3080341e8a5f5",
+        "sha256": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66"
+      },
+      {
+        "bytes": 1223422,
+        "memberPathSHA256": "4951fc55f35525849a21b09a46ac4e9943427759d380733f33780b7a742055d6",
+        "sha256": "9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881"
+      },
+      {
+        "bytes": 610183,
+        "memberPathSHA256": "49660c33fa86c899756dc66ebd13c0711e084f5dae792e1f0dc30644d1b245a7",
+        "sha256": "dc6e0d853415795ada57874748af9bbe48ac20d402f8d327368569fa1732ddb6"
+      },
+      {
+        "bytes": 2309832,
+        "memberPathSHA256": "49775e07a546c7449c9e6a6930c83fe61a6ecdba9425150b21de7829e574eaee",
+        "sha256": "9435f94c2060143380c8a83537fb65ca3e93212d8d60197d4c84cb56b1e0ce95"
+      },
+      {
+        "bytes": 1409905,
+        "memberPathSHA256": "4f571ec83dbcb78cd14965b8fcd3c4c2b2f45e5d8975e1af822ab7461fec676c",
+        "sha256": "94981c5460f843a749400816b367f2d6f8d73a3f46b84c594ac5b8fe280a8d41"
+      },
+      {
+        "bytes": 941913,
+        "memberPathSHA256": "523226c7c09396abcae13d29c8dc0e784dc5094155073e9566e823f4cb9b6a13",
+        "sha256": "fc5e327a70b0dbe7226342f4796b29865191b5fdc8322129a34f55ab82d173ee"
+      },
+      {
+        "bytes": 51266,
+        "memberPathSHA256": "59c6d19969e933342639185e02fbe002844a14e5de39ad1fd91ea63cd609f9c2",
+        "sha256": "52e88a70cfd06fffc129e1efc3280dfe1586dbdcffcb81a9755b2fb5f4c98e31"
+      },
+      {
+        "bytes": 951291,
+        "memberPathSHA256": "6e1c3b046d45efb781ae4672bcbb6f4d84546a08ca711f49aa656e8955fba440",
+        "sha256": "62abcf01b50bfbec2833e4a20feb81ba7a0115716b20f6e1b3e5bbbdafd3481b"
+      },
+      {
+        "bytes": 291686,
+        "memberPathSHA256": "7fe53f29094e260f1facdbd81d1506daa8227c34cc4097ab83105f79f2a8f1fa",
+        "sha256": "a921da9f3c51d6a75b6e5ef63bac2666346f366e0f6c7df9fbb37bd83156d246"
+      },
+      {
+        "bytes": 241885,
+        "memberPathSHA256": "817ced9b0927f8bdcb036a58cdf858dda52281e9138831acce9156aac6ac7968",
+        "sha256": "857658c8bdcbff794949a8d9922f88d63ee3751c203c7cd7d21ea97f9e745288"
+      },
+      {
+        "bytes": 51342,
+        "memberPathSHA256": "85c823e658c08bf97bca438bde5335274e9c509fd942d736eb6b21204316b4b7",
+        "sha256": "d01cbe477254327d478c7b830240a25500d63a409893dd1c6b080c012b1160c5"
+      },
+      {
+        "bytes": 6345,
+        "memberPathSHA256": "85e0e479cb1b619cce9056971a7de6e328ff2ed0a387e10a3a587e261c17ded1",
+        "sha256": "062249d0677a0e08039120a2292a8db064c69d04282bf562af2e54c53ff06976"
+      },
+      {
+        "bytes": 1101526,
+        "memberPathSHA256": "869b896d9e4fcf98c32df1f0d8db359c8d065ced58667d0507f8242b017484c9",
+        "sha256": "d9f40e13f6481472ba3af66f723c6b8d7aadbae36a60ceb6976668394b527cb6"
+      },
+      {
+        "bytes": 2188322,
+        "memberPathSHA256": "89538a8cbd0c10d01a09af01cdf31e695e46f6aa8580277f75efc228f94f920e",
+        "sha256": "dafaaf6ebcebb0fe0b56afbf8e14e264cd47ae6fac7e495ae22dfa3a97c37da0"
+      },
+      {
+        "bytes": 2075088,
+        "memberPathSHA256": "9165a46a3034f2923a183f560757a263f990756583a1373f2ab25dd9e7400711",
+        "sha256": "a3509bf54dddca757288445a9866f60eead836685884344bc3be8419a3764b62"
+      },
+      {
+        "bytes": 311241,
+        "memberPathSHA256": "a27786c0f51a15c810524cd88d8e686e6bfce259eb898ae3f4531fa7bace7da1",
+        "sha256": "3fb623a3dd20bcc00790616165a0d53b40b3a7407d78e56d985ad3a7bd1d2ef0"
+      },
+      {
+        "bytes": 18460,
+        "memberPathSHA256": "a2ad97517593e2a29592d5f1d305f7bcd0d71664c8a5ed921483b259d735d43b",
+        "sha256": "f3299bc9cc76763c422aeea0619a4a9dada0f5d515c3ec977f368a7738a41c6b"
+      },
+      {
+        "bytes": 3726531,
+        "memberPathSHA256": "ad4f34dda8a209ff547b00b9d2fa5264c41fc0201b175808c24fbc2d89fe1868",
+        "sha256": "0743278a16033d44e83f70dd26f5a7cfad2d8d7f6068c76cfc3201c89a1323a9"
+      },
+      {
+        "bytes": 105385,
+        "memberPathSHA256": "b7f67b807b8166d52b400a0a0d4d7579c78deea035f844b4dcde74e23b54184c",
+        "sha256": "0b2484cd8e188379960b193513075b1ea5d0d11773c20c44fd41feca71a50de5"
+      },
+      {
+        "bytes": 49479,
+        "memberPathSHA256": "b89c1c34a6e5dab614fb063aa9fd3ea061389bfce55a0d3f9da0c51ba094cd81",
+        "sha256": "521d9f36c4feb1c7ef3cfdb672a78f413e7847b5d92ac0c2bb5aed647944e1c6"
+      },
+      {
+        "bytes": 62672,
+        "memberPathSHA256": "ba4f968990d19e9ddfec9cb3fa9306572564df514908720635970f8cc38d88f7",
+        "sha256": "7c12ee575508f81e22b1db9334b969d0ec54ef0fd1dcba24eeab1a44235fc366"
+      },
+      {
+        "bytes": 430093,
+        "memberPathSHA256": "bd883f2df5ee1b09d7665c5203178875075490d118d1b8c2ab1955b4beb28da6",
+        "sha256": "5df8b5560545306fa31afeab4439491772faee6774e22f815f823e1482161df4"
+      },
+      {
+        "bytes": 75828,
+        "memberPathSHA256": "c524af968473fec8f26718b3748346d9fd3f0c7140e5f731fa28d8a120f23157",
+        "sha256": "d175dbd751dd782a63bde28c7a039520e971f25e84b79c19b8435edc3603e0dc"
+      },
+      {
+        "bytes": 1399377,
+        "memberPathSHA256": "c5db9edf2a05ab4633f34ca1e6bcca79133c2672ba3148ee8ee40636945c9829",
+        "sha256": "c1871a30b4b2ee99281e4beb1edddc429182e59991523774b3fad30f39850e7f"
+      },
+      {
+        "bytes": 276407,
+        "memberPathSHA256": "cc218def206f0d2063094da76a34b490dd313a2867b83ae333404bb92a8cac4d",
+        "sha256": "86efcb8abd3a2aba0abafc8cf970fe83a4cbaa74ea81d80e5a55b32a38046396"
+      },
+      {
+        "bytes": 24196,
+        "memberPathSHA256": "cf71b72950763020c91709881c29e3aa8f8b551e570424b1b8e954f2effb730c",
+        "sha256": "6b10bc838a3c773b3fd02979c7ef4e7a443371fa89bda4415d89099bbee224df"
+      },
+      {
+        "bytes": 379440,
+        "memberPathSHA256": "d143eae3bf20374735175aab8df833b3c85092b0d07d2de77a7141e610543f9c",
+        "sha256": "7d4ee86a4419b322bf9a54fc68543f02302c5c7a247c8b2cbd7778e084e5ffcb"
+      },
+      {
+        "bytes": 177695,
+        "memberPathSHA256": "d1b6641ea643994550a9b32fecfd705e1b5af2b68344e7d0ee11376d1acee08b",
+        "sha256": "84a9021d0aeecd3b1bdf6851f20aee6d9c0a3e81755f204974808109b216ad99"
+      },
+      {
+        "bytes": 297402,
+        "memberPathSHA256": "d440740bde8fe804362b06ee130ea6e1db32fbb573a8ca6dd01a9433e0ecae15",
+        "sha256": "0c3ec8f4da2fb0235c9d95b2043f08e6966233cb1bc93264fe58a685e37ef0e9"
+      },
+      {
+        "bytes": 136868,
+        "memberPathSHA256": "dc9d6a823071652c9c5116c163ea14ac15768805ffe52b7573a8777a357a45f7",
+        "sha256": "554efe0c0fc5d873785f15a4bc9cce5c4e7efd19bee5a9254deb5103b5645f7d"
+      },
+      {
+        "bytes": 172996,
+        "memberPathSHA256": "df4b1de58cce27140e934b3a6830ba068a9a9ac3cfba2d4633a5785ffd036d14",
+        "sha256": "2be45c641b841e81df87292e181f2c203500c5f0e9a1676f135927387f3cf40b"
+      },
+      {
+        "bytes": 64769,
+        "memberPathSHA256": "e34481168dd3290d44c30d429471eb50a0ccf6d2f29215ac5c10f4059fe8838e",
+        "sha256": "7ebb25da59261abfaa2d5eafe3440f60b45ec74fd1d324fba5bffc5afb08c8a4"
+      },
+      {
+        "bytes": 331630,
+        "memberPathSHA256": "f044e5ea645f1dd723684410b3d0ac796834aae1f1bb5a06efdb1a033f7655f3",
+        "sha256": "b52dd08738d00c169f8dafe74aab192f68815dce47c59b7a3e95e692e7fd97b9"
+      },
+      {
+        "bytes": 188351,
+        "memberPathSHA256": "f6b3d093c7e195abee61f92789f09604c0ce14d3ab03f1c26f6044766441eb22",
+        "sha256": "bf5d0e1b3bd2a76b3d5e94aa7b83dba2c3902f8fc94f16b41212961c4753f6cb"
+      },
+      {
+        "bytes": 1961638,
+        "memberPathSHA256": "f7a504bb3e96be138af6eb4a99787c04a5e42a9dc84b6236c5baae89c9c71d61",
+        "sha256": "925583a256e5be730f9b58b86c76f63ab25f26e1a43ff52544de60418653a229"
+      },
+      {
+        "bytes": 82104,
+        "memberPathSHA256": "fb10dbb0e3537f07e8cd26daaf8517c82dedcf47ec6e8c2dfab322a8b852d233",
+        "sha256": "53ca085f4a150f703f49e1aabd935bd03b43e1ea3d55d135438292af22cef56b"
+      },
+      {
+        "bytes": 642942,
+        "memberPathSHA256": "ffaa7b9351d12b0ea5c04c4c5d0be5f03e5083c73a2422df0913f3f47240e59b",
+        "sha256": "720f15562b95ca381cb338a2101ac0a068f4dce5af9b0e32d1e7345ab2b0557a"
+      },
+      {
+        "bytes": 118828,
+        "memberPathSHA256": "ffff78d1b66f7e013ff1064bdbbb7cd3a5fe9996d1e721dbe2769ab53ed4f97d",
+        "sha256": "121d3f29944aef02233274dfb791d02a961913fc7f8bcde376688747d5656901"
+      }
+    ],
+    "sha256": "706709ca961927285da0a92b6f4d57ed234287d003590682579f23adef014b83"
+  },
+  "reviewedStage": "verify-persistent",
+  "schema": "vocschool-reviewed-plexus-descriptor-scope-v1"
+}
