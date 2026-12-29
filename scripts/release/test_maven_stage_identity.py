@@ -68,6 +68,7 @@ class ReviewedDescriptorScopeTests(unittest.TestCase):
                    'bytes':r['bytes'],'matchingPublicCoordinates':[r['coordinate']],'inspection':empty}
                   for n,r in enumerate(rows)]
         app={'sha256':'a'*64,'bytes':100,'inspection':empty|{'nestedArchives':children}}
+        rows.append({'role':'resolver','path':'example/build-only/1/build-only-1.jar','coordinate':'example:build-only:1','sha256':'e'*64,'bytes':7,'inspection':empty})
         arcs={'publicArchives':rows,'application':app}
         spec['approvedPublicArchives']=[scoped.row_identity(r) for r in rows]
         spec['reviewedApplication']={'sha256':app['sha256'],'bytes':app['bytes'],
@@ -76,21 +77,26 @@ class ReviewedDescriptorScopeTests(unittest.TestCase):
         resolver=[]
         for d in spec['officialDescriptorInputs']:
             n,v=d['name'],d['version'];resolver.append({'name':n,'version':v,'files':{n.split(':')[1]+'-'+v+'.pom':d['pomSHA256']}})
-        realm=('\n'.join(spec['actualPlexusClassRealmEntries'])+'\n').encode()
-        return spec,resolver,arcs,realm
+        realm=('\n'.join(spec['actualPlexusClassRealmEntries']+['plugin>example:build-only:1|example:dependency:jar:1'])+'\n').encode()
+        launcher_raw=a.encode([])
+        spec['resolverInventorySHA256']=scoped.object_digest(resolver)
+        spec['launcherInventorySHA256']=scoped.digest(launcher_raw)
+        spec['classRealmSHA256']=scoped.digest(realm)
+        spec['proofOfIndependentReview']['archiveInventorySHA256']=scoped.object_digest(arcs)
+        return spec,resolver,arcs,realm,launcher_raw
 
     def test_only_exact_original_match_and_reviewed_actual_material_can_be_scoped(self):
-        spec,rows,arcs,realm=self.fixture()
-        self.assertTrue(scoped.prove(spec,rows,arcs,realm,spec['projectPomSHA256'],arcs['application']['sha256']))
+        spec,rows,arcs,realm,launcher_raw=self.fixture()
+        self.assertTrue(scoped.prove(spec,rows,scoped.digest(launcher_raw),arcs,realm,spec['projectPomSHA256'],arcs['application']['sha256'],'verify-persistent'))
         coordinates=[scoped.FINDING[:2]]
         def advisory_raw(ids):
             q=a.queries(coordinates,'Maven')
             page={'queries':q,'responseBase64':base64.b64encode(json.dumps({'results':[{'vulns':[{'id':i} for i in ids]}]}).encode()).decode()}
             return a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coordinates),'pages':[page]})
-        def classify(ids,physical=rows,actual=arcs,actual_realm=realm):
+        def classify(ids,physical=rows,actual=arcs,actual_realm=realm,stage='verify-persistent'):
             archive_summary={'inventorySHA256':scoped.object_digest(actual),'actualApplicationSHA256':actual['application']['sha256'],'publicArchiveCount':len(actual['publicArchives'])}
             with patch.object(scoped,'reviewed_spec',return_value=spec):
-                return scoped.classify(coordinates,advisory_raw(ids),a.encode(physical),a.encode(actual),actual_realm,spec['projectPomSHA256'],actual['application']['sha256'],archive_summary)
+                return scoped.classify(coordinates,advisory_raw(ids),a.encode(physical),launcher_raw,a.encode(actual),actual_realm,spec['projectPomSHA256'],actual['application']['sha256'],stage,archive_summary)
         report=classify([scoped.FINDING[2]])
         self.assertEqual(report['knownFindings'],1)
         self.assertEqual(report['outOfExecutionScopeFindings'],[list(scoped.FINDING)])
@@ -111,8 +117,15 @@ class ReviewedDescriptorScopeTests(unittest.TestCase):
         self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
         altered=copy.deepcopy(arcs);altered['application']['inspection']['nestedArchives'].pop()
         self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
-        altered=copy.deepcopy(arcs);altered['publicArchives'].pop()
+        altered=copy.deepcopy(arcs);removed=altered['publicArchives'].pop()
+        self.assertEqual(removed['coordinate'],'example:build-only:1')
+        self.assertEqual(len(altered['application']['inspection']['nestedArchives']),56)
         self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(arcs);altered['publicArchives'].append(altered['publicArchives'][0])
+        self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        self.assertEqual(classify([scoped.FINDING[2]],actual_realm=realm.replace(b'plugin>example:build-only:1|example:dependency:jar:1\n',b''))['unresolvedFindings'],1)
+        for nonreviewed in ('verify-browser','candidate-java-tools'):
+            self.assertEqual(classify([scoped.FINDING[2]],stage=nonreviewed)['unresolvedFindings'],1)
         self.assertEqual(classify([scoped.FINDING[2]],actual_realm=realm.replace(b':jar:4.0.3',b':jar:3.6.0'))['unresolvedFindings'],1)
 
     def test_scope_summary_cannot_lose_original_finding_or_use_unbound_proof(self):

@@ -1792,6 +1792,8 @@
       "sha256": "925583a256e5be730f9b58b86c76f63ab25f26e1a43ff52544de60418653a229"
     }
   ],
+  "classRealmSHA256": "8a170b25a718f3f256f2d73b9fddc16c830fbf1e81c5b25ff7e3303233489d51",
+  "launcherInventorySHA256": "8ff7255424702b4de400d68d72e53aece5b9b3f88e9c02a6b6c8d332906d1b5d",
   "officialDescriptorInputs": [
     {
       "name": "org.apache.maven.plugins:maven-resources-plugin",
@@ -1833,6 +1835,7 @@
     "runId": 52604719196,
     "sourceCommit": "9e11fd405f38e101100a677a9ed53d43c673075d"
   },
+  "resolverInventorySHA256": "115c944a8984b9ac2c27120d0076f9cc6cb18507218f3dd546bc7409a08fc2e0",
   "reviewedApplication": {
     "bytes": 29872647,
     "inspectionSHA256": "101d4c98303cb130ae445c8d1b580b8dac78d06f26bacefd19303492de462d6f",
@@ -2120,5 +2123,6 @@
     ],
     "sha256": "706709ca961927285da0a92b6f4d57ed234287d003590682579f23adef014b83"
   },
+  "reviewedStage": "verify-persistent",
   "schema": "vocschool-reviewed-plexus-descriptor-scope-v1"
 }
