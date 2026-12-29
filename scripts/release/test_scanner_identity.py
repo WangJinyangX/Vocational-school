@@ -15,7 +15,7 @@ def test_fixture():
     others=[{'Path':f'example.invalid/synthetic-{i}','Version':'v1.0.0','Sum':checksum,'GoModSum':checksum} for i in range(101)]
     test_only={"Path":"example.invalid/test-only","Version":"v3.0.0","Sum":checksum,"GoModSum":checksum}
     compiled=[net,*others]
-    fixed=[{"Path":n,"Version":v,"Sum":h,"GoModSum":checksum} for n,(v,h) in s.PATCHED.items()]
+    fixed=[{"Path":n,"Version":v,"Sum":h,"GoModSum":s.OTEL_FIXED_MOD_SUMS.get(n,checksum)} for n,(v,h) in s.PATCHED.items()]
     resolved=[*compiled,test_only,*fixed]
     raw={
         'source-identity.txt':('\n'.join(k+'='+v for k,v in s.ORIGINAL.items())+'\n').encode(),
@@ -91,6 +91,48 @@ def advisory_with(raw,legacy_ids,extra=False):
             groups.append({'vulns':[{'id':i} for i in ids]} if ids else {})
         page['responseBase64']=base64.b64encode(json.dumps({'results':groups}).encode()).decode()
     return audit.encode(report)
+
+
+def otel_version_fixture():
+    # Synthetic physical role replay of the reviewed, *compiled* version scope.
+    raw=test_fixture()
+    zips=raw['actual-module-zips.txt'].decode().splitlines()
+    materials=dict((x.split('  ',1)[1],x.split('  ',1)[0]) for x in raw['actual-module-materials.txt'].decode().splitlines())
+    for path in sorted(s.OTEL_TRACE_COMPILED):
+        version,h1=s.PATCHED[path];stem='./'+path+'/@v/'+version+'.'
+        zips.append(stem+'zip')
+        for ext in ('mod','info','zip'):
+            materials[stem+ext]=s.OTEL_TRACE_PHYSICAL[ext] if path==s.OTEL_TRACE_COORD[0] else 'b'*64
+        raw['build-info.txt']+=('\n\tdep\t'+path+'\t'+version+'\t'+h1).encode()
+        raw['compiled-packages.txt']+=('\n'+path).encode()
+    raw['actual-module-zips.txt']=('\n'.join(sorted(zips))+'\n').encode()
+    raw['actual-module-zips-after-audit.txt']=raw['actual-module-zips.txt']
+    raw['actual-module-materials.txt']=('\n'.join(materials[n]+'  '+n for n in sorted(materials))+'\n').encode()
+    raw['actual-module-materials-after-audit.txt']=raw['actual-module-materials.txt']
+    return raw
+
+
+def synthetic_otel_official_response():
+    # A deliberately shaped public metadata fixture, no reproduced advisory text.
+    expected=s.OTEL_TRACE_OFFICIAL_SCOPE
+    def record(path,affected,fixed):
+        return {'package':{'ecosystem':'go','name':path},'vulnerable_version_range':affected,'first_patched_version':fixed}
+    return {'ghsa_id':expected['ghsa'],'url':s.OTEL_TRACE_ADVISORY_URL,'type':'reviewed','withdrawn_at':None,
+            'source_code_location':'https://github.com/open-telemetry/opentelemetry-go',
+            'vulnerabilities':[record(expected['package'],expected['affectedRange'],None),
+                *[record(expected['package']+'/'+leaf,value,expected['transportFixedVersion']) for leaf,value in expected['transportRanges'].items()]],
+            'references':['https://github.com/open-telemetry/opentelemetry-go/commit/'+expected['fixCommit'],
+                'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0'],
+            'description':'SYNTHETIC NOT A REAL ADVISORY'}
+
+
+def otel_version_advisory(raw,proof=None,ids=(s.OTEL_TRACE_ID,)):
+    document=json.loads(clean_advisory_fixture(raw))
+    for page in document['pages']:
+        groups=[{'vulns':[{'id':i} for i in ids]} if (q['package']['name'],q['version'])==s.OTEL_TRACE_COORD else {} for q in page['queries']]
+        page['responseBase64']=base64.b64encode(json.dumps({'results':groups}).encode()).decode()
+    if proof is not None:document['officialVersionRangeEvidence']=proof
+    return audit.encode(document)
 
 
 def scanner_report_fixture(raw,kind):
@@ -181,6 +223,43 @@ class ScannerIdentityTests(unittest.TestCase):
             for kind in (s.BUILD,s.RUNTIME):
                 report=scanner_report_fixture(raw,kind);report['Results'][1]['Packages'].append({'Name':n,'Version':v})
                 with self.assertRaises(ValueError):s.validate_binary_inventory(report,kind,raw)
+
+    def test_official_otel_affected_version_discrepancy_is_physically_scoped(self):
+        raw=otel_version_fixture(); official=synthetic_otel_official_response()
+        proof=audit.official_otel_proof_from_bytes(json.dumps(official).encode())
+        self.assertNotIn('description',json.dumps(proof))
+        payload=otel_version_advisory(raw,proof)
+        with synthetic_hashes(raw):
+            receipt=s.validate_raw(raw,'a'*64,'a'*64);receipt['moduleAdvisories']=audit.validate(raw,payload)
+            reviewed=receipt['moduleAdvisories'];self.assertEqual(reviewed['knownFindings'],1)
+            self.assertEqual(reviewed['outOfExecutionScopeFindings'],[])
+            self.assertEqual(reviewed['outOfAffectedVersionRangeFindings'],[[*s.OTEL_TRACE_COORD,s.OTEL_TRACE_ID]])
+            self.assertEqual(reviewed['unresolvedFindings'],0);s.validate_summary(receipt)
+            self.assertEqual(audit.validate_coordinates(s.module_coordinates(raw)[0],'Go',payload)['knownFindings'],1)
+            # Missing or mismatched official range, extra id or actual physical source
+            # delta must all remain unresolved. The old broad count is never deleted.
+            changed=copy.deepcopy(proof);changed['scope']['affectedRange']='>= 1.0.0-RC1'
+            for item in (otel_version_advisory(raw),otel_version_advisory(raw,changed),
+                         otel_version_advisory(raw,proof,(s.OTEL_TRACE_ID,'SYNTHETIC-NEW'))):
+                r=audit.validate(raw,item);self.assertGreater(r['unresolvedFindings'],0)
+                with self.assertRaises(ValueError):s.validate_summary({**receipt,'moduleAdvisories':r})
+            changed_material=dict(raw,**{'actual-module-materials.txt':raw['actual-module-materials.txt'].replace(s.OTEL_TRACE_PHYSICAL['zip'].encode(),b'c'*64),
+                'actual-module-materials-after-audit.txt':raw['actual-module-materials-after-audit.txt'].replace(s.OTEL_TRACE_PHYSICAL['zip'].encode(),b'c'*64)})
+            self.assertEqual(audit.validate(changed_material,payload)['unresolvedFindings'],1)
+            removed_link=dict(raw,**{'build-info.txt':('\n'.join(l for l in raw['build-info.txt'].decode().splitlines() if ('\t'+s.OTEL_TRACE_COORD[0]+'\t') not in l)).encode()})
+            self.assertEqual(audit.validate(removed_link,payload)['unresolvedFindings'],1)
+            missing_package=dict(raw,**{'compiled-packages.txt':('\n'.join(p for p in raw['compiled-packages.txt'].decode().splitlines() if p!=s.OTEL_TRACE_COORD[0])).encode()})
+            self.assertEqual(audit.validate(missing_package,payload)['unresolvedFindings'],1)
+            duplicate=copy.deepcopy(raw)
+            duplicate['module-downloads.json']+=('\n'+json.dumps({'Path':s.OTEL_TRACE_COORD[0],'Version':'v1.47.0','Sum':'h1:'+'A'*43+'=','GoModSum':'h1:'+'A'*43+'='})).encode()
+            self.assertEqual(audit.validate(duplicate,otel_version_advisory(duplicate,proof))['unresolvedFindings'],1)
+            changed_doc=copy.deepcopy(official);changed_doc['vulnerabilities'][0]['vulnerable_version_range']='>= 1.0.0-RC1'
+            with self.assertRaises(ValueError):audit.official_otel_proof_from_bytes(json.dumps(changed_doc).encode())
+            changed_doc=copy.deepcopy(official);changed_doc['references']=[]
+            with self.assertRaises(ValueError):audit.official_otel_proof_from_bytes(json.dumps(changed_doc).encode())
+            selected=s.json_stream(raw['module-downloads.json']);next(x for x in selected if x['Path']==s.OTEL_TRACE_COORD[0])['GoModSum']='h1:'+'A'*43+'='
+            bad=dict(raw,**{'module-downloads.json':('\n'.join(json.dumps(x) for x in selected)).encode()})
+            with self.assertRaises(ValueError):s.validate_raw(bad,'a'*64,'a'*64)
 
     def test_real_target_and_compiled_module_inventory(self):
         raw=test_fixture()

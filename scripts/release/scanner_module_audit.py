@@ -52,15 +52,51 @@ def evaluate(pending,raw,findings):
     return next_pending
 
 
+def official_otel_proof_from_bytes(raw):
+    # Only retain identities, affected versions and a digest of the authoritative
+    # public GitHub record. Do not forward advisory descriptions or diagnostics.
+    data=json.loads(raw);expected=identity.OTEL_TRACE_OFFICIAL_SCOPE
+    require(data.get('ghsa_id')==expected['ghsa'] and data.get('url')==identity.OTEL_TRACE_ADVISORY_URL and
+            data.get('type')=='reviewed' and 'withdrawn_at' in data and data['withdrawn_at'] is None and
+            data.get('source_code_location')=='https://github.com/open-telemetry/opentelemetry-go','official affected-version record identity changed')
+    entries=data.get('vulnerabilities');require(isinstance(entries,list),'official affected versions missing')
+    def version_record(path):
+        rows=[x for x in entries if x.get('package')=={'ecosystem':'go','name':path}]
+        require(len(rows)==1 and 'vulnerable_version_range' in rows[0] and 'first_patched_version' in rows[0],'official affected-version package absent or ambiguous')
+        return rows[0].get('vulnerable_version_range'),rows[0].get('first_patched_version')
+    require(version_record(expected['package'])==(expected['affectedRange'],expected['firstPatchedVersion']),
+            'official historical aggregate-module affected range changed')
+    for leaf,affected in expected['transportRanges'].items():
+        require(version_record(expected['package']+'/'+leaf)==(affected,expected['transportFixedVersion']),
+                'official repaired transport-module range changed')
+    refs=data.get('references')
+    need={'https://github.com/open-telemetry/opentelemetry-go/commit/'+expected['fixCommit'],
+          'https://github.com/open-telemetry/opentelemetry-go/releases/tag/v1.48.0'}
+    require(isinstance(refs,list) and need<=set(refs),'official fix or release reference changed')
+    return {'endpoint':identity.OTEL_TRACE_ADVISORY_URL,'responseSHA256':identity.digest(raw),'scope':expected}
+
+
+def collect_official_otel_proof():
+    opener=build_opener(NoRedirect())
+    req=Request(identity.OTEL_TRACE_ADVISORY_URL,headers={'Accept':'application/vnd.github+json',
+        'X-GitHub-Api-Version':'2022-11-28','User-Agent':'vocschool-maintenance'},method='GET')
+    with opener.open(req,timeout=90) as response:
+        require(response.status==200 and response.geturl()==identity.OTEL_TRACE_ADVISORY_URL,'unexpected official advisory endpoint')
+        raw=response.read(LIMIT+1)
+    require(0<len(raw)<=LIMIT,'official advisory response too large')
+    return official_otel_proof_from_bytes(raw)
+
+
 def collect(raw_inputs,path):
     rows,_=identity.module_coordinates(raw_inputs)
-    collect_coordinates(rows,"Go",path)
+    collect_coordinates(rows,"Go",path,reviewed_go=True)
     return validate(raw_inputs,path.read_bytes())
 
 
-def collect_coordinates(rows,ecosystem,path):
+def collect_coordinates(rows,ecosystem,path,reviewed_go=False):
     require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
-    opener=build_opener(NoRedirect()); records=[]; found=set()
+    require(not reviewed_go or ecosystem=="Go",'official Go review scope used with another ecosystem')
+    opener=build_opener(NoRedirect()); records=[]; found=set(); official=None
     try:
         for start in range(0,len(rows),BATCH):
             pending=queries(rows[start:start+BATCH],ecosystem); pages=0
@@ -74,8 +110,12 @@ def collect_coordinates(rows,ecosystem,path):
                 require(0<len(raw)<=LIMIT,'advisory response too large')
                 records.append({'queries':pending,'responseBase64':base64.b64encode(raw).decode('ascii')})
                 pending=evaluate(pending,raw,found)
+        if reviewed_go and (*identity.OTEL_TRACE_COORD,identity.OTEL_TRACE_ID) in found:
+            official=collect_official_otel_proof()
     finally:
-        payload=encode({'endpoint':ENDPOINT,'batchSize':BATCH,'coordinateSHA256':identity.coordinate_digest(rows),'checkedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'pages':records})
+        document={'endpoint':ENDPOINT,'batchSize':BATCH,'coordinateSHA256':identity.coordinate_digest(rows),'checkedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'pages':records}
+        if official is not None:document['officialVersionRangeEvidence']=official
+        payload=encode(document)
         # Preserve the raw responses before enforcing a no-known-finding gate.
         require(len(payload)<=32*1024**2,'advisory receipt too large')
         with path.open('xb') as stream:stream.write(payload)
@@ -91,8 +131,15 @@ def validate(raw_inputs,payload):
     # evidence, full graph, compiler/test and raw linked coordinates. Do not
     # apply this limited disposition if any original identity or role changes.
     disposed=approved if docker_matches==approved and identity.legacy_docker_scope_proven(raw_inputs) else set()
-    remaining=findings-disposed
-    report.update(outOfExecutionScopeFindings=[list(r) for r in sorted(disposed)],unresolvedFindings=len(remaining),
+    trace=(*identity.OTEL_TRACE_COORD,identity.OTEL_TRACE_ID)
+    trace_matches={r for r in findings if r[0]==identity.OTEL_TRACE_COORD[0]}
+    proof=json.loads(payload).get('officialVersionRangeEvidence')
+    version_scope=({trace} if trace_matches=={trace} and identity.official_otel_scope_matches(proof)
+                    and identity.otel_trace_version_scope_proven(raw_inputs) else set())
+    remaining=findings-disposed-version_scope
+    report.update(outOfExecutionScopeFindings=[list(r) for r in sorted(disposed)],
+                  outOfAffectedVersionRangeFindings=[list(r) for r in sorted(version_scope)],
+                  officialVersionRangeProof=proof if version_scope else None,unresolvedFindings=len(remaining),
                   unresolvedFindingCoordinates=[list(r) for r in sorted(remaining)],scopeRoleSHA256=identity.digest(identity.module_roles_bytes(raw_inputs)))
     return report
 
@@ -106,8 +153,9 @@ def validate_coordinates(rows,ecosystem,payload):
 
 def _validated_coordinates(rows,ecosystem,payload):
     require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
-    data=json.loads(payload)
-    require(set(data)=={'endpoint','batchSize','coordinateSHA256','checkedAt','pages'} and data['endpoint']==ENDPOINT and data['batchSize']==BATCH and data['coordinateSHA256']==identity.coordinate_digest(rows),'advisory input identity differs')
+    data=json.loads(payload);keys={'endpoint','batchSize','coordinateSHA256','checkedAt','pages'}
+    allowed=(keys,keys|{'officialVersionRangeEvidence'}) if ecosystem=='Go' else (keys,)
+    require(set(data) in allowed and data['endpoint']==ENDPOINT and data['batchSize']==BATCH and data['coordinateSHA256']==identity.coordinate_digest(rows),'advisory input identity differs')
     checked=datetime.datetime.fromisoformat(data['checkedAt']); require(checked.utcoffset()==datetime.timedelta(0),'advisory UTC timestamp missing')
     records=data['pages'];require(isinstance(records,list),'missing advisory original responses')
     ix=0; findings=set()
@@ -121,5 +169,7 @@ def _validated_coordinates(rows,ecosystem,payload):
             require(0<len(raw)<=LIMIT,'invalid original advisory response length')
             pending=evaluate(pending,raw,findings)
     require(ix==len(records),'unexpected additional advisory response')
+    if 'officialVersionRangeEvidence' in data:
+        require((*identity.OTEL_TRACE_COORD,identity.OTEL_TRACE_ID) in findings,'unrelated affected-version proof')
     return {'endpoint':ENDPOINT,'coordinates':len(rows),'coordinateSHA256':identity.coordinate_digest(rows),
             'responsePages':ix,'knownFindings':len(findings),'checkedAt':data['checkedAt'],'rawSHA256':identity.digest(payload)}, findings

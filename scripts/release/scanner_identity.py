@@ -21,8 +21,61 @@ PATCHED = {
  'go.etcd.io/etcd/client/v3': ('v3.7.5','h1:ihR+iurgyFfgkOTJmpPONl2eVB8k0O8DTkyyVZbYGbQ='),
  'go.etcd.io/etcd/pkg/v3': ('v3.7.5','h1:MV5J/VQ5iCLlbR9Sz2UzbMLnbIwARwKjowNNczj4RFk='),
  'go.etcd.io/etcd/server/v3': ('v3.7.5','h1:lmyMIiRN/hSz7PP89g1JvT+rDD77jh/LzZsSEbGDLHM='),
- 'go.opentelemetry.io/otel/sdk/log': ('v1.47.0','h1:W4N/ZfgpkRRnmARnqYoQ6BrWA0mrj8IzVDNLlpmUJZY='),
+ 'go.opentelemetry.io/otel': ('v1.48.0','h1:+B+p9J2Mt8jNFzbQddQzBt5dcwIzjYZVeRE1pPaTI6Y='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc': ('v0.24.0','h1:KVZbqtAf5shQAfbcWZsxCRiUhxfLuTfGpwhrn9HoFuE='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp': ('v0.24.0','h1:nU6KeHUhxNGvgMS51MRmfJRQibbE/BL60NG7TxKLeZU='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc': ('v1.48.0','h1:CKd9RVqqmcLGld85lD3Din44N924BVhSqfChCRhT0N0='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp': ('v1.48.0','h1:00w9xOQRiXJHmWbFf1Dzff0PrEln/xzKllXGQszKkkU='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace': ('v1.48.0','h1:CuXLX0J8TrokZ6C1XmBYlJgQzVl2GTtMcY5jE23t/hg='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc': ('v1.48.0','h1:/OfvskqWS/gpFk8Uoj9uY1eUS3Ib39LR7CXOxp1RS5E='),
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp': ('v1.48.0','h1:VU+LgQ5ZCS4JUr8xFjkSDRHVGgtbP8uKDG1XiQvwFFg='),
+ 'go.opentelemetry.io/otel/log': ('v1.48.0','h1:End7kfHjTOT7m2aQxasIeXyk03VkGja8OLy/z11DzOw='),
+ 'go.opentelemetry.io/otel/metric': ('v1.48.0','h1:cnE2xH39/AzZLwuCs5Z8f0y92kdskuAz25cSU+tCXiA='),
+ 'go.opentelemetry.io/otel/sdk': ('v1.48.0','h1:qlsDCB0xHG2Fp0MRlPAIoK/I7aMKKJJJCbLfY7U7uQI='),
+ 'go.opentelemetry.io/otel/sdk/log': ('v1.48.0','h1:sZtoUKejhc8aGvNw1xpxA81XP5OP7wCMHHKnbpo7Lo4='),
+ 'go.opentelemetry.io/otel/sdk/metric': ('v1.48.0','h1:zu7cDV8E+M/ZMSHuG4xXp+mJerzJZ9Gvd9PVqzPPa4s='),
+ 'go.opentelemetry.io/otel/trace': ('v1.48.0','h1:iHfNaHEbGEuR+KbEI9A53POz65oqZN4Et+QcRma2iGk='),
 }
+OTEL_FIXED_MOD_SUMS = {
+ 'go.opentelemetry.io/otel': 'h1:eZOWPvdtyhR+5xJ4z53+JXD94Kb6ulSVbRYF5s3Ez9s=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc': 'h1:YmUDdPAnRg3rWqxuBAzokISBEbqzWpavtn25Cpw3OGM=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp': 'h1:z35lW3UxqaqpPkgc3ghOr4Ha2aminOj5bRs1xmzyapg=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc': 'h1:qUGkqTDVgaij20bHNImxin2i6N2lGtaJmEtFKrOSRkM=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp': 'h1:6cidiC3kozfzjGSrqmP5e3+E98gukxseRiMD4+IZUWU=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace': 'h1:OyW2/YjD4TPITIypYuWhLzJ7ko8A9NBPWfxUp36FPr8=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc': 'h1:Az3TuNq1sgPO6CMdWq0jyHloxQmWuou1gHr/JV8ieJU=',
+ 'go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp': 'h1:/XhwmD+kqbGuJZrNYKdkuP6ysLv9FBVfps7XEb4hPCc=',
+ 'go.opentelemetry.io/otel/log': 'h1:J2AqJn5ckRJ/7/gAyI1tvhuy/kjMuKrbnDZ7mkkHPE8=',
+ 'go.opentelemetry.io/otel/metric': 'h1:sgzQ/mqhJzbrA2xUtO3Bh7bqoDwZxtuE1tXBJfS9Lhw=',
+ 'go.opentelemetry.io/otel/sdk': 'h1:FrKDqW0po4chr9XJ48sR8borRbMZ/ym10xrMWQETzFM=',
+ 'go.opentelemetry.io/otel/sdk/log': 'h1:sK0GNDLXMhBcYaSVBJ4wxCMcBO+bvO4OyARi9zxLPSw=',
+ 'go.opentelemetry.io/otel/sdk/metric': 'h1:QuH0bjjuGpdityXBrF3+JmVRvyvKRJeCk3NxBgiQzCo=',
+ 'go.opentelemetry.io/otel/trace': 'h1:bwi5DwkYvU0t4AhGnAkfZ4YJDQosiB0zKnba7+bxvTU=',
+}
+# Official OTel GHSA affected-version mapping: the historical aggregate tracer
+# module is not the newer, separately versioned transport exporter modules.
+# All seven exporter modules are upgraded and independently covered above.
+# OSV querybatch can still return this exact old aggregate-module advisory for
+# 1.48.0 because its conversion drops the published upper version boundary.
+# Never classify a different ID/version, or any unproved physical/linked input.
+OTEL_TRACE_COORD=('go.opentelemetry.io/otel/exporters/otlp/otlptrace','v1.48.0')
+OTEL_TRACE_ID='GHSA-fjhj-hvgg-j937'
+OTEL_TRACE_PHYSICAL={'mod': '57c72dc0116eed9e5f18d6044078128583d3f48e933f72143b4802cf64aa7537', 'info': 'a761dd52050d3e9a87100326f289383851217aef2039e8dcf86d9c8e5b2d69da', 'zip': 'afc49b59664cc1654942739d327f2a6982f67bc05a266d7afce5144e0b505488'}
+OTEL_TRACE_COMPILED={
+    OTEL_TRACE_COORD[0],
+    'go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc',
+    'go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc'}
+OTEL_TRACE_OFFICIAL_SCOPE={
+    'ghsa':OTEL_TRACE_ID, 'package':OTEL_TRACE_COORD[0],
+    'affectedRange':'>= 1.0.0-RC1, < 1.3.0', 'firstPatchedVersion':None,
+    'transportRanges':{'otlptracegrpc':'>= 1.0.0-RC1, < 1.48.0',
+                       'otlptracehttp':'>= 1.0.0-RC2, < 1.48.0'},
+    'transportFixedVersion':'1.48.0',
+    'fixCommit':'46cb0502fa0e4f7f3ace44d9f6bea9f0f24b402c',
+    'releaseCommit':'5c813623d675a4e05a21b0c3497b595681dc2de1',
+    'reviewedOfficialAdvisorySHA256':'fe0f2f5848fde663381fa2731a652938db1e11cb2e1b3fd903861545c3c68146',
+    'reviewedExactSourceProofSHA256':'8a0c62c504b54a3a484cb20c1bb94688fbf4334ac75a16ded50efeaeeace9061'}
+OTEL_TRACE_ADVISORY_URL='https://api.github.com/advisories/'+OTEL_TRACE_ID
 REMOVED_UNUSED_INDIRECT = {'golang.org/x/crypto/openpgp':'v0.1.0-deprecated'}
 # Independently reviewed for this exact local Linux/amd64 scanner source build,
 # not a general vulnerability allowlist or an assessment of any Docker service.
@@ -96,6 +149,8 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     for path,(version,checksum) in PATCHED.items():
         selected_row=by_path.get(path,{})
         require(selected_row.get('Version')==version and not selected_row.get('Replace') and downloaded.get((path,version),{}).get('Sum')==checksum,'reviewed official dependency repair version or checksum differs')
+        if path in OTEL_FIXED_MOD_SUMS:
+            require(downloaded[(path,version)].get('GoModSum')==OTEL_FIXED_MOD_SUMS[path],'reviewed OTel dependency descriptor checksum differs')
     require(all(h1.fullmatch(row.get('Sum','')) and h1.fullmatch(row.get('GoModSum','')) for row in downloaded.values()),'downloaded module content or go.mod checksum absent')
     for row in selected:
         if row.get('Main'): continue
@@ -243,6 +298,48 @@ def legacy_docker_scope_proven(raw):
     return not any(old_package(p) for p,_ in compiled)
 
 
+def otel_trace_version_scope_proven(raw):
+    """A reviewed affected-version discrepancy, not an unused-code exception."""
+    all_roles=json.loads(module_roles_bytes(raw))['modules']
+    # Do not hide an additional old module coordinate behind a dict overwrite.
+    exact_roles={path:[r for r in all_roles if r['path']==path] for path in OTEL_TRACE_COMPILED}
+    if any(len(rows)!=1 for rows in exact_roles.values()):return False
+    roles={path:rows[0] for path,rows in exact_roles.items()}
+    row=roles[OTEL_TRACE_COORD[0]]
+    if ((row.get('path'),row.get('version'))!=OTEL_TRACE_COORD or
+        row.get('actualPhysicalMetadataAndContentSHA256')!=OTEL_TRACE_PHYSICAL or
+        not all(row.get(k) is True for k in ('selected','downloaded','compiled','presentBeforeExhaustiveAudit')) or
+        row.get('auditOnlyDownload') or row.get('buildTool')):return False
+    selected={r['Path']:r for r in json_stream(raw['selected-modules.json'])}
+    downloads={(r['Path'],r['Version']):r for r in json_stream(raw['module-downloads.json'])}
+    linked_rows=[p for line in raw['build-info.txt'].decode().splitlines() if (p:=line.split()) and p[0]=='dep']
+    if any(len(p)!=4 for p in linked_rows if p[1] in OTEL_TRACE_COMPILED):return False
+    compiled_packages=raw['compiled-packages.txt'].decode().splitlines()
+    def owns_package(path, package):
+        if package!=path and not package.startswith(path+'/'):return False
+        # The independently versioned transport modules are nested paths. Their
+        # compiled packages must not satisfy the aggregate module's own scope.
+        return not any(other!=path and other.startswith(path+'/') and
+                       (package==other or package.startswith(other+'/')) for other in selected)
+    # Scope relies on the actual repaired transport modules, not just the
+    # historical aggregate package or a declared version detached from build-info.
+    for path in OTEL_TRACE_COMPILED:
+        version, checksum=PATCHED[path]; chosen=selected.get(path,{})
+        if (chosen.get('Version')!=version or chosen.get('Replace') or
+            downloads.get((path,version),{}).get('Sum')!=checksum or
+            [p for p in linked_rows if p[1]==path]!=[['dep',path,version,checksum]] or
+            not any(owns_package(path,p) for p in compiled_packages) or
+            not roles[path].get('compiled') or not roles[path].get('presentBeforeExhaustiveAudit')):return False
+    return True
+
+
+def official_otel_scope_matches(proof):
+    return (isinstance(proof,dict) and set(proof)=={'endpoint','responseSHA256','scope'} and
+            proof.get('endpoint')==OTEL_TRACE_ADVISORY_URL and
+            isinstance(proof.get('responseSHA256'),str) and HEX.fullmatch(proof['responseSHA256']) is not None and
+            proof.get('scope')==OTEL_TRACE_OFFICIAL_SCOPE)
+
+
 def validate_binary_inventory(report, kind, raw=None):
     # Trivy 0.77.0 names image binary targets relative to the image root.
     target={BUILD:'opt/scanner/bin/trivy',RUNTIME:'usr/local/bin/trivy'}[kind]
@@ -269,7 +366,11 @@ def validate_summary(summary):
     require(HEX.fullmatch(summary['moduleRolesSHA256']) and summary['fixedModuleInputs']=={name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())} and summary['removedUnusedIndirect']==REMOVED_UNUSED_INDIRECT,'actual module role or repaired version evidence absent')
     audit=summary['moduleAdvisories'];require(audit['endpoint']=='https://api.osv.dev/v1/querybatch' and audit['coordinates']==summary['advisoryCoordinateCount'] and audit['coordinateSHA256']==summary['advisoryCoordinatesSHA256'] and HEX.fullmatch(audit['rawSHA256']) and type(audit['responsePages']) is int and audit['responsePages']>=(audit['coordinates']+99)//100,'module advisory coverage incomplete')
     disposed=audit['outOfExecutionScopeFindings'];expected=[[*LEGACY_DOCKER_COORD,i] for i in LEGACY_DOCKER_IDS]
-    require(disposed in ([],expected) and audit['scopeRoleSHA256']==summary['moduleRolesSHA256'] and audit['unresolvedFindings']==0 and audit['unresolvedFindingCoordinates']==[] and audit['knownFindings']==len(disposed),'unresolved module advisory findings or exact non-executable scope evidence absent')
+    range_disposed=audit['outOfAffectedVersionRangeFindings'];proof=audit['officialVersionRangeProof']
+    require((range_disposed==[] and proof is None) or
+            (range_disposed==[[*OTEL_TRACE_COORD,OTEL_TRACE_ID]] and official_otel_scope_matches(proof)),
+            'exact official affected-version scope proof absent or changed')
+    require(disposed in ([],expected) and audit['scopeRoleSHA256']==summary['moduleRolesSHA256'] and audit['unresolvedFindings']==0 and audit['unresolvedFindingCoordinates']==[] and audit['knownFindings']==len(disposed)+len(range_disposed),'unresolved module advisory findings or exact scope evidence absent')
     require(datetime.datetime.fromisoformat(audit['checkedAt']).utcoffset()==datetime.timedelta(0),'module advisory UTC time missing')
 
 
