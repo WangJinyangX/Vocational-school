@@ -54,7 +54,8 @@ def evaluate(pending,raw,findings):
 
 def collect(raw_inputs,path):
     rows,_=identity.module_coordinates(raw_inputs)
-    return collect_coordinates(rows,"Go",path)
+    collect_coordinates(rows,"Go",path)
+    return validate(raw_inputs,path.read_bytes())
 
 
 def collect_coordinates(rows,ecosystem,path):
@@ -83,10 +84,26 @@ def collect_coordinates(rows,ecosystem,path):
 
 def validate(raw_inputs,payload):
     rows,_=identity.module_coordinates(raw_inputs)
-    return validate_coordinates(rows,"Go",payload)
+    report,findings=_validated_coordinates(rows,"Go",payload)
+    approved={(*identity.LEGACY_DOCKER_COORD,i) for i in identity.LEGACY_DOCKER_IDS}
+    docker_matches={r for r in findings if r[0]==identity.LEGACY_DOCKER_COORD[0]}
+    # Keep all 12 original matching records, their exact version, descriptor
+    # evidence, full graph, compiler/test and raw linked coordinates. Do not
+    # apply this limited disposition if any original identity or role changes.
+    disposed=approved if docker_matches==approved and identity.legacy_docker_scope_proven(raw_inputs) else set()
+    remaining=findings-disposed
+    report.update(outOfExecutionScopeFindings=[list(r) for r in sorted(disposed)],unresolvedFindings=len(remaining),
+                  unresolvedFindingCoordinates=[list(r) for r in sorted(remaining)],scopeRoleSHA256=identity.digest(identity.module_roles_bytes(raw_inputs)))
+    return report
 
 
 def validate_coordinates(rows,ecosystem,payload):
+    # General callers (including all Maven inputs) retain their original strict
+    # known-findings gate. No global suppression or weakening of any scanner.
+    return _validated_coordinates(rows,ecosystem,payload)[0]
+
+
+def _validated_coordinates(rows,ecosystem,payload):
     require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
     data=json.loads(payload)
     require(set(data)=={'endpoint','batchSize','coordinateSHA256','checkedAt','pages'} and data['endpoint']==ENDPOINT and data['batchSize']==BATCH and data['coordinateSHA256']==identity.coordinate_digest(rows),'advisory input identity differs')
@@ -104,4 +121,4 @@ def validate_coordinates(rows,ecosystem,payload):
             pending=evaluate(pending,raw,findings)
     require(ix==len(records),'unexpected additional advisory response')
     return {'endpoint':ENDPOINT,'coordinates':len(rows),'coordinateSHA256':identity.coordinate_digest(rows),
-            'responsePages':ix,'knownFindings':len(findings),'checkedAt':data['checkedAt'],'rawSHA256':identity.digest(payload)}
+            'responsePages':ix,'knownFindings':len(findings),'checkedAt':data['checkedAt'],'rawSHA256':identity.digest(payload)}, findings

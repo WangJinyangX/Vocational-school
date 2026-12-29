@@ -23,6 +23,20 @@ PATCHED = {
  'go.etcd.io/etcd/server/v3': ('v3.7.5','h1:lmyMIiRN/hSz7PP89g1JvT+rDD77jh/LzZsSEbGDLHM='),
  'go.opentelemetry.io/otel/sdk/log': ('v1.47.0','h1:W4N/ZfgpkRRnmARnqYoQ6BrWA0mrj8IzVDNLlpmUJZY='),
 }
+REMOVED_UNUSED_INDIRECT = {'golang.org/x/crypto/openpgp':'v0.1.0-deprecated'}
+# Independently reviewed for this exact local Linux/amd64 scanner source build,
+# not a general vulnerability allowlist or an assessment of any Docker service.
+# The complete official raw advisory report and graph metadata remain mandatory.
+LEGACY_DOCKER_COORD=('github.com/docker/docker','v28.5.2+incompatible')
+LEGACY_DOCKER_IDS=tuple(sorted((
+    'GHSA-6m9p-4h64-m6vh','GHSA-7cfq-22r6-qp73','GHSA-pxq6-2prw-chj9','GHSA-rg2x-37c3-w2rh',
+    'GHSA-vp62-88p7-qqf5','GHSA-x86f-5xw2-fm2r','GO-2026-4883','GO-2026-4887',
+    'GO-2026-5617','GO-2026-5668','GO-2026-5746','GO-2026-7067')))
+LEGACY_DOCKER_PHYSICAL={'info':'2b6e631e69df7fb00d2f72e4784953926dd639fdde516db1ab0750deb065f81e',
+    'mod':'91fd0ed2743da47a21157d0f6b7685932f54a8c363217e6c5bc67cf223ffd822','zip':None}
+LEGACY_DOCKER_INCOMING=[['github.com/aquasecurity/testdocker@v0.0.0-20260423080828-99e7cbfdbe56','v28.2.2+incompatible'],
+    ['github.com/aquasecurity/trivy','v28.5.2+incompatible'],['github.com/aquasecurity/trivy-kubernetes@v0.9.1','v28.2.2+incompatible']]
+MODERN_DOCKER_MODULES={('github.com/moby/moby/api','v1.56.1'),('github.com/moby/moby/client','v0.6.2')}
 BUILD = 'scanner-tools'
 RUNTIME = 'scanner-runtime'
 PROVENANCE = ('source-identity.txt', 'source-archive.json', 'original-go.mod', 'original-go.sum', 'go.mod', 'go.sum',
@@ -56,6 +70,9 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     require(identity==ORIGINAL,'scanner official source or toolchain lock differs')
     archive=json.loads(raw['source-archive.json']);require(set(archive)=={'moduleH1','zipSHA256','zipBytes','files'} and archive['moduleH1']==ORIGINAL['module_sum'] and HEX.fullmatch(archive['zipSHA256']) and type(archive['zipBytes']) is int and archive['zipBytes']>0 and type(archive['files']) is int and archive['files']>100,'actual upstream ZIP identity differs')
     require(digest(raw['original-go.mod'])==ORIGINAL_MOD_SHA and digest(raw['LICENSE'])==LICENSE_SHA and raw['original-go.sum'],'original release/license identity differs')
+    for path,version in REMOVED_UNUSED_INDIRECT.items():
+        declaration=rb'(?m)^\s*'+re.escape(path.encode())+rb'\s+'+re.escape(version.encode())+rb'\s+// indirect\s*$'
+        require(re.search(declaration,raw['original-go.mod']) and not any(path.encode() in raw[n] for n in ('go.mod','module-graph.txt','compiled-packages.txt','test-packages.json','selected-modules.json','build-info.txt')),'unused indirect removal did not match original/actual graph and package scope')
     require(re.search(rb'(?m)^\s*golang.org/x/net\s+v0\.64\.0\s*$',raw['go.mod']), 'selected patched declaration absent')
     require((b'golang.org/x/net v0.64.0 '+ORIGINAL['x_net_sum'].encode()) in raw['go.sum'],'official fixed module checksum absent')
     info=raw['build-info.txt'].decode('utf-8').splitlines()
@@ -128,7 +145,7 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     return {'identity':ORIGINAL,'goVersion':'go1.27.5','binarySHA256':built_binary_SHA256,
             'files':{k:digest(v) for k,v in sorted(raw.items())},'selectedModules':len(selected),'compiledModules':len(compiled),'compiledPackages':len(packages),
             'testPackages':len(test_packages),'testModules':len(test_modules),'advisoryCoordinateCount':len(coordinates),
-            'advisoryCoordinatesSHA256':coordinate_digest(coordinates),'compiledCoordinatesSHA256':coordinate_digest(compiled_coordinates),'fixedModuleInputs':{name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())},'moduleRolesSHA256':digest(module_roles_bytes(raw))}
+            'advisoryCoordinatesSHA256':coordinate_digest(coordinates),'compiledCoordinatesSHA256':coordinate_digest(compiled_coordinates),'fixedModuleInputs':{name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())},'removedUnusedIndirect':REMOVED_UNUSED_INDIRECT,'moduleRolesSHA256':digest(module_roles_bytes(raw))}
 
 
 def coordinate_digest(rows):
@@ -192,6 +209,40 @@ def module_roles_bytes(raw):
     return json.dumps({'coordinates':len(entries),'modules':entries,'preAuditZipCount':len(actual_zips)},sort_keys=True,separators=(',',':')).encode()+b'\n'
 
 
+def legacy_docker_scope_proven(raw):
+    """Require the independently reviewed *exact* non-executable input role.
+
+    This is intentionally more precise than ignoring an indirect dependency:
+    actual descriptor bytes exist, but production/test packages, the linked
+    binary and actual physical source material must not contain this old module.
+    The separately acquired audit ZIP is still queried without omission.
+    """
+    roles=json.loads(module_roles_bytes(raw))['modules'];rows=[r for r in roles if r['path']==LEGACY_DOCKER_COORD[0]]
+    if len(rows)!=1:return False
+    row=rows[0]
+    if ((row['path'],row['version'])!=LEGACY_DOCKER_COORD or
+        row['actualPhysicalMetadataAndContentSHA256']!=LEGACY_DOCKER_PHYSICAL or
+        row['incomingRequirements']!=LEGACY_DOCKER_INCOMING or
+        not (row['selected'] and row['downloaded'] and row['auditOnlyDownload']) or
+        any(row[k] for k in ('compiled','tested','buildTool','presentBeforeExhaustiveAudit'))):return False
+    # Confirm the exact two upstream legacy-descriptor parents and their current
+    # roles rather than accepting unattached edges with the same text.
+    parents={r['path']:r for r in roles if r['path'] in ('github.com/aquasecurity/testdocker','github.com/aquasecurity/trivy-kubernetes')}
+    if set(parents)!={'github.com/aquasecurity/testdocker','github.com/aquasecurity/trivy-kubernetes'}:return False
+    testdocker=parents['github.com/aquasecurity/testdocker'];kubernetes=parents['github.com/aquasecurity/trivy-kubernetes']
+    if (testdocker['version']!='v0.0.0-20260423080828-99e7cbfdbe56' or not testdocker['auditOnlyDownload'] or
+        testdocker['compiled'] or testdocker['tested'] or testdocker['presentBeforeExhaustiveAudit'] or
+        kubernetes['version']!='v0.9.1' or not kubernetes['compiled'] or not kubernetes['presentBeforeExhaustiveAudit'] or kubernetes['tested']):return False
+    actual_modern={(r['path'],r['version']) for r in roles if r['compiled'] and r['path'].startswith('github.com/moby/moby/')}
+    if actual_modern!=MODERN_DOCKER_MODULES:return False
+    prefix=LEGACY_DOCKER_COORD[0]
+    def old_package(path):return path==prefix or path.startswith(prefix+'/') or path.startswith(prefix+' ')
+    if any(old_package(p) for p in raw['compiled-packages.txt'].decode().splitlines()):return False
+    if any(old_package(p['ImportPath']) or old_package((p.get('Module') or {}).get('Path','')) for p in json_stream(raw['test-packages.json'])):return False
+    _,compiled=module_coordinates(raw)
+    return not any(old_package(p) for p,_ in compiled)
+
+
 def validate_binary_inventory(report, kind, raw=None):
     # Trivy 0.77.0 names image binary targets relative to the image root.
     target={BUILD:'opt/scanner/bin/trivy',RUNTIME:'usr/local/bin/trivy'}[kind]
@@ -200,6 +251,7 @@ def validate_binary_inventory(report, kind, raw=None):
     packages=items[0].get('Packages')
     require(isinstance(packages,list) and len(packages)>100,'Trivy binary dependency inventory incomplete')
     pairs={(p.get('Name'),p.get('Version')) for p in packages}
+    require(not any(isinstance(n,str) and (n==LEGACY_DOCKER_COORD[0] or n.startswith(LEGACY_DOCKER_COORD[0]+'/')) for n,_ in pairs),'legacy Docker module unexpectedly present in exact actual binary inventory')
     require(('stdlib','v1.27.5') in pairs and ('golang.org/x/net','v0.64.0') in pairs and ('golang.org/x/net','v0.62.0') not in pairs,'actual scanner Go stdlib or patched module not inventoried')
     if raw is not None:
         _, compiled=module_coordinates(raw)
@@ -214,8 +266,10 @@ def validate_summary(summary):
     require(all(type(summary[k]) is int and summary[k]>100 for k in ('selectedModules','compiledModules','compiledPackages')),'scanner module coverage incomplete')
     require(type(summary['testPackages']) is int and summary['testPackages']>0 and type(summary['testModules']) is int and summary['testModules']>=0,'test dependency evidence absent')
     require(type(summary['advisoryCoordinateCount']) is int and summary['advisoryCoordinateCount']>100 and all(HEX.fullmatch(summary[k]) for k in ('advisoryCoordinatesSHA256','compiledCoordinatesSHA256')),'module advisory identity absent')
-    require(HEX.fullmatch(summary['moduleRolesSHA256']) and summary['fixedModuleInputs']=={name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())},'actual module role or repaired version evidence absent')
-    audit=summary['moduleAdvisories'];require(audit['endpoint']=='https://api.osv.dev/v1/querybatch' and audit['coordinates']==summary['advisoryCoordinateCount'] and audit['coordinateSHA256']==summary['advisoryCoordinatesSHA256'] and audit['knownFindings']==0 and HEX.fullmatch(audit['rawSHA256']) and type(audit['responsePages']) is int and audit['responsePages']>=(audit['coordinates']+99)//100,'module advisory coverage incomplete or known findings remain')
+    require(HEX.fullmatch(summary['moduleRolesSHA256']) and summary['fixedModuleInputs']=={name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())} and summary['removedUnusedIndirect']==REMOVED_UNUSED_INDIRECT,'actual module role or repaired version evidence absent')
+    audit=summary['moduleAdvisories'];require(audit['endpoint']=='https://api.osv.dev/v1/querybatch' and audit['coordinates']==summary['advisoryCoordinateCount'] and audit['coordinateSHA256']==summary['advisoryCoordinatesSHA256'] and HEX.fullmatch(audit['rawSHA256']) and type(audit['responsePages']) is int and audit['responsePages']>=(audit['coordinates']+99)//100,'module advisory coverage incomplete')
+    disposed=audit['outOfExecutionScopeFindings'];expected=[[*LEGACY_DOCKER_COORD,i] for i in LEGACY_DOCKER_IDS]
+    require(disposed in ([],expected) and audit['scopeRoleSHA256']==summary['moduleRolesSHA256'] and audit['unresolvedFindings']==0 and audit['unresolvedFindingCoordinates']==[] and audit['knownFindings']==len(disposed),'unresolved module advisory findings or exact non-executable scope evidence absent')
     require(datetime.datetime.fromisoformat(audit['checkedAt']).utcoffset()==datetime.timedelta(0),'module advisory UTC time missing')
 
 

@@ -40,6 +40,6 @@ with zipfile.ZipFile(db/'src.zip') as zs:
     assert len(matches)==1 and zs.read(matches[0])==source, 'exact actual Go source not extracted'
 raw=(dest/'go-codeql.sarif').read_bytes();sarif=json.loads(raw);runs=sarif['runs'];assert sarif['version']=='2.1.0' and runs and all(r['tool']['driver']['name']=='CodeQL' and isinstance(r.get('results'),list) for r in runs)
 assert all(inv.get('executionSuccessful') is not False for r in runs for inv in r.get('invocations',[])), 'CodeQL reported incomplete analysis'
-report={'source':os.environ['GITHUB_SHA'],'prHead':os.environ['PR_HEAD'],'relative':relative,'sourceSHA256':hashlib.sha256(source).hexdigest(),'sarifSHA256':hashlib.sha256(raw).hexdigest(),'goVersion':'go1.27.5','suite':'go-code-scanning.qls','results':sum(len(r['results']) for r in runs),'uploadedToDefaultSetup':False}
+report={'source':os.environ['GITHUB_SHA'],'prHead':os.environ['PR_HEAD'],'run':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],'relative':relative,'sourceSHA256':hashlib.sha256(source).hexdigest(),'sarifSHA256':hashlib.sha256(raw).hexdigest(),'goVersion':'go1.27.5','suite':'go-code-scanning.qls','results':sum(len(r['results']) for r in runs),'uploadedToDefaultSetup':False}
 (dest/'receipt.json').write_text(json.dumps(report,sort_keys=True,indent=2)+'\n');print('ACTUAL_GO_CODEQL',report['source'],report['prHead'],report['sarifSHA256'],report['results']);assert report['results']==0,'unresolved independent Go CodeQL findings'
 PY

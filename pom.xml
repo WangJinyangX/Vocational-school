@@ -48,8 +48,12 @@
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.5.0</version>
-        <!-- Keep the plugin's 3.6.x dependency on the first reviewed patched release. -->
-        <dependencies><dependency><groupId>org.codehaus.plexus</groupId><artifactId>plexus-utils</artifactId><version>3.6.1</version></dependency></dependencies>
+        <!-- Keep the resource plugin itself; its maintained filtering 3.5.1 descriptor
+             requests patched Plexus 3.6.1, avoiding the old resolved POM-only input. -->
+        <dependencies>
+          <dependency><groupId>org.apache.maven.shared</groupId><artifactId>maven-filtering</artifactId><version>3.5.1</version></dependency>
+          <dependency><groupId>org.codehaus.plexus</groupId><artifactId>plexus-utils</artifactId><version>3.6.1</version></dependency>
+        </dependencies>
       </plugin>
     </plugins>
   </build>

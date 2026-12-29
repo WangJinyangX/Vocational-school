@@ -130,6 +130,7 @@ def classrealm(raw,records):
     selected('org.apache.maven.plugins:maven-compiler-plugin','org.apache.maven.shared:maven-shared-utils','3.5.0')
     selected('org.apache.maven.plugins:maven-compiler-plugin','commons-io:commons-io','2.22.0')
     selected('org.apache.maven.plugins:maven-resources-plugin','org.codehaus.plexus:plexus-utils','3.6.1')
+    selected('org.apache.maven.plugins:maven-resources-plugin','org.apache.maven.shared:maven-filtering','3.5.1')
     selected('org.springframework.boot:spring-boot-maven-plugin','org.apache.commons:commons-compress','1.28.0')
     selected('org.springframework.boot:spring-boot-maven-plugin','org.apache.commons:commons-lang3','3.21.0')
     selected('org.springframework.boot:spring-boot-maven-plugin','org.codehaus.plexus:plexus-utils','3.6.4')

@@ -58,6 +58,8 @@ class Contracts(unittest.TestCase):
                      files={n:sha for n in c.scanner_identity.PROVENANCE})
         scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(c.scanner_identity.PATCHED.items())}
         scanner["moduleRolesSHA256"]=sha
+        scanner["removedUnusedIndirect"]=c.scanner_identity.REMOVED_UNUSED_INDIRECT
+        scanner["moduleAdvisories"].update(outOfExecutionScopeFindings=[],unresolvedFindings=0,unresolvedFindingCoordinates=[],scopeRoleSHA256=sha)
         scanner["files"]["original-go.mod"]=c.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=c.scanner_identity.LICENSE_SHA
         expected = c.build_outputs({

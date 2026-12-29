@@ -32,6 +32,8 @@ class PublicationTests(unittest.TestCase):
                      files={n:sha for n in p.scanner_identity.PROVENANCE})
         scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(p.scanner_identity.PATCHED.items())}
         scanner["moduleRolesSHA256"]=sha
+        scanner["removedUnusedIndirect"]=p.scanner_identity.REMOVED_UNUSED_INDIRECT
+        scanner["moduleAdvisories"].update(outOfExecutionScopeFindings=[],unresolvedFindings=0,unresolvedFindingCoordinates=[],scopeRoleSHA256=sha)
         scanner["files"]["original-go.mod"]=p.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=p.scanner_identity.LICENSE_SHA
         closure["scannerAuxiliary"]=scanner

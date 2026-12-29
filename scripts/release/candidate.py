@@ -546,7 +546,7 @@ def capture_scanner(graph, work):
     req(sha(runtime, "/usr/share/licenses/trivy/LICENSE") == summary["files"]["LICENSE"])
     req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version"))
     (work / "scanner-identity.json").write_bytes(js(summary) + b"\n")
-    print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"],"module-advisory-inputs",summary["advisoryCoordinateCount"],"known-findings",summary["moduleAdvisories"]["knownFindings"],"rolesSHA256",summary["moduleRolesSHA256"],flush=True)
+    print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"],"module-advisory-inputs",summary["advisoryCoordinateCount"],"known-findings",summary["moduleAdvisories"]["knownFindings"],"exact-out-of-execution-scope",len(summary["moduleAdvisories"]["outOfExecutionScopeFindings"]),"unresolved-findings",summary["moduleAdvisories"]["unresolvedFindings"],"rolesSHA256",summary["moduleRolesSHA256"],flush=True)
     scanner_identity.validate_summary(summary)
     return summary
 

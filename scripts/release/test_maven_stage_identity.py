@@ -8,7 +8,7 @@ import maven_stage_identity as m
 import scanner_module_audit as a
 
 
-CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1'),('org.apache.maven.plugins:maven-jar-plugin','3.5.1'),('org.apache.commons:commons-compress','1.28.0'),('org.apache.commons:commons-lang3','3.21.0'),('org.codehaus.plexus:plexus-utils','3.6.4'),('org.apache.maven.plugins:maven-shade-plugin','3.6.2'),('org.apache.maven:maven-archiver','3.7.0'),('org.codehaus.plexus:plexus-archiver','4.16.1')]
+CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1'),('org.apache.maven.plugins:maven-jar-plugin','3.5.1'),('org.apache.commons:commons-compress','1.28.0'),('org.apache.commons:commons-lang3','3.21.0'),('org.codehaus.plexus:plexus-utils','3.6.4'),('org.apache.maven.plugins:maven-shade-plugin','3.6.2'),('org.apache.maven:maven-archiver','3.7.0'),('org.codehaus.plexus:plexus-archiver','4.16.1'),('org.apache.maven.shared:maven-filtering','3.5.1')]
 
 
 def synthetic_physical(root):
@@ -24,7 +24,7 @@ def synthetic_realm():
         n,v=member;return 'plugin>'+plugin+'|'+n+':jar:'+v
     rows=[]
     for n,v in [*CORE[:4],CORE[7]]:rows.append(line(n+':'+v,(n,v)))
-    for p,member in ((CORE[0],CORE[4]),(CORE[0],CORE[5]),(CORE[1],CORE[6]),*[ (CORE[3],m) for m in CORE[8:12]],*[ (CORE[7],m) for m in CORE[12:14]]):
+    for p,member in ((CORE[0],CORE[4]),(CORE[0],CORE[5]),(CORE[1],CORE[6]),(CORE[1],CORE[14]),*[ (CORE[3],m) for m in CORE[8:12]],*[ (CORE[7],m) for m in CORE[12:14]]):
         rows.append(line(p[0]+':'+p[1],member))
     return ('\n'.join(sorted(rows))+'\n').encode()
 

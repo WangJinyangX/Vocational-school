@@ -26,6 +26,12 @@ cd /work/source
 cp go.mod "$out/original-go.mod"
 cp go.sum "$out/original-go.sum"
 cp LICENSE "$out/LICENSE"
+# Remove only the unused indirect OpenPGP descriptor. The immutable original
+# upstream manifest is retained above. The actual R2 alternate-modfile graph
+# (two original raw CI reports and its independent review) proved that removing
+# this single requirement changes just that selected module's three graph edges
+# and not the 3202 production or the 1184 actual test package identities.
+go mod edit -droprequire=golang.org/x/crypto/openpgp
 # Official fixed versions verified against the current upstream public module service and checksum database.
 # Keep the etcd stable maintenance line aligned; do not substitute a different major protocol.
 go get golang.org/x/net@v0.64.0 \
@@ -51,6 +57,9 @@ go mod verify
 # exhaustive audit deliberately fetches the additional selected materials. Cached presence
 # is distinguished from actual compiled/test package participation; never suppress any advisory.
 go list -mod=readonly -m -json all > "$out/selected-modules.json"
+if grep -F 'golang.org/x/crypto/openpgp' go.mod "$out/module-graph.txt" "$out/compiled-packages.txt" "$out/test-packages.json" "$out/selected-modules.json"; then
+    echo 'Unused removed indirect OpenPGP module is still in actual tool inputs' >&2; exit 1
+fi
 actual_materials() {
     (cd "$GOMODCACHE/cache/download" && find . -type f -path '*/@v/*' \( \
         -name '*.mod' -o -name '*.info' -o -name '*.zip' \) | LC_ALL=C sort |
