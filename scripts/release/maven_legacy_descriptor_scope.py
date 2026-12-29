@@ -14,6 +14,9 @@ import scanner_module_audit as advisory
 
 SPEC=Path(__file__).with_name('maven-reviewed-plexus-descriptor-scope-v1.json')
 SPEC_SHA='b0284b32c871657261683eab8d3fa72c36aee8ad1b3ebf708bf6fb1d8de33376'
+BROWSER_SPEC=Path(__file__).with_name('maven-reviewed-plexus-descriptor-browser-v1.json')
+BROWSER_SPEC_SHA='ed6476a2e29df7bd13809ac7c9f4a5350189c9d1e60421bd70dc90d1cdd15645'
+SPECS={'verify-persistent':(SPEC,SPEC_SHA,223),'verify-browser':(BROWSER_SPEC,BROWSER_SPEC_SHA,216)}
 FINDING=('org.codehaus.plexus:plexus-utils','3.6.0','GHSA-6fmv-xxpf-w3cw')
 DESCRIPTOR_SHA='6138300481471c7fe6aeb115f912961f886e1a46ee9c2bd2841b65184824da28'
 RUNTIME_COUNT=56
@@ -31,11 +34,12 @@ def object_digest(obj):
     return digest(advisory.encode(obj))
 
 
-def reviewed_spec():
-    raw=SPEC.read_bytes()
-    require(digest(raw)==SPEC_SHA,'reviewed precise Maven scope input differs')
+def reviewed_spec(stage='verify-persistent'):
+    if stage not in SPECS:return None
+    path,expected_sha,count=SPECS[stage];raw=path.read_bytes()
+    require(digest(raw)==expected_sha,'reviewed precise Maven scope input differs')
     value=json.loads(raw)
-    require(value['schema']=='vocschool-reviewed-plexus-descriptor-scope-v1' and value['originalFinding']==list(FINDING) and value['reviewedStage']=='verify-persistent' and len(value['approvedPublicArchives'])==223 and len(value['reviewedApplication']['runtimeLibraries'])==RUNTIME_COUNT,'reviewed precise Maven scope input incomplete')
+    require(value['schema']=='vocschool-reviewed-plexus-descriptor-scope-v1' and value['originalFinding']==list(FINDING) and value['reviewedStage']==stage and len(value['approvedPublicArchives'])==count and len(value['reviewedApplication']['runtimeLibraries'])==RUNTIME_COUNT,'reviewed precise Maven scope input incomplete')
     require(len(value['officialDescriptorInputs'])==4 and len(value['actualPlexusClassRealmEntries'])==4,'reviewed descriptor or realm identities incomplete')
     return value
 
@@ -91,7 +95,7 @@ def prove(spec,resolver,launcher_sha,archive,realm,pom_sha,jar_sha,stage):
 
 
 def proof_fields(spec,resolver_sha,launcher_sha,archive_summary,realm_sha,pom_sha,stage):
-    return {'reviewedSpecSHA256':SPEC_SHA,'reviewedEvidence':spec['proofOfIndependentReview'],
+    return {'reviewedSpecSHA256':SPECS[stage][1],'reviewedEvidence':spec['proofOfIndependentReview'],
             'exactFinding':list(FINDING),'descriptorSHA256':DESCRIPTOR_SHA,'projectPomSHA256':pom_sha,
             'reviewedStage':stage,'actualResolverInventorySHA256':resolver_sha,'actualLauncherInventorySHA256':launcher_sha,'actualArchiveInventorySHA256':archive_summary['inventorySHA256'],
             'actualClassRealmSHA256':realm_sha,'actualApplicationSHA256':archive_summary['actualApplicationSHA256'],
@@ -104,8 +108,8 @@ def classify(coordinates,advisory_raw,resolver_raw,launcher_raw,archive_raw,real
     # If there is ANY other original match, changed identity or missing proof,
     # the stage remains blocked. Preserve the complete original advisory pages.
     if findings=={FINDING}:
-        spec=reviewed_spec()
-        if digest(resolver_raw)==spec['resolverInventorySHA256'] and prove(spec,json.loads(resolver_raw),digest(launcher_raw),json.loads(archive_raw),realm_raw,pom_sha,jar_sha,stage):
+        spec=reviewed_spec(stage)
+        if spec is not None and digest(resolver_raw)==spec['resolverInventorySHA256'] and prove(spec,json.loads(resolver_raw),digest(launcher_raw),json.loads(archive_raw),realm_raw,pom_sha,jar_sha,stage):
             disposed={FINDING}
             proof=proof_fields(spec,digest(resolver_raw),digest(launcher_raw),archive_summary,digest(realm_raw),pom_sha,stage)
     unresolved=findings-disposed
@@ -119,7 +123,8 @@ def validate_summary(summary):
     a=summary['advisories'];disposed=a['outOfExecutionScopeFindings']
     require(disposed in ([],[list(FINDING)]) and a['unresolvedFindings']==0 and a['unresolvedFindingCoordinates']==[] and a['knownFindings']==len(disposed),'unresolved Maven advisory findings; exact non-executed descriptor not proved')
     if disposed:
-        spec=reviewed_spec();archive=summary['archiveInventory']
+        spec=reviewed_spec(summary['stage']);archive=summary['archiveInventory']
+        require(spec is not None,'no independent exact baseline for this actual stage')
         require(summary['stage']==spec['reviewedStage'] and summary['pomSHA256']==spec['projectPomSHA256'] and summary['appJarSHA256']==spec['reviewedApplication']['sha256'] and archive['actualApplicationSHA256']==summary['appJarSHA256'] and archive['applicationNestedArchives']==RUNTIME_COUNT and archive['publicArchiveCount']==len(spec['approvedPublicArchives']) and archive['inventorySHA256']==spec['proofOfIndependentReview']['archiveInventorySHA256'] and summary['resolverInventorySHA256']==spec['resolverInventorySHA256'] and summary['launcherInventorySHA256']==spec['launcherInventorySHA256'] and summary['classRealm']['sha256']==spec['classRealmSHA256'],'Maven exact reviewed stage material boundary changed')
         require(a['scopeProof']==proof_fields(spec,summary['resolverInventorySHA256'],summary['launcherInventorySHA256'],archive,summary['classRealm']['sha256'],summary['pomSHA256'],summary['stage']),'actual same-stage Maven scope receipt differs')
     else:

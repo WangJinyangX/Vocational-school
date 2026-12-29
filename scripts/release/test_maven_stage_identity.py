@@ -57,6 +57,15 @@ def maven_fixture(pom_sha,jar_sha,image):
 
 
 class ReviewedDescriptorScopeTests(unittest.TestCase):
+    def test_distinct_exact_stage_baselines_do_not_inherit(self):
+        persistent=scoped.reviewed_spec("verify-persistent")
+        browser=scoped.reviewed_spec("verify-browser")
+        self.assertEqual(len(persistent["approvedPublicArchives"]),223)
+        self.assertEqual(len(browser["approvedPublicArchives"]),216)
+        self.assertNotEqual(persistent["resolverInventorySHA256"],browser["resolverInventorySHA256"])
+        self.assertEqual(persistent["reviewedApplication"],browser["reviewedApplication"])
+        self.assertIsNone(scoped.reviewed_spec("candidate-java-tools"))
+
     def fixture(self):
         # Synthetic identities exercise the binding rules without embedding any
         # archive contents, old implementation, real private report or scanner.
