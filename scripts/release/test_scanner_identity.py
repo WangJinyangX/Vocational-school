@@ -226,12 +226,25 @@ class ScannerIdentityTests(unittest.TestCase):
 
     def test_official_otel_affected_version_discrepancy_is_physically_scoped(self):
         raw=otel_version_fixture(); official=synthetic_otel_official_response()
-        proof=audit.official_otel_proof_from_bytes(json.dumps(official).encode())
+        official_bytes=json.dumps(official).encode()
+        synthetic_scope={**s.OTEL_TRACE_OFFICIAL_SCOPE,'reviewedOfficialAdvisorySHA256':s.digest(official_bytes)}
+        patched=patch.object(s,'OTEL_TRACE_OFFICIAL_SCOPE',synthetic_scope);patched.start();self.addCleanup(patched.stop)
+        proof=audit.official_otel_proof_from_bytes(official_bytes)
         self.assertNotIn('description',json.dumps(proof))
         payload=otel_version_advisory(raw,proof)
         with synthetic_hashes(raw):
             receipt=s.validate_raw(raw,'a'*64,'a'*64);receipt['moduleAdvisories']=audit.validate(raw,payload)
             reviewed=receipt['moduleAdvisories'];self.assertEqual(reviewed['knownFindings'],1)
+            self.assertEqual(reviewed,audit.validate(raw,payload,official_raw=official_bytes))
+            # Forged SHA, omitted projection, or different current wire bytes
+            # are all hard failures despite a semantically similar old range.
+            fake=copy.deepcopy(proof);fake['responseSHA256']='0'*64
+            self.assertEqual(audit.validate(raw,otel_version_advisory(raw,fake))['unresolvedFindings'],1)
+            self.assertEqual(audit.validate(raw,payload,official_raw=official_bytes+b'\n')['unresolvedFindings'],1)
+            with self.assertRaises(ValueError):audit.official_otel_proof_from_bytes(official_bytes+b'\n')
+            with patch.object(audit,'collect_coordinates',return_value=({},None)):
+                fake_path=type('SyntheticReceiptPath',(),{'read_bytes':lambda self:payload})()
+                with self.assertRaisesRegex(ValueError,'current hosted official advisory bytes absent'):audit.collect(raw,fake_path)
             self.assertEqual(reviewed['outOfExecutionScopeFindings'],[])
             self.assertEqual(reviewed['outOfAffectedVersionRangeFindings'],[[*s.OTEL_TRACE_COORD,s.OTEL_TRACE_ID]])
             self.assertEqual(reviewed['unresolvedFindings'],0);s.validate_summary(receipt)

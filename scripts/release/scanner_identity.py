@@ -336,7 +336,7 @@ def otel_trace_version_scope_proven(raw):
 def official_otel_scope_matches(proof):
     return (isinstance(proof,dict) and set(proof)=={'endpoint','responseSHA256','scope'} and
             proof.get('endpoint')==OTEL_TRACE_ADVISORY_URL and
-            isinstance(proof.get('responseSHA256'),str) and HEX.fullmatch(proof['responseSHA256']) is not None and
+            proof.get('responseSHA256')==OTEL_TRACE_OFFICIAL_SCOPE['reviewedOfficialAdvisorySHA256'] and
             proof.get('scope')==OTEL_TRACE_OFFICIAL_SCOPE)
 
 

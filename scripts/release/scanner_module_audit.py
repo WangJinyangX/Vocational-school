@@ -55,7 +55,14 @@ def evaluate(pending,raw,findings):
 def official_otel_proof_from_bytes(raw):
     # Only retain identities, affected versions and a digest of the authoritative
     # public GitHub record. Do not forward advisory descriptions or diagnostics.
-    data=json.loads(raw);expected=identity.OTEL_TRACE_OFFICIAL_SCOPE
+    expected=identity.OTEL_TRACE_OFFICIAL_SCOPE
+    # Reuse the already independently retained *identical* official raw response.
+    # The actual current request is mandatory. Any wire-byte change is a new
+    # evidence object and must be independently reviewed; never trust a digest
+    # just because it has the right syntax or the affected range looks similar.
+    require(identity.digest(raw)==expected['reviewedOfficialAdvisorySHA256'],
+            'official raw advisory response differs from independently retained bytes')
+    data=json.loads(raw)
     require(data.get('ghsa_id')==expected['ghsa'] and data.get('url')==identity.OTEL_TRACE_ADVISORY_URL and
             data.get('type')=='reviewed' and 'withdrawn_at' in data and data['withdrawn_at'] is None and
             data.get('source_code_location')=='https://github.com/open-telemetry/opentelemetry-go','official affected-version record identity changed')
@@ -84,19 +91,22 @@ def collect_official_otel_proof():
         require(response.status==200 and response.geturl()==identity.OTEL_TRACE_ADVISORY_URL,'unexpected official advisory endpoint')
         raw=response.read(LIMIT+1)
     require(0<len(raw)<=LIMIT,'official advisory response too large')
-    return official_otel_proof_from_bytes(raw)
+    return official_otel_proof_from_bytes(raw),raw
 
 
 def collect(raw_inputs,path):
     rows,_=identity.module_coordinates(raw_inputs)
-    collect_coordinates(rows,"Go",path,reviewed_go=True)
-    return validate(raw_inputs,path.read_bytes())
+    _,official_raw=collect_coordinates(rows,"Go",path,reviewed_go=True)
+    payload=path.read_bytes()
+    require(('officialVersionRangeEvidence' in json.loads(payload))==isinstance(official_raw,bytes),
+            'current hosted official advisory bytes absent or unrelated')
+    return validate(raw_inputs,payload,official_raw=official_raw)
 
 
 def collect_coordinates(rows,ecosystem,path,reviewed_go=False):
     require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
     require(not reviewed_go or ecosystem=="Go",'official Go review scope used with another ecosystem')
-    opener=build_opener(NoRedirect()); records=[]; found=set(); official=None
+    opener=build_opener(NoRedirect()); records=[]; found=set(); official=None; official_raw=None
     try:
         for start in range(0,len(rows),BATCH):
             pending=queries(rows[start:start+BATCH],ecosystem); pages=0
@@ -111,7 +121,7 @@ def collect_coordinates(rows,ecosystem,path,reviewed_go=False):
                 records.append({'queries':pending,'responseBase64':base64.b64encode(raw).decode('ascii')})
                 pending=evaluate(pending,raw,found)
         if reviewed_go and (*identity.OTEL_TRACE_COORD,identity.OTEL_TRACE_ID) in found:
-            official=collect_official_otel_proof()
+            official,official_raw=collect_official_otel_proof()
     finally:
         document={'endpoint':ENDPOINT,'batchSize':BATCH,'coordinateSHA256':identity.coordinate_digest(rows),'checkedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'pages':records}
         if official is not None:document['officialVersionRangeEvidence']=official
@@ -119,10 +129,11 @@ def collect_coordinates(rows,ecosystem,path,reviewed_go=False):
         # Preserve the raw responses before enforcing a no-known-finding gate.
         require(len(payload)<=32*1024**2,'advisory receipt too large')
         with path.open('xb') as stream:stream.write(payload)
-    return validate_coordinates(rows,ecosystem,payload)
+    summary=validate_coordinates(rows,ecosystem,payload)
+    return (summary,official_raw) if reviewed_go else summary
 
 
-def validate(raw_inputs,payload):
+def validate(raw_inputs,payload,official_raw=None):
     rows,_=identity.module_coordinates(raw_inputs)
     report,findings=_validated_coordinates(rows,"Go",payload)
     approved={(*identity.LEGACY_DOCKER_COORD,i) for i in identity.LEGACY_DOCKER_IDS}
@@ -134,7 +145,15 @@ def validate(raw_inputs,payload):
     trace=(*identity.OTEL_TRACE_COORD,identity.OTEL_TRACE_ID)
     trace_matches={r for r in findings if r[0]==identity.OTEL_TRACE_COORD[0]}
     proof=json.loads(payload).get('officialVersionRangeEvidence')
-    version_scope=({trace} if trace_matches=={trace} and identity.official_otel_scope_matches(proof)
+    # Actual hosted collection supplies the exact currently fetched public raw in
+    # memory. Independent offline review may supply the existing independently
+    # retained byte-identical raw, or check the same pinned reviewed digest. No
+    # additional public artifact contains the official advisory body.
+    raw_matches=True
+    if official_raw is not None:
+        try:raw_matches=official_otel_proof_from_bytes(official_raw)==proof
+        except (ValueError,TypeError,KeyError):raw_matches=False
+    version_scope=({trace} if trace_matches=={trace} and raw_matches and identity.official_otel_scope_matches(proof)
                     and identity.otel_trace_version_scope_proven(raw_inputs) else set())
     remaining=findings-disposed-version_scope
     report.update(outOfExecutionScopeFindings=[list(r) for r in sorted(disposed)],
