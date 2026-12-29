@@ -15,6 +15,7 @@ REQUIRED = {
         'ImportedIdentityMediaTest': {'importedPhoneAliasUsesCanonicalPrincipalAndRetainsCredentialAndDisablement', 'sameUsernamePhoneAndConcurrentCrossAccountClaimsAreUnambiguous'},
         'OperationsPersistenceTest': {'sessionInvalidationRewardsAndSyntheticRetry'},
         'TeachingPersistenceTest': {'transferPreservesHistoricalFeedbackAndExamDraftRequiresMembership'},
+        'LearningSearchPersistenceTest': {'currentCourseTextSearchRespectsRightsAndStableReferences'},
     },
     'media database': {
         'MediaPersistenceTest': {'syntheticSilentVideoDerivativeAndRefundAccess', 'optionalSilentAudioRespectsVideoDurationAndMetadata'},

@@ -88,14 +88,31 @@ class Contracts(unittest.TestCase):
             inspected.append(name)
             if name == "java-tools":
                 raise c.Blocked()
-            return {}
+            return {"imageID": name+"-config"}
 
+        graph={"targets": {name: {"imageID": name+"-config"} for name in names}}
         with tempfile.TemporaryDirectory() as folder, patch.object(c, "run", docker), \
                 patch.object(c, "scan", check), patch.object(c, "build_outputs", return_value=outputs):
             work = pathlib.Path(folder)
-            self.assertRaises(c.Blocked, c.audit_toolchains, c.ROOT, None, work, {})
+            self.assertRaises(c.Blocked, c.audit_toolchains, c.ROOT, None, work, {}, graph)
             self.assertCountEqual(inspected, names)
             self.assertEqual(list(work.iterdir()), [])
+
+    def test_graph_links_all_four_exported_stages_to_exact_final_consumers(self):
+        config = {"services": {svc: {"build": {"context": str(c.ROOT / context),
+                   "dockerfile": "Dockerfile", "args": {"SOURCE_REVISION": "a"*40}}}
+                   for svc, (context, _) in c.graph_layout().items()}}
+        graph = c.graph_definition(config, c.ROOT, "a"*40, "synthetic-review")
+        self.assertEqual(len(graph["target"]), 7)
+        self.assertEqual(graph["target"]["api"]["contexts"], {"java-tools": "target:java-tools", "media-tools": "target:media-tools"})
+        for svc, (_, stages) in c.graph_layout().items():
+            for stage in stages:
+                self.assertEqual(graph["target"][stage]["target"], stage)
+                self.assertEqual(graph["target"][stage]["context"], graph["target"][svc]["context"])
+                self.assertEqual(graph["target"][stage]["args"], graph["target"][svc]["args"])
+                self.assertEqual(graph["target"][stage]["platforms"], ["linux/amd64"])
+        config["services"]["api"]["build"]["args"]["UNEXPECTED"] = "change"
+        self.assertRaises(c.Blocked, c.graph_definition, config, c.ROOT, "a"*40, "synthetic-review")
 
     def test_failed_report_omits_match_and_path(self):
         report = {"Results": [{

@@ -12,6 +12,7 @@ import java.util.*;
 public class Studies {
     public record Entry(UUID course,String title,int durationMinutes,long observedSeconds,boolean canStudy,String originalState,String availabilityReason,java.time.OffsetDateTime expiresAt){}
     public record Lesson(UUID id,String title,String text){}
+    public record TextHit(UUID courseId,String courseTitle,UUID lessonId,String lessonTitle,String chapter,int ordinal,long revision,String excerpt){}
     public record Note(String body,long revision){}
     public record Progress(int resumeSecond,long observedSeconds){}
     private final JdbcClient db;
@@ -55,6 +56,53 @@ public class Studies {
             """).param("u",u).query((r,n)->new Entry(r.getObject(1,UUID.class),r.getString(2),r.getInt(3),r.getLong(4),
                 r.getBoolean(5),r.getString(6),r.getString(7),r.getObject(8,java.time.OffsetDateTime.class))).list();
     }
+    // The content, grant, and published revision are selected together in one statement.
+    private static final String TEXT_SCOPE = """
+        FROM released_lesson l JOIN course_release r ON r.course_id=l.course_id
+        JOIN course c ON c.id=r.course_id
+        WHERE l.lesson_kind='TEXT' AND EXISTS(
+            SELECT 1 FROM account a WHERE a.id=:u AND a.active AND a.role='STUDENT')
+          AND
+        """+LearningAccess.CURRENT_ENTITLEMENT;
+
+    @Transactional(readOnly=true)
+    public List<TextHit> searchText(String actor,String query) {
+        UUID u=learner(actor);
+        if(query==null||query.isBlank()||query.length()>160)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid learning text query");
+        String q=query.strip();
+        return db.sql("""
+            WITH matched AS (
+                SELECT c.id AS course_id,r.title AS course_title,l.lesson_id,l.title AS lesson_title,
+                    l.chapter_heading,l.ordinal,r.revision,l.study_text,
+                    strpos(lower(l.study_text),lower(:q)) AS hit
+            """+TEXT_SCOPE+"""
+              AND strpos(lower(l.study_text),lower(:q))>0
+            )
+            SELECT course_id,course_title,lesson_id,lesson_title,chapter_heading,ordinal,revision,
+                CASE WHEN hit>61 THEN '…' ELSE '' END ||
+                substring(study_text FROM greatest(1,hit-60) FOR char_length(:q)+120) ||
+                CASE WHEN greatest(1,hit-60)+char_length(:q)+120<=char_length(study_text) THEN '…' ELSE '' END
+            FROM matched
+            ORDER BY course_title,course_id,ordinal,lesson_id LIMIT 20
+            """).param("u",u).param("q",q)
+            .query((r,n)->new TextHit(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class),r.getString(4),
+                r.getString(5),r.getInt(6),r.getLong(7),r.getString(8))).list();
+    }
+
+    @Transactional(readOnly=true)
+    public Lesson openTextReference(String actor,UUID course,UUID lesson,long revision) {
+        UUID u=learner(actor);
+        if(revision<0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid release revision");
+        var found=db.sql("SELECT l.lesson_id,l.title,l.study_text "+TEXT_SCOPE+
+            " AND c.id=:c AND l.lesson_id=:l AND r.revision=:rev")
+            .param("u",u).param("c",course).param("l",lesson).param("rev",revision)
+            .query((r,n)->new Lesson(r.getObject(1,UUID.class),r.getString(2),r.getString(3))).optional();
+        if(found.isPresent())return found.get();
+        requireAccess(u,course);
+        throw new ResponseStatusException(HttpStatus.CONFLICT,"Search result changed; please search again");
+    }
+
     @Transactional(readOnly=true)
     public Lesson lesson(String actor,UUID course,UUID lesson){
         UUID u=learner(actor);requireAccess(u,course);return verifyLesson(course,lesson);

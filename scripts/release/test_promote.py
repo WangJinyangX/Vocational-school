@@ -1,5 +1,6 @@
 """Offline publication contract tests. No registry or GitHub writes."""
 import json
+import hashlib
 import unittest
 from unittest.mock import patch
 
@@ -26,8 +27,21 @@ class PublicationTests(unittest.TestCase):
                        nativeSourceBuildEvidence={
                            "api": {"/opt/vocmedia/bin/ffmpeg": sha},
                            "db": {"/opt/postgresql/bin/postgres": sha}})
-        receipt = dict(
+        targets = {}
+        for svc, (context, stages) in p.graph_layout().items():
+            recipe = (p.P(context)/"Dockerfile").as_posix()
+            for target in (svc, *stages):
+                targets[target] = dict(imageID=image, recipe=recipe,
+                    recipeSHA256=hashlib.sha256((p.ROOT/recipe).read_bytes()).hexdigest(),
+                    platform="linux/amd64", args={"SOURCE_REVISION": sha[:40]},
+                    stage=None if target==svc else target,
+                    dependsOn=sorted(stages) if target==svc else [])
+        receipt = dict(sourceCommit=sha[:40], sourceTree=sha[:40],
+            buildGraph=dict(sourceCommit=sha[:40], sourceTree=sha[:40], definitionSHA256=sha, metadataSHA256=sha, targets=targets),
             baseImages={n: dict(info, findings=[]) for n in p.base_images(p.ROOT)},
+            auxiliaryImages={n: dict(info, findings=[]) for n in p.auxiliary_images(p.ROOT)},
+            inputConsumerMap=p.input_dispositions.consumers(p.ROOT, p.graph_layout()),
+            inputReview=dict(resolved=[], unresolved=[]),
             toolchains={n: dict(clean, outputs=v) for n, v in p.build_outputs(closure).items()},
             fullScans={n: clean.copy() for n in [*p.SERVICES, "source"]},
             images={n: dict(id=image, tag=n) for n in p.SERVICES},
@@ -37,6 +51,11 @@ class PublicationTests(unittest.TestCase):
             for target, change in (
                 (next(iter(receipt["baseImages"].values())), dict(resultRecords=0)),
                 (receipt["toolchains"]["java-tools"], dict(outputs={})),
+                (receipt["buildGraph"]["targets"]["api"], dict(dependsOn=[])),
+                (receipt["buildGraph"]["targets"]["java-tools"], dict(imageID="sha256:"+"b"*64)),
+                (next(iter(receipt["auxiliaryImages"].values())), dict(resultRecords=0)),
+                (next(iter(receipt["auxiliaryImages"].values())), dict(findings=[{"Severity":"LOW"}])),
+                (receipt["inputReview"], dict(unresolved=[{"Severity":"LOW"}])),
                 (receipt["fullScans"]["db"], dict(archiveSHA256="")),
                 (receipt["fullScans"]["api"], dict(checkedAt="2026-01-02T00:00:00Z")),
                 (receipt["archiveIdentity"]["web"], dict(configSHA256="sha256:" + "b"*64)),
