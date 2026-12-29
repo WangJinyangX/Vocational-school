@@ -9,11 +9,12 @@ import stat
 from xml.etree import ElementTree as ET
 import scanner_identity as identity
 import scanner_module_audit as advisory
+import maven_archive_identity as archive
 
 SPEC=Path(__file__).with_name('maven-launcher-3.10.3.json')
 SPEC_SHA='03cf2497431ec5d7f1f5cf0414660cd833827a88c08f98654e0dc2d094d9a2de'
 COMPONENT=re.compile(r'[A-Za-z0-9_+.-]{1,160}')
-RAW_FILES=('maven-resolver-inventory.json','maven-launcher-inventory.json','maven-module-advisories.json','maven-classrealm.txt')
+RAW_FILES=('maven-resolver-inventory.json','maven-launcher-inventory.json','maven-module-advisories.json','maven-classrealm.txt','maven-archive-inventory.json')
 
 
 def require(ok,message):
@@ -141,28 +142,33 @@ def classrealm(raw,records):
     return {'realms':len(realms),'entries':len(lines),'sha256':identity.digest(raw)}
 
 
-def summarize(resolver_raw,launcher_raw,advisory_raw,realm_raw,pom_sha,jar_sha,stage,stage_image):
+def summarize(resolver_raw,launcher_raw,advisory_raw,realm_raw,archive_raw,pom_sha,jar_sha,stage,stage_image):
     records=json.loads(resolver_raw); launch=json.loads(launcher_raw); rows=scope(records,launch)
     require(identity.HEX.fullmatch(pom_sha) and identity.HEX.fullmatch(jar_sha) and stage in ('candidate-java-tools','verify-persistent','verify-browser'),'invalid actual Maven build identity')
     require((stage=='candidate-java-tools' and re.fullmatch(r'sha256:[0-9a-f]{64}',stage_image or '')) or (stage!='candidate-java-tools' and stage_image is None),'invalid actual Maven stage image')
-    return {'stage':stage,'stageImageID':stage_image,'pomSHA256':pom_sha,'appJarSHA256':jar_sha,'resolverFiles':sum(len(r['files']) for r in records),'resolverCoordinates':len(records),'launcherFiles':len(launch),'resolverInventorySHA256':identity.digest(resolver_raw),'launcherInventorySHA256':identity.digest(launcher_raw),'launcherSpecSHA256':SPEC_SHA,'classRealm':classrealm(realm_raw,records),'advisories':advisory.validate_coordinates(rows,'Maven',advisory_raw)}
+    return {'stage':stage,'stageImageID':stage_image,'pomSHA256':pom_sha,'appJarSHA256':jar_sha,'resolverFiles':sum(len(r['files']) for r in records),'resolverCoordinates':len(records),'launcherFiles':len(launch),'resolverJars':sum(n.endswith('.jar') for r in records for n in r['files']),'archiveInventory':archive.validate(archive_raw,records,launch,jar_sha),'resolverInventorySHA256':identity.digest(resolver_raw),'launcherInventorySHA256':identity.digest(launcher_raw),'launcherSpecSHA256':SPEC_SHA,'classRealm':classrealm(realm_raw,records),'advisories':advisory.validate_coordinates(rows,'Maven',advisory_raw)}
 
 
 def validate_summary(s):
     require(s['stage'] in ('candidate-java-tools','verify-persistent','verify-browser') and all(identity.HEX.fullmatch(s[k]) for k in ('pomSHA256','appJarSHA256','resolverInventorySHA256','launcherInventorySHA256')) and s['launcherSpecSHA256']==SPEC_SHA,'Maven stage proof identity absent')
     require(type(s['resolverFiles']) is int and type(s['resolverCoordinates']) is int and s['resolverFiles']>=s['resolverCoordinates']>100 and s['launcherFiles']==51,'Maven actual full coverage missing')
     realm=s['classRealm'];require(type(realm['realms']) is int and realm['realms']>=4 and type(realm['entries']) is int and realm['entries']>=4 and identity.HEX.fullmatch(realm['sha256']),'Maven plugin classpath proof incomplete')
+    arc=s['archiveInventory'];require(identity.HEX.fullmatch(arc['inventorySHA256']) and arc['actualApplicationSHA256']==s['appJarSHA256'] and type(s['resolverJars']) is int and 0<s['resolverJars']<=s['resolverFiles'] and arc['publicArchiveCount']==s['resolverJars']+s['launcherFiles'] and arc['archives']>arc['publicArchiveCount'] and arc['applicationNestedArchives']>0 and 0<=arc['applicationUnboundNestedArchives']<=arc['applicationNestedArchives'],'actual Java archive proof incomplete')
     a=s['advisories'];require(a['endpoint']==advisory.ENDPOINT and s['resolverCoordinates']<=a['coordinates']<=s['resolverCoordinates']+s['launcherFiles'] and a['responsePages']>=(a['coordinates']+99)//100 and a['knownFindings']==0 and all(identity.HEX.fullmatch(a[k]) for k in ('rawSHA256','coordinateSHA256')),'Maven full advisory findings or coverage incomplete')
 
 
-def collect(resolved,installed,out,realm_raw,pom_sha,jar_sha,stage,stage_image=None,exported=False):
+def collect(resolved,installed,out,realm_raw,pom_sha,app_jar,stage,stage_image=None,exported=False):
     resolver_rows=resolver(resolved,exported=exported); launcher_rows=launcher(installed); rows=scope(resolver_rows,launcher_rows)
     rr=advisory.encode(resolver_rows); lr=advisory.encode(launcher_rows)
     classrealm(realm_raw,resolver_rows)
     for name,raw in ((RAW_FILES[0],rr),(RAW_FILES[1],lr),(RAW_FILES[3],realm_raw)):
         with (out/name).open('xb') as f:f.write(raw)
     advisory.collect_coordinates(rows,'Maven',out/RAW_FILES[2])
-    result=summarize(rr,lr,(out/RAW_FILES[2]).read_bytes(),realm_raw,pom_sha,jar_sha,stage,stage_image)
+    regular(app_jar)
+    jar_sha=digest_file(app_jar)
+    archive_raw=archive.collect(resolver_rows,launcher_rows,resolved,installed,app_jar)
+    with (out/RAW_FILES[4]).open('xb') as f:f.write(archive_raw)
+    result=summarize(rr,lr,(out/RAW_FILES[2]).read_bytes(),realm_raw,archive_raw,pom_sha,jar_sha,stage,stage_image)
     with (out/'maven-stage-identity.json').open('xb') as f:f.write(advisory.encode(result))
     print('ACTUAL_MAVEN_STAGE',json.dumps(result,sort_keys=True),flush=True)
     validate_summary(result)
@@ -175,7 +181,7 @@ def host():
     require(r==(root/'.local/m2').resolve() and r.is_relative_to(root) and out.parent==temp and not out.exists() and args.launcher.resolve().is_relative_to(temp),'only isolated Verify input/output paths')
     out.mkdir(mode=0o700)
     require(args.realm.resolve().parent==temp,'only isolated actual Maven class realm receipt')
-    regular(args.realm);collect(r,args.launcher.resolve(),out,args.realm.read_bytes(),digest_file(root/'pom.xml'),digest_file(root/'target/vocschool.jar'),args.kind)
+    regular(args.realm);collect(r,args.launcher.resolve(),out,args.realm.read_bytes(),digest_file(root/'pom.xml'),root/'target/vocschool.jar',args.kind)
 
 
 if __name__=='__main__':host()

@@ -1,11 +1,14 @@
 """Synthetic contract tests for actual Maven input ownership and completeness."""
 import base64
 import json
+import io
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
 import maven_stage_identity as m
 import scanner_module_audit as a
+import maven_archive_identity as archive
 
 
 CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1'),('org.apache.maven.plugins:maven-jar-plugin','3.5.1'),('org.apache.commons:commons-compress','1.28.0'),('org.apache.commons:commons-lang3','3.21.0'),('org.codehaus.plexus:plexus-utils','3.6.4'),('org.apache.maven.plugins:maven-shade-plugin','3.6.2'),('org.apache.maven:maven-archiver','3.7.0'),('org.codehaus.plexus:plexus-archiver','4.16.1'),('org.apache.maven.shared:maven-filtering','3.5.1')]
@@ -29,6 +32,15 @@ def synthetic_realm():
     return ('\n'.join(sorted(rows))+'\n').encode()
 
 
+def synthetic_archive(rows,launcher,jar_sha):
+    empty={'entries':1,'classEntries':0,'markers':[],'plexusMetadata':[],'nestedArchives':[]}
+    report={'schema':'actual-java-archive-inventory-v1',
+            'publicArchives':[{'role':r,'path':p,'coordinate':c,'sha256':h,'bytes':1,'inspection':empty}
+                              for r,p,c,h in archive.public_inputs(rows,launcher)],
+            'application':{'sha256':jar_sha,'bytes':1,'inspection':empty|{'nestedArchives':[{'memberPathSHA256':'1'*64,'sha256':'2'*64,'bytes':1,'matchingPublicCoordinates':[],'inspection':empty}]}}}
+    return a.encode(report)
+
+
 def maven_fixture(pom_sha,jar_sha,image):
     with tempfile.TemporaryDirectory() as folder:rows=synthetic_physical(Path(folder))
     spec=m.launcher_spec();launcher=[{'path':k,**v} for k,v in sorted(spec['files'].items())]
@@ -36,12 +48,41 @@ def maven_fixture(pom_sha,jar_sha,image):
     for start in range(0,len(coords),a.BATCH):
         queries=a.queries(coords[start:start+a.BATCH],'Maven')
         pages.append({'queries':queries,'responseBase64':base64.b64encode(json.dumps({'results':[{} for _ in queries]}).encode()).decode()})
-    raw=(a.encode(rows),a.encode(launcher),a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coords),'pages':pages}),synthetic_realm())
+    raw=(a.encode(rows),a.encode(launcher),a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coords),'pages':pages}),synthetic_realm(),synthetic_archive(rows,launcher,jar_sha))
     result=m.summarize(*raw,pom_sha,jar_sha,'candidate-java-tools',image);m.validate_summary(result)
     return result,raw
 
 
 class MavenStageTests(unittest.TestCase):
+    def test_direct_archive_and_nested_upstream_identity_without_application_paths(self):
+        def jar(items):
+            f=io.BytesIO()
+            with zipfile.ZipFile(f,'w') as z:
+                for k,v in items.items():z.writestr(k,v)
+            return f.getvalue()
+        official=jar({'META-INF/maven/org.codehaus.plexus/plexus-utils/pom.properties':b'groupId=org.codehaus.plexus\nartifactId=plexus-utils\nversion=3.6.1\n',
+                      'org/codehaus/plexus/util/FileUtils.class':b'synthetic class marker only'})
+        ref={archive.sha(official):['org.codehaus.plexus:plexus-utils:3.6.1']}
+        app=jar({'BOOT-INF/classes/example/private/FileUtils.class':b'synthetic application marker only','BOOT-INF/lib/any.jar':official})
+        result=archive.scan(app,ref,public=False)
+        self.assertEqual(result['markers'][0]['kind'],'same-basename-review')
+        self.assertNotIn('publicPath',result['markers'][0])
+        nested=result['nestedArchives'][0]
+        self.assertNotIn('publicPath',nested)
+        self.assertEqual(nested['matchingPublicCoordinates'],ref[nested['sha256']])
+        self.assertEqual(nested['inspection']['plexusMetadata'][0]['version'],'3.6.1')
+        self.assertEqual(nested['inspection']['markers'][0]['publicPath'],'org/codehaus/plexus/util/FileUtils.class')
+        self.assertNotIn(b'example/private',a.encode(result))
+        self.assertRaises(ValueError,archive.scan,jar({'missed.jar':b'not a real archive'}),{},public=False)
+
+    def test_archive_receipt_cannot_omit_actual_material_or_change_parent_identity(self):
+        summary,raw=maven_fixture('a'*64,'b'*64,'sha256:'+'c'*64)
+        self.assertEqual(summary['archiveInventory']['applicationUnboundNestedArchives'],1)
+        item=json.loads(raw[4]);item['publicArchives'].pop()
+        with self.assertRaises(ValueError):m.summarize(*raw[:4],a.encode(item),'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+        item=json.loads(raw[4]);item['application']['sha256']='d'*64
+        with self.assertRaises(ValueError):m.summarize(*raw[:4],a.encode(item),'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+
     def test_old_cache_missing_pom_wrong_coordinate_or_classpath_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);rows=synthetic_physical(root)
@@ -59,11 +100,11 @@ class MavenStageTests(unittest.TestCase):
         self.assertEqual(summary['resolverCoordinates'],len(CORE)+101);self.assertEqual(summary['launcherFiles'],51)
         self.assertGreater(summary['advisories']['coordinates'],len(CORE)+101)
         missing=json.loads(raw[2]);missing['pages'][0]['queries'].pop()
-        with self.assertRaises(ValueError):m.summarize(raw[0],raw[1],a.encode(missing),raw[3],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+        with self.assertRaises(ValueError):m.summarize(raw[0],raw[1],a.encode(missing),raw[3],raw[4],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
         change=summary.copy();change['advisories']=summary['advisories']|{'knownFindings':1}
         with self.assertRaises(ValueError):m.validate_summary(change)
         bad=json.loads(raw[0]);bad=[r for r in bad if r['name']!='org.apache.maven.shared:maven-shared-utils']
-        with self.assertRaises(ValueError):m.summarize(a.encode(bad),raw[1],raw[2],raw[3],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+        with self.assertRaises(ValueError):m.summarize(a.encode(bad),raw[1],raw[2],raw[3],raw[4],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
 
 
 if __name__=='__main__':unittest.main()

@@ -146,6 +146,7 @@ jobs:
             ${{ runner.temp }}/vocschool-maven-stage/maven-resolver-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-launcher-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-classrealm.txt
+            ${{ runner.temp }}/vocschool-maven-stage/maven-archive-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-module-advisories.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-stage-identity.json
           if-no-files-found: warn
@@ -216,6 +217,7 @@ jobs:
             ${{ runner.temp }}/vocschool-maven-stage/maven-resolver-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-launcher-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-classrealm.txt
+            ${{ runner.temp }}/vocschool-maven-stage/maven-archive-inventory.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-module-advisories.json
             ${{ runner.temp }}/vocschool-maven-stage/maven-stage-identity.json
           if-no-files-found: warn

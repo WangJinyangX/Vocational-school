@@ -567,7 +567,7 @@ def capture_maven_stage(source,graph,work,jar):
             run(["docker","cp",cid+":"+src,str(dest)])
         pom=filehash(source/"pom.xml")[0];maven_stage_identity.marker(marker.read_bytes(),pom)
         jar_sha=filehash(jar)[0];req(filehash(actual_jar)[0]==jar_sha)
-        return maven_stage_identity.collect(resolved,launcher,work,realm.read_bytes(),pom,jar_sha,"candidate-java-tools",image,exported=True)
+        return maven_stage_identity.collect(resolved,launcher,work,realm.read_bytes(),pom,actual_jar,"candidate-java-tools",image,exported=True)
     finally:
         run(["docker","rm",cid])
         # Only this candidate's temporary copy is removed; original stage, raw inventory and reports remain.

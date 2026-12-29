@@ -72,7 +72,8 @@ class SealedReportTest(unittest.TestCase):
             with synthetic_hashes(raw):
                 result = evidence.unseal(sealed, cert, key, destination, "a"*40, "987", receipt)
             self.assertTrue(result["candidateCoverageVerified"])
-            self.assertEqual(result["files"], 36+len(raw))
+            self.assertEqual(result["files"], 37+len(raw))
+            self.assertEqual((destination/"maven-archive-inventory.json").read_bytes(),maven_raw[4])
             self.assertFalse((destination/"unrelated-private-file").exists())
             wrong = json.loads(json.dumps(receipt))
             wrong["fullScans"]["source"]["reportSHA256"] = "f"*64
