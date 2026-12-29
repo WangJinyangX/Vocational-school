@@ -16,7 +16,9 @@ SPEC=Path(__file__).with_name('maven-reviewed-plexus-descriptor-scope-v1.json')
 SPEC_SHA='b0284b32c871657261683eab8d3fa72c36aee8ad1b3ebf708bf6fb1d8de33376'
 BROWSER_SPEC=Path(__file__).with_name('maven-reviewed-plexus-descriptor-browser-v1.json')
 BROWSER_SPEC_SHA='ed6476a2e29df7bd13809ac7c9f4a5350189c9d1e60421bd70dc90d1cdd15645'
-SPECS={'verify-persistent':(SPEC,SPEC_SHA,223),'verify-browser':(BROWSER_SPEC,BROWSER_SPEC_SHA,216)}
+CANDIDATE_SPEC=Path(__file__).with_name('maven-reviewed-plexus-descriptor-candidate-v1.json')
+CANDIDATE_SPEC_SHA='23bb813e8aca0e7215796bef8622032ea32e8bd6461d3e9914d3289ff71949f0'
+SPECS={'verify-persistent':(SPEC,SPEC_SHA,223),'verify-browser':(BROWSER_SPEC,BROWSER_SPEC_SHA,216),'candidate-java-tools':(CANDIDATE_SPEC,CANDIDATE_SPEC_SHA,223)}
 FINDING=('org.codehaus.plexus:plexus-utils','3.6.0','GHSA-6fmv-xxpf-w3cw')
 DESCRIPTOR_SHA='6138300481471c7fe6aeb115f912961f886e1a46ee9c2bd2841b65184824da28'
 RUNTIME_COUNT=56
@@ -41,6 +43,19 @@ def reviewed_spec(stage='verify-persistent'):
     value=json.loads(raw)
     require(value['schema']=='vocschool-reviewed-plexus-descriptor-scope-v1' and value['originalFinding']==list(FINDING) and value['reviewedStage']==stage and len(value['approvedPublicArchives'])==count and len(value['reviewedApplication']['runtimeLibraries'])==RUNTIME_COUNT,'reviewed precise Maven scope input incomplete')
     require(len(value['officialDescriptorInputs'])==4 and len(value['actualPlexusClassRealmEntries'])==4,'reviewed descriptor or realm identities incomplete')
+    if stage=='candidate-java-tools':
+        # Retain the separate actual candidate review provenance. The *current*
+        # stage image ID is independently bound to the current Bake graph by
+        # candidate collection, promotion and sealed raw revalidation; it may
+        # differ after a source/metadata-only commit without changing the
+        # actual reviewed Maven input bytes.
+        p=value['proofOfIndependentReview']
+        require(p['originalCoordinates']==371 and p['originalKnownFindings']==1 and
+                p['stageImageID'].startswith('sha256:') and len(p['stageImageID'])==71 and
+                len(p['sourceCommit'])==40 and all(len(p[k])==64 for k in
+                ('buildGraphSHA256','buildDefinitionSHA256','buildMetadataSHA256',
+                 'sealedManifestSHA256','originalStageSummarySHA256','originalAdvisoryReportSHA256')),
+                'separate actual candidate review provenance incomplete')
     return value
 
 

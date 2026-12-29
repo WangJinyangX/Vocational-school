@@ -64,7 +64,13 @@ class ReviewedDescriptorScopeTests(unittest.TestCase):
         self.assertEqual(len(browser["approvedPublicArchives"]),216)
         self.assertNotEqual(persistent["resolverInventorySHA256"],browser["resolverInventorySHA256"])
         self.assertEqual(persistent["reviewedApplication"],browser["reviewedApplication"])
-        self.assertIsNone(scoped.reviewed_spec("candidate-java-tools"))
+        candidate=scoped.reviewed_spec("candidate-java-tools")
+        self.assertEqual(candidate["reviewedStage"],"candidate-java-tools")
+        self.assertEqual(len(candidate["approvedPublicArchives"]),223)
+        self.assertEqual(candidate["reviewedApplication"],persistent["reviewedApplication"])
+        self.assertNotEqual(candidate["proofOfIndependentReview"]["artifactId"],persistent["proofOfIndependentReview"]["artifactId"])
+        self.assertIn("stageImageID",candidate["proofOfIndependentReview"])
+        self.assertIsNone(scoped.reviewed_spec("unknown-stage"))
 
     def fixture(self):
         # Synthetic identities exercise the binding rules without embedding any
