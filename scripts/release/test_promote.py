@@ -33,6 +33,8 @@ class PublicationTests(unittest.TestCase):
         scanner["files"]["original-go.mod"]=p.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=p.scanner_identity.LICENSE_SHA
         closure["scannerAuxiliary"]=scanner
+        from test_maven_stage_identity import maven_fixture
+        maven,_=maven_fixture(hashlib.sha256((p.ROOT/"pom.xml").read_bytes()).hexdigest(),sha,image);closure["mavenBuild"]=maven
         targets = {}
         for svc, (context, stages) in p.full_graph_layout().items():
             recipe = (p.P(context)/"Dockerfile").as_posix()
@@ -48,6 +50,7 @@ class PublicationTests(unittest.TestCase):
             auxiliaryImages={n: dict(info, findings=[]) for n in p.auxiliary_images(p.ROOT)},
             inputConsumerMap=p.input_dispositions.consumers(p.ROOT, p.full_graph_layout()),
             scannerAuxiliary=scanner.copy(),
+            mavenBuild=maven.copy(),
             inputReview=dict(resolved=[], unresolved=[]),
             toolchains={n: dict(clean, outputs=v) for n, v in p.build_outputs(closure).items()},
             fullScans={n: clean.copy() for n in [*p.SERVICES, "source"]},

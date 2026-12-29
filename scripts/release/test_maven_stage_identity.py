@@ -1,0 +1,68 @@
+"""Synthetic contract tests for actual Maven input ownership and completeness."""
+import base64
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import maven_stage_identity as m
+import scanner_module_audit as a
+
+
+CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1')]
+
+
+def synthetic_physical(root):
+    for name,v in CORE+[(f'example.synthetic:metadata-{i}','1') for i in range(101)]:
+        g,artifact=name.split(':');d=root.joinpath(*g.split('.'),artifact,v);d.mkdir(parents=True)
+        (d/(artifact+'-'+v+'.pom')).write_text(f'<project><groupId>{g}</groupId><artifactId>{artifact}</artifactId><version>{v}</version></project>')
+        if (name,v) in CORE:(d/(artifact+'-'+v+'.jar')).write_bytes(b'Only synthetic test artifact')
+    return m.resolver(root,exported=True)
+
+
+def synthetic_realm():
+    def line(plugin,member):
+        n,v=member;return 'plugin>'+plugin+'|'+n+':jar:'+v
+    rows=[]
+    for n,v in CORE[:4]:rows.append(line(n+':'+v,(n,v)))
+    for p,member in ((CORE[0],CORE[4]),(CORE[0],CORE[5]),(CORE[1],CORE[6])):
+        rows.append(line(p[0]+':'+p[1],member))
+    return ('\n'.join(sorted(rows))+'\n').encode()
+
+
+def maven_fixture(pom_sha,jar_sha,image):
+    with tempfile.TemporaryDirectory() as folder:rows=synthetic_physical(Path(folder))
+    spec=m.launcher_spec();launcher=[{'path':k,**v} for k,v in sorted(spec['files'].items())]
+    coords=m.scope(rows,launcher);pages=[]
+    for start in range(0,len(coords),a.BATCH):
+        queries=a.queries(coords[start:start+a.BATCH],'Maven')
+        pages.append({'queries':queries,'responseBase64':base64.b64encode(json.dumps({'results':[{} for _ in queries]}).encode()).decode()})
+    raw=(a.encode(rows),a.encode(launcher),a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coords),'pages':pages}),synthetic_realm())
+    result=m.summarize(*raw,pom_sha,jar_sha,'candidate-java-tools',image);m.validate_summary(result)
+    return result,raw
+
+
+class MavenStageTests(unittest.TestCase):
+    def test_old_cache_missing_pom_wrong_coordinate_or_classpath_rejected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);rows=synthetic_physical(root)
+            self.assertGreater(m.classrealm(synthetic_realm(),rows)['entries'],4)
+            with self.assertRaises(ValueError):m.classrealm(synthetic_realm().replace(b'commons-io:jar:2.22.0',b'commons-io:jar:2.11.0'),rows)
+            with self.assertRaises(ValueError):m.marker(('a'*64+'\n').encode(),'b'*64)
+            p=root/'org/apache/maven/shared/maven-shared-utils/3.5.0/maven-shared-utils-3.5.0.pom';p.unlink()
+            with self.assertRaises(ValueError):m.resolver(root,exported=True)
+            p.write_text('<project><groupId>org.apache.wrong</groupId><artifactId>maven-shared-utils</artifactId><version>3.5.0</version></project>')
+            with self.assertRaises(ValueError):m.resolver(root,exported=True)
+
+    def test_complete_physical_coordinates_and_original_advisory_coverage(self):
+        summary,raw=maven_fixture('a'*64,'b'*64,'sha256:'+'c'*64)
+        self.assertEqual(summary['resolverCoordinates'],108);self.assertEqual(summary['launcherFiles'],51)
+        self.assertGreater(summary['advisories']['coordinates'],108)
+        missing=json.loads(raw[2]);missing['pages'][0]['queries'].pop()
+        with self.assertRaises(ValueError):m.summarize(raw[0],raw[1],a.encode(missing),raw[3],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+        change=summary.copy();change['advisories']=summary['advisories']|{'knownFindings':1}
+        with self.assertRaises(ValueError):m.validate_summary(change)
+        bad=json.loads(raw[0]);bad=[r for r in bad if r['name']!='org.apache.maven.shared:maven-shared-utils']
+        with self.assertRaises(ValueError):m.summarize(a.encode(bad),raw[1],raw[2],raw[3],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
+
+
+if __name__=='__main__':unittest.main()

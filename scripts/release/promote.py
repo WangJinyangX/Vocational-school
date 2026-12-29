@@ -6,6 +6,7 @@ from candidate import (
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 import input_dispositions
 import scanner_identity
+import maven_stage_identity
 
 P = pathlib.Path
 REPO_ID = 1510230919
@@ -238,6 +239,11 @@ def validate_reports(receipt, closure):
         inventory=tools[kind].get("binaryInventory",{})
         req(inventory.get("target")=={scanner_identity.BUILD:"opt/scanner/bin/trivy",scanner_identity.RUNTIME:"usr/local/bin/trivy"}[kind] and type(inventory.get("packages")) is int and inventory["packages"]>100 and SHA.fullmatch(inventory.get("packageCoordinatesSHA256","")),"exact scanner binary inventory missing")
     graph = receipt["buildGraph"]
+    maven=receipt["mavenBuild"]
+    try:maven_stage_identity.validate_summary(maven)
+    except (KeyError,TypeError,ValueError):raise Blocked("Maven stage dependency and classpath proof missing or unresolved") from None
+    req(maven==closure["mavenBuild"] and maven["stage"]=="candidate-java-tools" and maven["stageImageID"]==graph["targets"]["java-tools"]["imageID"] and maven["pomSHA256"]==hashlib.sha256((ROOT/"pom.xml").read_bytes()).hexdigest() and maven["appJarSHA256"]==closure["appJarSHA256"],"Maven actual build source/object identity differs")
+    req(instant(maven["advisories"]["checkedAt"])<=instant(SOURCE_RECEIPT_AT),"Maven advisory timing differs")
     req(graph["sourceCommit"] == receipt["sourceCommit"] and graph["sourceTree"] == receipt["sourceTree"])
     req(SHA.fullmatch(graph["definitionSHA256"]) and SHA.fullmatch(graph["metadataSHA256"]))
     req(set(graph["targets"]) == set(SERVICES) | set(tools))

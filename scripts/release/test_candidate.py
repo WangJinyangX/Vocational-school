@@ -59,7 +59,7 @@ class Contracts(unittest.TestCase):
         scanner["files"]["original-go.mod"]=c.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=c.scanner_identity.LICENSE_SHA
         expected = c.build_outputs({
-            "scannerAuxiliary": scanner,
+            "scannerAuxiliary": scanner,"mavenBuild":{"pomSHA256":sha,"classRealm":{"sha256":sha}},
             "appJarSHA256": sha,
             "webActualAssets": {"index.html": sha, "50x.html": "c" * 64},
             "nativeSourceBuildEvidence": {
@@ -73,8 +73,10 @@ class Contracts(unittest.TestCase):
             ("media-tools", "/opt/vocmedia/bin/ffmpeg"),
             ("postgres-tools", "/opt/postgresql/bin/postgres"),
         ):
-            c.verify_outputs(expected[name], [sha + "  " + path])
-            for lines in ([], ["a" * 64 + "  " + path], [sha + "  wrong"]):
+            self.assertEqual(expected[name][path],sha)
+            actual=[digest+"  "+name for name,digest in expected[name].items()]
+            c.verify_outputs(expected[name],actual)
+            for lines in ([], ["a" * 64 + "  " + path], [sha + "  wrong"], actual[:-1]):
                 self.assertRaises(c.Blocked, c.verify_outputs, expected[name], lines)
         self.assertRaises(c.Blocked, c.verify_outputs, {}, [])
 

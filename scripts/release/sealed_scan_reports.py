@@ -13,13 +13,14 @@ import input_dispositions
 import scanner_identity
 import scanner_module_audit
 import oci_export
+import maven_stage_identity
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,60}-scan(?:-receipt)?\.json$")
 SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
 
 
 def allowed_name(name):
@@ -129,6 +130,9 @@ def verified_members(archive, source, run, receipt):
         actual_scanner["moduleAdvisories"]=scanner_module_audit.validate(provenance,payloads["scanner-module-advisories.json"])
         scanner_identity.validate_summary(actual_scanner)
         require(actual_scanner==scanner,"actual scanner provenance or module advisory coverage differs")
+        maven=receipt["mavenBuild"];require(json.loads(payloads["maven-stage-identity.json"])==maven,"Maven stage identity differs")
+        actual=maven_stage_identity.summarize(*(payloads[n] for n in maven_stage_identity.RAW_FILES),maven["pomSHA256"],maven["appJarSHA256"],maven["stage"],maven["stageImageID"])
+        maven_stage_identity.validate_summary(actual);require(actual==maven and actual["stageImageID"]==graph["targets"]["java-tools"]["imageID"],"actual Maven raw material/advisory proof differs")
         mapping, decision = receipt["inputConsumerMap"], receipt["inputReview"]
         require(json.loads(payloads["input-review.json"]) == {"consumerMap": mapping, "decision": decision}, "input treatment receipt mismatch")
         input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), decision)

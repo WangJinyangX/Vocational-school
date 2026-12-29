@@ -8,6 +8,7 @@ import input_dispositions
 import scanner_identity
 import scanner_module_audit
 import oci_export
+import maven_stage_identity
 
 ROOT = P(__file__).resolve().parents[2]
 VERSION = ET.parse(ROOT / "pom.xml").findtext("{*}version")
@@ -68,6 +69,7 @@ STAGES = {
     "closure-native-web",
     "closure-native-compare",
     "closure-maven",
+    "maven-build-inputs",
     "closure-npm",
     "closure-native-probes",
     "closure-ffmpeg-config",
@@ -548,9 +550,35 @@ def capture_scanner(graph, work):
     return summary
 
 
+def capture_maven_stage(source,graph,work,jar):
+    image=graph["targets"]["java-tools"]["imageID"]
+    cid=run(["docker","create","--network","none","--entrypoint","/bin/sh",image,"-c","true"]).decode().strip()
+    req(re.fullmatch(r"[a-f0-9]{64}",cid))
+    area=work/"actual-maven-stage"; area.mkdir(exist_ok=False)
+    try:
+        launcher=area/"launcher";launcher.mkdir()
+        for name in ("boot","lib"):
+            run(["docker","cp",cid+":/opt/apache-maven-3.10.3/"+name,str(launcher/name)])
+        resolved=area/"resolver"
+        run(["docker","cp",cid+":/opt/vocschool-maven-resolved",str(resolved)])
+        marker=area/"pom.sha256";realm=area/"classrealm.txt";actual_jar=area/"vocschool.jar"
+        for src,dest in (("/opt/vocschool-maven-resolved.pom-sha256",marker),("/opt/vocschool-maven-classrealm.txt",realm),("/work/target/vocschool.jar",actual_jar)):
+            run(["docker","cp",cid+":"+src,str(dest)])
+        pom=filehash(source/"pom.xml")[0];maven_stage_identity.marker(marker.read_bytes(),pom)
+        jar_sha=filehash(jar)[0];req(filehash(actual_jar)[0]==jar_sha)
+        return maven_stage_identity.collect(resolved,launcher,work,realm.read_bytes(),pom,jar_sha,"candidate-java-tools",image,exported=True)
+    finally:
+        run(["docker","rm",cid])
+        # Only this candidate's temporary copy is removed; original stage, raw inventory and reports remain.
+        req(area.resolve().parent==work.resolve())
+        shutil.rmtree(area)
+
+
 def build_outputs(closure):
     paths = {
-        "java-tools": {"/work/target/vocschool.jar": closure["appJarSHA256"]},
+        "java-tools": {"/work/target/vocschool.jar": closure["appJarSHA256"],
+                       "/opt/vocschool-maven-resolved.pom-sha256":hashlib.sha256((closure["mavenBuild"]["pomSHA256"]+"\n").encode()).hexdigest(),
+                       "/opt/vocschool-maven-classrealm.txt":closure["mavenBuild"]["classRealm"]["sha256"]},
         "web-tools": {
             "/work/dist/" + name: sha
             for name, sha in closure["webActualAssets"].items()
@@ -1288,6 +1316,9 @@ def candidate():
             nested == {x["entry"]: x["sha256"] for x in expected["maven"]}
             and len(expected["maven"]) == 56
         )
+        current = "maven-build-inputs"
+        stage(current)
+        maven_build=capture_maven_stage(source,graph,work,jar)
         current = "closure-npm"
         stage(current)
         lock = json.loads((source / "web/package-lock.json").read_text())
@@ -1454,6 +1485,7 @@ def candidate():
             "webActualAssets": webassets,
             "appJarSHA256": filehash(jar)[0],
             "scannerAuxiliary": scanner,
+            "mavenBuild": maven_build,
             "nativeOriginsRebound": 43,
             "mavenEmbeddedRebound": 56,
             "npmRuntimeDependencyClosure": 24,
@@ -1709,6 +1741,7 @@ def candidate():
             "inputReview": input_review,
             "buildGraph": graph,
             "scannerAuxiliary": scanner,
+            "mavenBuild": maven_build,
             "toolchains": tools,
             "fullScans": scans,
             "trivyDB": db_receipts,

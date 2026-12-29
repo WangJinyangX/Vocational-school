@@ -4,6 +4,7 @@ RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13'
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 COPY scripts/ci-maven.sh /opt/ci-maven.sh
+COPY scripts/maven-classrealm.sh /opt/maven-classrealm.sh
 RUN --mount=type=tmpfs,target=/tmp TMPDIR=/tmp RUNNER_TEMP=/opt sh /opt/ci-maven.sh
 ENV PATH="/opt/maven/bin:${PATH}"
 RUN mvn --version
@@ -11,8 +12,18 @@ RUN mvn --version
 WORKDIR /work
 COPY pom.xml .
 COPY src ./src
-RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked mvn -B -ntp -U package \
-    && test "$(find target -maxdepth 1 -name '*.jar' -type f)" = target/vocschool.jar
+# Bind the actual Maven resolver to the source POM, and export its physical build/test/plugin inputs
+# from this very build step into the separately exported java-tools stage (never the runtime image).
+RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,sharing=locked \
+    pom=$(sha256sum pom.xml | cut -d' ' -f1) && repo="/root/.m2/repository/$pom" && mkdir -p "$repo" \
+    && (mvn -X -Dstyle.color=never -B -ntp -U -C -Dmaven.repo.local="$repo" package >/tmp/vocschool-maven-build.log 2>&1 || { grep -E '^\[(ERROR|WARNING)\]' /tmp/vocschool-maven-build.log | tail -30; exit 1; }) \
+    && sh /opt/maven-classrealm.sh /tmp/vocschool-maven-build.log > /opt/vocschool-maven-classrealm.txt \
+    && test -s /opt/vocschool-maven-classrealm.txt && rm /tmp/vocschool-maven-build.log \
+    && test "$(find target -maxdepth 1 -name '*.jar' -type f)" = target/vocschool.jar \
+    && mkdir /opt/vocschool-maven-resolved \
+    && printf '%s\n' "$pom" > /opt/vocschool-maven-resolved.pom-sha256 \
+    && cd "$repo" \
+    && find . -type f \( -name '*.jar' -o -name '*.pom' \) -exec sh -c 'for f do d="/opt/vocschool-maven-resolved/${f#./}"; mkdir -p "$(dirname "$d")" && cp "$f" "$d" || exit 1; done' sh {} +
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-tools
 RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'

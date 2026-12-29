@@ -29,8 +29,8 @@ def encode(obj):
     return (json.dumps(obj,sort_keys=True,separators=(',',':'))+'\n').encode()
 
 
-def queries(rows):
-    return [{'package':{'ecosystem':'Go','name':path},'version':version} for path,version in rows]
+def queries(rows,ecosystem="Go"):
+    return [{'package':{'ecosystem':ecosystem,'name':path},'version':version} for path,version in rows]
 
 
 def evaluate(pending,raw,findings):
@@ -54,10 +54,15 @@ def evaluate(pending,raw,findings):
 
 def collect(raw_inputs,path):
     rows,_=identity.module_coordinates(raw_inputs)
+    return collect_coordinates(rows,"Go",path)
+
+
+def collect_coordinates(rows,ecosystem,path):
+    require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
     opener=build_opener(NoRedirect()); records=[]; found=set()
     try:
         for start in range(0,len(rows),BATCH):
-            pending=queries(rows[start:start+BATCH]); pages=0
+            pending=queries(rows[start:start+BATCH],ecosystem); pages=0
             while pending:
                 pages+=1;require(pages<=50,'advisory pagination limit exceeded')
                 request=encode({'queries':pending})
@@ -73,17 +78,23 @@ def collect(raw_inputs,path):
         # Preserve the raw responses before enforcing a no-known-finding gate.
         require(len(payload)<=32*1024**2,'advisory receipt too large')
         with path.open('xb') as stream:stream.write(payload)
-    return validate(raw_inputs,payload)
+    return validate_coordinates(rows,ecosystem,payload)
 
 
 def validate(raw_inputs,payload):
-    rows,_=identity.module_coordinates(raw_inputs); data=json.loads(payload)
+    rows,_=identity.module_coordinates(raw_inputs)
+    return validate_coordinates(rows,"Go",payload)
+
+
+def validate_coordinates(rows,ecosystem,payload):
+    require(ecosystem in {"Go","Maven"} and rows==sorted(set(rows)) and rows,"invalid advisory scope")
+    data=json.loads(payload)
     require(set(data)=={'endpoint','batchSize','coordinateSHA256','checkedAt','pages'} and data['endpoint']==ENDPOINT and data['batchSize']==BATCH and data['coordinateSHA256']==identity.coordinate_digest(rows),'advisory input identity differs')
     checked=datetime.datetime.fromisoformat(data['checkedAt']); require(checked.utcoffset()==datetime.timedelta(0),'advisory UTC timestamp missing')
     records=data['pages'];require(isinstance(records,list),'missing advisory original responses')
     ix=0; findings=set()
     for start in range(0,len(rows),BATCH):
-        pending=queries(rows[start:start+BATCH]); pages=0
+        pending=queries(rows[start:start+BATCH],ecosystem); pages=0
         while pending:
             pages+=1;require(pages<=50 and ix<len(records),'advisory response missing')
             page=records[ix];ix+=1

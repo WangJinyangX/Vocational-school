@@ -19,6 +19,12 @@
     <plugins>
       <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId>
+        <!-- Compiler already uses Commons IO 2.22.0; align its shared-utils descriptor with
+             the maintained 3.5.0 line (as used by Surefire), avoiding the old IO 2.11.0 input. -->
+        <dependencies><dependency><groupId>org.apache.maven.shared</groupId><artifactId>maven-shared-utils</artifactId><version>3.5.0</version></dependency></dependencies>
+      </plugin>
+      <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.5.0</version>
         <!-- Keep the plugin's 3.6.x dependency on the first reviewed patched release. -->
         <dependencies><dependency><groupId>org.codehaus.plexus</groupId><artifactId>plexus-utils</artifactId><version>3.6.1</version></dependency></dependencies>

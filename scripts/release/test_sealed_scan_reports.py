@@ -56,18 +56,22 @@ class SealedReportTest(unittest.TestCase):
             (work/"scanner-module-advisories.json").write_bytes(audit)
             for n,data in raw.items(): (work/("scanner-provenance-"+n)).write_bytes(data)
             (work/"scanner-identity.json").write_text(json.dumps(scanner))
+            from test_maven_stage_identity import maven_fixture
+            maven,maven_raw=maven_fixture("a"*64,"a"*64,image)
+            for n,data in zip(evidence.maven_stage_identity.RAW_FILES,maven_raw,strict=True):(work/n).write_bytes(data)
+            (work/"maven-stage-identity.json").write_text(json.dumps(maven))
             sealed = root/"out"/"reports.cms"
             evidence.seal(work, prepared, sealed, "a"*40, "987")
             self.assertNotIn(b"private raw evidence", sealed.read_bytes())
             receipt = {"sourceCommit": "a"*40, "runId": "987", "fullScans": {n: scans[n] for n in all_names[:4]},
                        "toolchains": {n: scans[n] for n in all_names[4:10]}, "baseImages": {"base": scans["base-0"]},
                        "auxiliaryImages": {"aux": scans["aux-0"]}, "buildGraph": graph,
-                       "inputConsumerMap":mapping,"inputReview":decision,"scannerAuxiliary":scanner}
+                       "inputConsumerMap":mapping,"inputReview":decision,"scannerAuxiliary":scanner,"mavenBuild":maven}
             destination = root/"verified"
             with synthetic_hashes(raw):
                 result = evidence.unseal(sealed, cert, key, destination, "a"*40, "987", receipt)
             self.assertTrue(result["candidateCoverageVerified"])
-            self.assertEqual(result["files"], 30+len(raw))
+            self.assertEqual(result["files"], 35+len(raw))
             self.assertFalse((destination/"unrelated-private-file").exists())
             wrong = json.loads(json.dumps(receipt))
             wrong["fullScans"]["source"]["reportSHA256"] = "f"*64
