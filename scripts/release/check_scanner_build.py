@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import shutil
 import tempfile
 
 import candidate as c
@@ -27,11 +28,21 @@ def main():
         data=json.loads(meta.read_bytes());c.req(set(data)==set(targets))
         graph={"targets":{}}
         for name,value in targets.items():
-            expected=data[name]["containerimage.config.digest"]
-            actual=subprocess.check_output(["docker","image","inspect","--format","{{.Id}}",value["tags"][0]],text=True).strip()
-            c.req(c.DIGEST.fullmatch(expected) and actual==expected)
-            graph["targets"][name]={"imageID":actual}
-        result=c.capture_scanner(graph,work)
+            tag=value["tags"][0]
+            inspected,=json.loads(subprocess.check_output(["docker","image","inspect",tag]))
+            binding=c.oci_export.bind_export(tag,data[name],inspected)
+            graph["targets"][name]={"imageID":inspected["Id"],"exportBinding":binding}
+        # An ordinary PR can preserve the raw official public-module OSV result even on failure.
+        # It contains only upstream public coordinate queries and the public API responses: no source scan,
+        # build logs, secret matches, user data, credentials or private paths are uploaded here.
+        try:
+            result=c.capture_scanner(graph,work)
+        finally:
+            report=work/"scanner-module-advisories.json"
+            if report.is_file():
+                destination=Path(os.environ["RUNNER_TEMP"])/"vocschool-public-scanner-advisories"
+                destination.mkdir(mode=0o700,exist_ok=False)
+                with report.open("rb") as src,(destination/"scanner-module-advisories.json").open("xb") as dst:shutil.copyfileobj(src,dst)
         print("SCANNER_SOURCE_REVIEW",json.dumps({"source":source,"run":run,"definitionSHA256":hashlib.sha256(raw).hexdigest(),"metadataSHA256":c.filehash(meta)[0],"targets":graph["targets"],"actualTool":result},sort_keys=True),flush=True)
         # The actual final candidate performs the image, tool, full dependency and original-input scans.
         # This source review intentionally does not claim a clean full-stage scan.

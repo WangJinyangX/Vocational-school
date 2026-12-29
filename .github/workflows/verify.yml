@@ -45,6 +45,7 @@ jobs:
           python3 -B scripts/release/test_sealed_scan_reports.py
           python3 -B scripts/release/test_input_dispositions.py
           python3 -B scripts/release/test_scanner_identity.py
+          python3 -B scripts/release/test_oci_export.py
           python3 -B scripts/release/test_promote.py
       - name: Match the web package and OCI labels to the Maven project version
         run: |
@@ -68,6 +69,10 @@ jobs:
                   raise SystemExit(f"{path} version differs from Maven {version}")
           print(f"Application version matched: {version}")
           PY
+      - name: Verify actual fixed PostgreSQL service role without superuser privileges
+        env:
+          FIXTURE_ID: ${{ job.services.postgres.id }}
+        run: sh scripts/ci-postgres-identity.sh
       - name: Verify exact official Temurin archive
         run: python3 scripts/ci-verified-jdk.py download
       - name: Install exact signed Temurin archive into private runner directory
@@ -154,6 +159,10 @@ jobs:
         with:
           path: Vocational-school-independent
           persist-credentials: false
+      - name: Verify actual fixed PostgreSQL service role without superuser privileges
+        env:
+          FIXTURE_ID: ${{ job.services.postgres.id }}
+        run: sh scripts/ci-postgres-identity.sh
       - name: Verify exact official Temurin archive
         run: python3 scripts/ci-verified-jdk.py download
       - name: Install exact signed Temurin archive into private runner directory
@@ -188,3 +197,12 @@ jobs:
           persist-credentials: false
       - name: Build and verify the real pinned maintenance scanner source
         run: python3 -B scripts/release/check_scanner_build.py
+      - name: Retain original public scanner module advisory responses only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scanner-public-module-advisories
+          path: ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-advisories.json
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3

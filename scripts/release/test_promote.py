@@ -28,7 +28,7 @@ class PublicationTests(unittest.TestCase):
                            "api": {"/opt/vocmedia/bin/ffmpeg": sha},
                            "db": {"/opt/postgresql/bin/postgres": sha}})
         scanner=dict(identity=p.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
-                     selectedModules=400,compiledModules=380,compiledPackages=1200,
+                     selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
                      files={n:sha for n in p.scanner_identity.PROVENANCE})
         scanner["files"]["original-go.mod"]=p.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=p.scanner_identity.LICENSE_SHA
@@ -37,7 +37,7 @@ class PublicationTests(unittest.TestCase):
         for svc, (context, stages) in p.full_graph_layout().items():
             recipe = (p.P(context)/"Dockerfile").as_posix()
             for target in (svc, *stages):
-                targets[target] = dict(imageID=image, recipe=recipe,
+                targets[target] = dict(imageID=image, exportBinding=dict(kind="direct-config",config=image,engineID=image), recipe=recipe,
                     recipeSHA256=hashlib.sha256((p.ROOT/recipe).read_bytes()).hexdigest(),
                     platform="linux/amd64", args={"SOURCE_REVISION": sha[:40]},
                     stage=None if target==svc and svc in p.SERVICES else target,
@@ -53,6 +53,8 @@ class PublicationTests(unittest.TestCase):
             fullScans={n: clean.copy() for n in [*p.SERVICES, "source"]},
             images={n: dict(id=image, tag=n) for n in p.SERVICES},
             archiveIdentity={n: dict(configSHA256=image) for n in p.SERVICES})
+        for kind,path in ((p.scanner_identity.BUILD,"opt/scanner/bin/trivy"),(p.scanner_identity.RUNTIME,"usr/local/bin/trivy")):
+            receipt['toolchains'][kind]['binaryInventory']=dict(target=path,packages=380,packageCoordinatesSHA256=sha)
         with patch.object(p, "SOURCE_RECEIPT_AT", "2026-01-01T00:01:00Z", create=True):
             p.validate_reports(receipt, closure)
             for target, change in (

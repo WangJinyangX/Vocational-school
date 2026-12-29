@@ -18,6 +18,7 @@ out=/opt/scanner/provenance
 # Recompute the Go module canonical h1 of the actual cached ZIP and materialize exactly those bytes.
 # Never trust a possibly altered extracted Go cache directory merely because metadata reports a checksum.
 zip="$GOMODCACHE/cache/download/github.com/aquasecurity/trivy/@v/v0.77.0.zip"
+GO111MODULE=off go vet /usr/local/bin/verify-module.go
 GO111MODULE=off go run /usr/local/bin/verify-module.go "$zip" /work/source > "$out/source-archive.json"
 printf '%s  %s\n' '530e378bcaf0b598f107d39c5b0bbf76f4316617b45964d7f6f9bdab8c1b9d52' /work/source/go.mod \
     'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' /work/source/LICENSE | sha256sum -c -
@@ -31,7 +32,11 @@ go mod download -json all > "$out/module-downloads.json"
 go mod verify
 go list -mod=readonly -m -json all > "$out/selected-modules.json"
 go list -mod=readonly -deps ./cmd/trivy/ > "$out/compiled-packages.txt"
+# Export the actual package/module graph (including test-only dependencies) before running the tests.
+go list -mod=readonly -deps -test -json ./pkg/version/... > "$out/test-packages.json"
 go test -p 2 -mod=readonly ./pkg/version/...
+go vet -mod=readonly ./pkg/version/...
+go mod verify
 go build -p 2 -mod=readonly -trimpath -buildvcs=false \
     -ldflags '-s -w -extldflags "-static" -X github.com/aquasecurity/trivy/pkg/version/app.ver=0.77.0' \
     -o /opt/scanner/bin/trivy ./cmd/trivy/

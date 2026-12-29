@@ -233,6 +233,10 @@ def validate_reports(receipt, closure):
     except (KeyError,ValueError,TypeError):
         raise Blocked("scanner maintenance provenance missing or invalid") from None
     req(receipt["scannerAuxiliary"] == closure["scannerAuxiliary"])
+    req(instant(receipt["scannerAuxiliary"]["moduleAdvisories"]["checkedAt"]) <= instant(SOURCE_RECEIPT_AT),"advisory coverage timing differs")
+    for kind in (scanner_identity.BUILD,scanner_identity.RUNTIME):
+        inventory=tools[kind].get("binaryInventory",{})
+        req(inventory.get("target")=={scanner_identity.BUILD:"opt/scanner/bin/trivy",scanner_identity.RUNTIME:"usr/local/bin/trivy"}[kind] and type(inventory.get("packages")) is int and inventory["packages"]>100 and SHA.fullmatch(inventory.get("packageCoordinatesSHA256","")),"exact scanner binary inventory missing")
     graph = receipt["buildGraph"]
     req(graph["sourceCommit"] == receipt["sourceCommit"] and graph["sourceTree"] == receipt["sourceTree"])
     req(SHA.fullmatch(graph["definitionSHA256"]) and SHA.fullmatch(graph["metadataSHA256"]))
@@ -247,6 +251,7 @@ def validate_reports(receipt, closure):
             req(item["stage"] == (None if target == svc and svc in SERVICES else target))
             req(item["dependsOn"] == (sorted(stages) if target == svc else []))
             req(item["imageID"] == (scans[target]["imageID"] if target in SERVICES else tools[target]["imageID"]))
+            binding=item["exportBinding"];req(binding.get("engineID")==item["imageID"] and binding.get("kind") in ("direct-config","oci-manifest") and re.fullmatch(r"sha256:[0-9a-f]{64}",binding.get("config","")),"exported config binding missing")
     for group in (bases, auxiliary, tools, scans):
         for name, item in group.items():
             req(item["resultRecords"] > 0 and SHA.fullmatch(item["reportSHA256"]))

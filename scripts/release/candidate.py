@@ -6,6 +6,8 @@ P = pathlib.Path
 import xml.etree.ElementTree as ET
 import input_dispositions
 import scanner_identity
+import scanner_module_audit
+import oci_export
 
 ROOT = P(__file__).resolve().parents[2]
 VERSION = ET.parse(ROOT / "pom.xml").findtext("{*}version")
@@ -377,8 +379,8 @@ def scan_count(report, status, kind):
         if kind in ("api", "java-tools"):
             req(any(x.get("Type") == "jar" for x in results))
         if kind in (scanner_identity.BUILD, scanner_identity.RUNTIME):
-            # The actual rebuilt scanner is a Go binary; zero without this inventory is incomplete.
-            req(any(x.get("Type") == "gobinary" and x.get("Packages") for x in results))
+            try: scanner_identity.validate_binary_inventory(report,kind)
+            except ValueError: raise Blocked("exact scanner binary inventory incomplete") from None
     v = sum(len(x.get("Vulnerabilities") or []) for x in results)
     s = sum(len(x.get("Secrets") or []) for x in results)
     m = sum(
@@ -501,13 +503,14 @@ def build_graph(source, srcdir, work, config, tree, env):
     req(set(metadata) == set(definition["target"]))
     records = {}
     for name, target in definition["target"].items():
-        config_id = metadata[name]["containerimage.config.digest"]
         tag, = target["tags"]
-        actual = run(["docker", "image", "inspect", "--format", "{{.Id}}", tag]).decode().strip()
-        req(DIGEST.fullmatch(config_id) and actual == config_id)
+        inspected, = json.loads(run(["docker","image","inspect",tag]))
+        try: export=oci_export.bind_export(tag,metadata[name],inspected)
+        except ValueError: raise Blocked("Buildx output identity is not bound") from None
+        actual=inspected["Id"]
         recipe = P(target["context"]) / target["dockerfile"]
         req(recipe.as_posix() in TOOL_STAGES)
-        records[name] = {"imageID": actual, "recipe": recipe.as_posix(),
+        records[name] = {"imageID": actual, "exportBinding":export,"recipe": recipe.as_posix(),
                          "recipeSHA256": filehash(srcdir/recipe)[0],
                          "stage": target.get("target"), "args": target["args"],
                          "dependsOn": sorted(target.get("contexts", {})), "platform": "linux/amd64"}
@@ -536,10 +539,12 @@ def capture_scanner(graph, work):
     a = sha(builder, "/opt/scanner/bin/trivy")
     b = sha(runtime, "/usr/local/bin/trivy")
     summary = scanner_identity.validate_raw(raw, a, b)
+    summary["moduleAdvisories"] = scanner_module_audit.collect(raw,work/"scanner-module-advisories.json")
     req(sha(runtime, "/usr/share/licenses/trivy/LICENSE") == summary["files"]["LICENSE"])
     req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version"))
     (work / "scanner-identity.json").write_bytes(js(summary) + b"\n")
-    print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"], flush=True)
+    print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"],"module-advisory-inputs",summary["advisoryCoordinateCount"],"known-findings",summary["moduleAdvisories"]["knownFindings"],flush=True)
+    scanner_identity.validate_summary(summary)
     return summary
 
 
@@ -747,7 +752,12 @@ def scan(cache, work, kind, inputfile, image=None):
     # Bind the original bytes to the exact target even if the next gate rejects the scan.
     (work / (kind + "-scan-receipt.json")).write_bytes(js(event) + b"\n")
     print("CANDIDATE_REPORT", js(event).decode(), flush=True)
-    return scan_count(data, status, kind) | identity
+    summary = scan_count(data,status,kind) | identity
+    if kind in (scanner_identity.BUILD,scanner_identity.RUNTIME):
+        raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}
+        try: summary["binaryInventory"]=scanner_identity.validate_binary_inventory(data,kind,raw)
+        except ValueError: raise Blocked("actual compiled modules absent from scanner stage") from None
+    return summary
 
 
 def apk_inventory(data, image):

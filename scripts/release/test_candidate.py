@@ -54,7 +54,7 @@ class Contracts(unittest.TestCase):
     def test_stage_outputs_must_match_delivered_contents(self):
         sha = "b" * 64
         scanner=dict(identity=c.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
-                     selectedModules=400,compiledModules=380,compiledPackages=1200,
+                     selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
                      files={n:sha for n in c.scanner_identity.PROVENANCE})
         scanner["files"]["original-go.mod"]=c.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=c.scanner_identity.LICENSE_SHA
@@ -128,7 +128,10 @@ class Contracts(unittest.TestCase):
     def test_actual_scanner_requires_real_go_binary_inventory(self):
         data={"Results":[{"Target":"Alpine","Class":"os-pkgs"}]}
         with self.assertRaises(c.Blocked): c.scan_count(data,0,c.scanner_identity.RUNTIME)
-        data["Results"].append({"Target":"trivy","Class":"lang-pkgs","Type":"gobinary","Packages":[{"Name":"stdlib","Version":"1.27.5"}]})
+        data["Results"].append({"Target":"usr/local/bin/trivy","Class":"lang-pkgs","Type":"gobinary","Packages":[{"Name":"stdlib","Version":"v1.27.5"}]})
+        with self.assertRaises(c.Blocked):c.scan_count(data,0,c.scanner_identity.RUNTIME)
+        from test_scanner_identity import test_fixture,scanner_report_fixture
+        data=scanner_report_fixture(test_fixture(),c.scanner_identity.RUNTIME)
         self.assertEqual(c.scan_count(data,0,c.scanner_identity.RUNTIME)["vulnerabilities"],0)
         data["Results"][1]["Vulnerabilities"]=[{"VulnerabilityID":"SYNTHETIC"}]
         with self.assertRaises(c.Blocked): c.scan_count(data,1,c.scanner_identity.RUNTIME)

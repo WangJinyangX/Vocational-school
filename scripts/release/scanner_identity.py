@@ -1,5 +1,6 @@
 """Identity binding for the local maintenance build of the unchanged Trivy release line."""
 import hashlib
+import datetime
 import json
 import re
 
@@ -14,7 +15,7 @@ ORIGINAL = {
 BUILD = 'scanner-tools'
 RUNTIME = 'scanner-runtime'
 PROVENANCE = ('source-identity.txt', 'source-archive.json', 'original-go.mod', 'original-go.sum', 'go.mod', 'go.sum',
-              'module-downloads.json', 'selected-modules.json', 'compiled-packages.txt', 'build-info.txt', 'LICENSE')
+              'module-downloads.json', 'selected-modules.json', 'compiled-packages.txt', 'test-packages.json', 'build-info.txt', 'LICENSE')
 HEX = re.compile(r'[0-9a-f]{64}')
 ORIGINAL_MOD_SHA = '530e378bcaf0b598f107d39c5b0bbf76f4316617b45964d7f6f9bdab8c1b9d52'
 LICENSE_SHA = 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4'
@@ -64,6 +65,7 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     require(len(by_path)==len(selected),'duplicate selected module')
     downloaded = {(row['Path'],row['Version']):row for row in downloads}
     require(len(downloaded)==len(downloads),'duplicate resolved module')
+    require(all(h1.fullmatch(row.get('Sum','')) and h1.fullmatch(row.get('GoModSum','')) for row in downloaded.values()),'downloaded module content or go.mod checksum absent')
     for row in selected:
         if row.get('Main'): continue
         actual = row.get('Replace') or row
@@ -88,9 +90,67 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
         else:
             module=downloaded[(row[1],row[2])]
             require(len(row)==4 and row[3]==module['Sum'],'compiled module checksum differs')
+    # Bind every actual test package's module to the verified module graph, including dependencies
+    # that never appear in the production binary. Standard-library/test wrapper records remain distinct.
+    test_packages=json_stream(raw['test-packages.json']); test_modules=set()
+    require(any(p.get('ForTest') or p.get('ImportPath','').endswith('.test') for p in test_packages),'actual Go test package graph missing')
+    require(all(p.get('ImportPath') and not p.get('Error') and not p.get('DepsErrors') and not p.get('Incomplete') for p in test_packages),'test package loading failed')
+    for p in test_packages:
+        module=p.get('Module')
+        if module is None:
+            require(p.get('Standard') or p.get('Goroot') or p.get('ImportPath','').endswith('.test'),'unidentified Go test package')
+            continue
+        path=module['Path']; require(path in by_path,'test dependency absent from selected modules')
+        chosen=by_path[path];require(module.get('Main',False)==chosen.get('Main',False) and module.get('Version')==chosen.get('Version'),'test module selected version differs')
+        if not chosen.get('Main'):
+            replacement=module.get('Replace'); expected=chosen.get('Replace')
+            require(bool(replacement)==bool(expected) and (not expected or (replacement.get('Path'),replacement.get('Version'))==(expected.get('Path'),expected.get('Version'))),'test module replacement differs')
+            actual=expected or chosen;test_modules.add((actual['Path'],actual['Version']))
     packages=raw['compiled-packages.txt'].decode().splitlines();require('github.com/aquasecurity/trivy/cmd/trivy' in packages and len(compiled)>100,'actual scanner compilation coverage incomplete')
+    # Independently query the union of all actually resolved/downloaded modules, plus the root,
+    # Go standard library and Go toolchain. Do not confuse selected-but-not-linked with runtime.
+    coordinates, compiled_coordinates=module_coordinates(raw)
+    require(test_modules <= set(coordinates),'test dependency omitted from advisory scope')
     return {'identity':ORIGINAL,'goVersion':'go1.27.5','binarySHA256':built_binary_SHA256,
-            'files':{k:digest(v) for k,v in sorted(raw.items())},'selectedModules':len(selected),'compiledModules':len(compiled),'compiledPackages':len(packages)}
+            'files':{k:digest(v) for k,v in sorted(raw.items())},'selectedModules':len(selected),'compiledModules':len(compiled),'compiledPackages':len(packages),
+            'testPackages':len(test_packages),'testModules':len(test_modules),'advisoryCoordinateCount':len(coordinates),
+            'advisoryCoordinatesSHA256':coordinate_digest(coordinates),'compiledCoordinatesSHA256':coordinate_digest(compiled_coordinates)}
+
+
+def coordinate_digest(rows):
+    return digest(json.dumps([list(r) for r in rows],separators=(',',':')).encode())
+
+
+def module_coordinates(raw):
+    selected = json_stream(raw['selected-modules.json']); downloads = json_stream(raw['module-downloads.json'])
+    root=('github.com/aquasecurity/trivy','v0.77.0'); standard=('stdlib','v1.27.5'); toolchain=('toolchain','v1.27.5')
+    downloaded={(r.get('Path'),r.get('Version')) for r in downloads}
+    require(all(isinstance(p,str) and re.fullmatch(r'[A-Za-z0-9._~+/-]+',p) and isinstance(v,str) and re.fullmatch(r'v[A-Za-z0-9.+-]+',v) for p,v in downloaded),'invalid downloaded module coordinate')
+    chosen={r['Path']:r.get('Replace') or r for r in selected if not r.get('Main')}
+    resolved={(r['Path'],r['Version']) for r in chosen.values()}
+    require(resolved <= downloaded,'selected module absent from downloaded inputs')
+    compiled=set()
+    for line in raw['build-info.txt'].decode().splitlines():
+        row=line.split()
+        if row and row[0]=='dep':
+            r=chosen[row[1]];compiled.add((r['Path'],r['Version']))
+    require(compiled <= resolved and len(compiled)>100,'compiled dependency coordinates absent')
+    return sorted(downloaded | resolved | {root,standard,toolchain}), sorted(compiled | {standard})
+
+
+def validate_binary_inventory(report, kind, raw=None):
+    # Trivy 0.77.0 names image binary targets relative to the image root.
+    target={BUILD:'opt/scanner/bin/trivy',RUNTIME:'usr/local/bin/trivy'}[kind]
+    items=[r for r in report.get('Results',[]) if r.get('Target','').lstrip('/')==target and r.get('Class')=='lang-pkgs' and r.get('Type')=='gobinary']
+    require(len(items)==1,'exact rebuilt Trivy binary missing from its full stage scan')
+    packages=items[0].get('Packages')
+    require(isinstance(packages,list) and len(packages)>100,'Trivy binary dependency inventory incomplete')
+    pairs={(p.get('Name'),p.get('Version')) for p in packages}
+    require(('stdlib','v1.27.5') in pairs and ('golang.org/x/net','v0.64.0') in pairs and ('golang.org/x/net','v0.62.0') not in pairs,'actual scanner Go stdlib or patched module not inventoried')
+    if raw is not None:
+        _, compiled=module_coordinates(raw)
+        require(set(compiled)<=pairs,'compiled module missing from exact Trivy binary scan')
+    return {'target':target,'packages':len(packages),'packageCoordinatesSHA256':coordinate_digest(sorted(pairs))}
 
 
 def validate_summary(summary):
@@ -98,6 +158,10 @@ def validate_summary(summary):
     require(set(summary['files'])==set(PROVENANCE) and all(HEX.fullmatch(x) for x in summary['files'].values()),'scanner provenance hashes incomplete')
     require(summary['files']['original-go.mod']==ORIGINAL_MOD_SHA and summary['files']['LICENSE']==LICENSE_SHA,'scanner source/license hash differs')
     require(all(type(summary[k]) is int and summary[k]>100 for k in ('selectedModules','compiledModules','compiledPackages')),'scanner module coverage incomplete')
+    require(type(summary['testPackages']) is int and summary['testPackages']>0 and type(summary['testModules']) is int and summary['testModules']>=0,'test dependency evidence absent')
+    require(type(summary['advisoryCoordinateCount']) is int and summary['advisoryCoordinateCount']>100 and all(HEX.fullmatch(summary[k]) for k in ('advisoryCoordinatesSHA256','compiledCoordinatesSHA256')),'module advisory identity absent')
+    audit=summary['moduleAdvisories'];require(audit['endpoint']=='https://api.osv.dev/v1/querybatch' and audit['coordinates']==summary['advisoryCoordinateCount'] and audit['coordinateSHA256']==summary['advisoryCoordinatesSHA256'] and audit['knownFindings']==0 and HEX.fullmatch(audit['rawSHA256']) and type(audit['responsePages']) is int and audit['responsePages']>=(audit['coordinates']+99)//100,'module advisory coverage incomplete or known findings remain')
+    require(datetime.datetime.fromisoformat(audit['checkedAt']).utcoffset()==datetime.timedelta(0),'module advisory UTC time missing')
 
 
 def outputs(summary):
