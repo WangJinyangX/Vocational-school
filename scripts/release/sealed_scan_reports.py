@@ -20,7 +20,7 @@ SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json", "scanner-module-roles.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
 
 
 def allowed_name(name):
@@ -128,6 +128,7 @@ def verified_members(archive, source, run, receipt):
         provenance = {n: payloads["scanner-provenance-"+n] for n in scanner_identity.PROVENANCE}
         actual_scanner=scanner_identity.validate_raw(provenance,scanner["binarySHA256"],scanner["binarySHA256"])
         actual_scanner["moduleAdvisories"]=scanner_module_audit.validate(provenance,payloads["scanner-module-advisories.json"])
+        require(scanner_identity.module_roles_bytes(provenance)==payloads["scanner-module-roles.json"],"actual module role and graph inventory differs")
         scanner_identity.validate_summary(actual_scanner)
         require(actual_scanner==scanner,"actual scanner provenance or module advisory coverage differs")
         maven=receipt["mavenBuild"];require(json.loads(payloads["maven-stage-identity.json"])==maven,"Maven stage identity differs")

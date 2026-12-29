@@ -56,6 +56,8 @@ class Contracts(unittest.TestCase):
         scanner=dict(identity=c.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
                      selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
                      files={n:sha for n in c.scanner_identity.PROVENANCE})
+        scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(c.scanner_identity.PATCHED.items())}
+        scanner["moduleRolesSHA256"]=sha
         scanner["files"]["original-go.mod"]=c.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=c.scanner_identity.LICENSE_SHA
         expected = c.build_outputs({

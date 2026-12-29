@@ -12,10 +12,21 @@ ORIGINAL = {
     'x_net_selected':'v0.64.0', 'x_net_sum':'h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=',
     'license':'Apache-2.0', 'kind':'local-maintenance-build-not-upstream-binary',
 }
+# Same released Trivy source; only these independently verified dependency versions are advanced.
+PATCHED = {
+ 'github.com/docker/distribution': ('v2.8.4-0.20260923142519-db037680f2ac+incompatible','h1:MZV42QqVJ2UUb50IV3RUfzozdCevOQTxYoI3IrnBTlg='),
+ 'github.com/yuin/goldmark': ('v1.7.17','h1:p36OVWwRb246iHxA/U4p8OPEpOTESm4n+g+8t0EE5uA='),
+ 'go.etcd.io/etcd/api/v3': ('v3.7.5','h1:1Q8bv1g6UHmAWcgBvd0N7UANAry0okh6nom2Ko781ps='),
+ 'go.etcd.io/etcd/client/pkg/v3': ('v3.7.5','h1:7ic3cBY7yQyYoemmhXKx5IoDDCd0SvU9F3pFUrGZgco='),
+ 'go.etcd.io/etcd/client/v3': ('v3.7.5','h1:ihR+iurgyFfgkOTJmpPONl2eVB8k0O8DTkyyVZbYGbQ='),
+ 'go.etcd.io/etcd/pkg/v3': ('v3.7.5','h1:MV5J/VQ5iCLlbR9Sz2UzbMLnbIwARwKjowNNczj4RFk='),
+ 'go.etcd.io/etcd/server/v3': ('v3.7.5','h1:lmyMIiRN/hSz7PP89g1JvT+rDD77jh/LzZsSEbGDLHM='),
+ 'go.opentelemetry.io/otel/sdk/log': ('v1.47.0','h1:W4N/ZfgpkRRnmARnqYoQ6BrWA0mrj8IzVDNLlpmUJZY='),
+}
 BUILD = 'scanner-tools'
 RUNTIME = 'scanner-runtime'
 PROVENANCE = ('source-identity.txt', 'source-archive.json', 'original-go.mod', 'original-go.sum', 'go.mod', 'go.sum',
-              'module-downloads.json', 'selected-modules.json', 'compiled-packages.txt', 'test-packages.json', 'build-info.txt', 'LICENSE')
+              'module-downloads.json', 'selected-modules.json', 'module-graph.txt', 'actual-module-zips.txt', 'compiled-packages.txt', 'test-packages.json', 'build-info.txt', 'LICENSE')
 HEX = re.compile(r'[0-9a-f]{64}')
 ORIGINAL_MOD_SHA = '530e378bcaf0b598f107d39c5b0bbf76f4316617b45964d7f6f9bdab8c1b9d52'
 LICENSE_SHA = 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4'
@@ -65,6 +76,9 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     require(len(by_path)==len(selected),'duplicate selected module')
     downloaded = {(row['Path'],row['Version']):row for row in downloads}
     require(len(downloaded)==len(downloads),'duplicate resolved module')
+    for path,(version,checksum) in PATCHED.items():
+        selected_row=by_path.get(path,{})
+        require(selected_row.get('Version')==version and not selected_row.get('Replace') and downloaded.get((path,version),{}).get('Sum')==checksum,'reviewed official dependency repair version or checksum differs')
     require(all(h1.fullmatch(row.get('Sum','')) and h1.fullmatch(row.get('GoModSum','')) for row in downloaded.values()),'downloaded module content or go.mod checksum absent')
     for row in selected:
         if row.get('Main'): continue
@@ -114,7 +128,7 @@ def validate_raw(raw, built_binary_SHA256, runtime_binary_SHA256):
     return {'identity':ORIGINAL,'goVersion':'go1.27.5','binarySHA256':built_binary_SHA256,
             'files':{k:digest(v) for k,v in sorted(raw.items())},'selectedModules':len(selected),'compiledModules':len(compiled),'compiledPackages':len(packages),
             'testPackages':len(test_packages),'testModules':len(test_modules),'advisoryCoordinateCount':len(coordinates),
-            'advisoryCoordinatesSHA256':coordinate_digest(coordinates),'compiledCoordinatesSHA256':coordinate_digest(compiled_coordinates)}
+            'advisoryCoordinatesSHA256':coordinate_digest(coordinates),'compiledCoordinatesSHA256':coordinate_digest(compiled_coordinates),'fixedModuleInputs':{name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())},'moduleRolesSHA256':digest(module_roles_bytes(raw))}
 
 
 def coordinate_digest(rows):
@@ -136,6 +150,37 @@ def module_coordinates(raw):
             r=chosen[row[1]];compiled.add((r['Path'],r['Version']))
     require(compiled <= resolved and len(compiled)>100,'compiled dependency coordinates absent')
     return sorted(downloaded | resolved | {root,standard,toolchain}), sorted(compiled | {standard})
+
+
+def module_roles_bytes(raw):
+    # A public upstream-module-only ledger that separates selected graph, explicit download,
+    # actual compiled binary dependencies, and actual tests. Keep requested (possibly superseded)
+    # graph edges as evidence; do not count an advisory-only download as a compiled dependency.
+    rows,compiled=module_coordinates(raw); test=set(); selected=json_stream(raw['selected-modules.json']); downloaded=json_stream(raw['module-downloads.json']); by_path={r['Path']:r for r in selected}
+    for p in json_stream(raw['test-packages.json']):
+        item=p.get('Module')
+        if item and not item.get('Main'):
+            actual=by_path[item['Path']].get('Replace') or by_path[item['Path']];test.add((actual['Path'],actual['Version']))
+    sources={(r['Path'],r['Version']) for r in downloaded}; selected_coords={(r.get('Replace',r)['Path'],r.get('Replace',r)['Version']) for r in selected if not r.get('Main')}
+    graph={}
+    for edge in raw['module-graph.txt'].decode().splitlines():
+        parts=edge.split();require(len(parts)==2 and all(re.fullmatch(r'[A-Za-z0-9._~+/@:-]+',p) for p in parts),'invalid public Go module graph edge')
+        parent,dependency=parts;name,sep,version=dependency.rpartition('@');require(sep and name and version,'unidentified graph requirement')
+        graph.setdefault(name,[]).append((parent,version))
+    require(bool(graph),'actual module graph absent')
+    # Module cache escape convention of the official Go tooling: uppercase is !lowercase.
+    def cache_zip(name,version):
+        escape=lambda s: ''.join('!'+c.lower() if 'A'<=c<='Z' else c for c in s)
+        return './'+escape(name)+'/@v/'+escape(version)+'.zip'
+    actual_zips=raw['actual-module-zips.txt'].decode().splitlines()
+    require(actual_zips==sorted(set(actual_zips)) and bool(actual_zips) and all(re.fullmatch(r'\./[A-Za-z0-9._!~+/-]+/@v/v[A-Za-z0-9._!+-]+\.zip',p) for p in actual_zips),'actual pre-audit module material inventory absent or malformed')
+    root=('github.com/aquasecurity/trivy','v0.77.0'); stdlib=('stdlib','v1.27.5')
+    require(cache_zip(*root) in actual_zips and all(cache_zip(*row) in actual_zips for row in set(compiled)|test if row!=stdlib),'actual compiled/test source ZIP missing before audit')
+    entries=[]
+    for n,v in rows:
+        actual=(n,v); material=cache_zip(n,v) in actual_zips
+        entries.append({'path':n,'version':v,'selected':actual in selected_coords or actual==root,'downloaded':actual in sources or actual==root,'presentBeforeExhaustiveAudit':material,'auditOnlyDownload':actual in sources and not material,'compiled':actual in compiled or actual==root,'tested':actual in test or actual in {root,stdlib},'buildTool':actual==('toolchain','v1.27.5'),'incomingRequirements':[list(i) for i in sorted(set(graph.get(n,[])))]})
+    return json.dumps({'coordinates':len(entries),'modules':entries,'preAuditZipCount':len(actual_zips)},sort_keys=True,separators=(',',':')).encode()+b'\n'
 
 
 def validate_binary_inventory(report, kind, raw=None):
@@ -160,6 +205,7 @@ def validate_summary(summary):
     require(all(type(summary[k]) is int and summary[k]>100 for k in ('selectedModules','compiledModules','compiledPackages')),'scanner module coverage incomplete')
     require(type(summary['testPackages']) is int and summary['testPackages']>0 and type(summary['testModules']) is int and summary['testModules']>=0,'test dependency evidence absent')
     require(type(summary['advisoryCoordinateCount']) is int and summary['advisoryCoordinateCount']>100 and all(HEX.fullmatch(summary[k]) for k in ('advisoryCoordinatesSHA256','compiledCoordinatesSHA256')),'module advisory identity absent')
+    require(HEX.fullmatch(summary['moduleRolesSHA256']) and summary['fixedModuleInputs']=={name:{'version':v,'sum':h} for name,(v,h) in sorted(PATCHED.items())},'actual module role or repaired version evidence absent')
     audit=summary['moduleAdvisories'];require(audit['endpoint']=='https://api.osv.dev/v1/querybatch' and audit['coordinates']==summary['advisoryCoordinateCount'] and audit['coordinateSHA256']==summary['advisoryCoordinatesSHA256'] and audit['knownFindings']==0 and HEX.fullmatch(audit['rawSHA256']) and type(audit['responsePages']) is int and audit['responsePages']>=(audit['coordinates']+99)//100,'module advisory coverage incomplete or known findings remain')
     require(datetime.datetime.fromisoformat(audit['checkedAt']).utcoffset()==datetime.timedelta(0),'module advisory UTC time missing')
 

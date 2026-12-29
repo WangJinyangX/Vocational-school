@@ -30,6 +30,8 @@ class PublicationTests(unittest.TestCase):
         scanner=dict(identity=p.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
                      selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
                      files={n:sha for n in p.scanner_identity.PROVENANCE})
+        scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(p.scanner_identity.PATCHED.items())}
+        scanner["moduleRolesSHA256"]=sha
         scanner["files"]["original-go.mod"]=p.scanner_identity.ORIGINAL_MOD_SHA
         scanner["files"]["LICENSE"]=p.scanner_identity.LICENSE_SHA
         closure["scannerAuxiliary"]=scanner

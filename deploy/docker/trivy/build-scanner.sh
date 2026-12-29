@@ -26,11 +26,17 @@ cd /work/source
 cp go.mod "$out/original-go.mod"
 cp go.sum "$out/original-go.sum"
 cp LICENSE "$out/LICENSE"
-# The official maintained main has selected x/net 0.64.0; use only the security update and its required MVS closure.
-go get golang.org/x/net@v0.64.0
-go mod download -json all > "$out/module-downloads.json"
-go mod verify
-go list -mod=readonly -m -json all > "$out/selected-modules.json"
+# Official fixed versions verified against the current upstream public module service and checksum database.
+# Keep the etcd stable maintenance line aligned; do not substitute a different major protocol.
+go get golang.org/x/net@v0.64.0 \
+    github.com/docker/distribution@v2.8.4-0.20260923142519-db037680f2ac+incompatible \
+    github.com/yuin/goldmark@v1.7.17 \
+    go.etcd.io/etcd/api/v3@v3.7.5 go.etcd.io/etcd/client/pkg/v3@v3.7.5 \
+    go.etcd.io/etcd/client/v3@v3.7.5 go.etcd.io/etcd/pkg/v3@v3.7.5 go.etcd.io/etcd/server/v3@v3.7.5 \
+    go.opentelemetry.io/otel/sdk/log@v1.47.0
+go mod graph > "$out/module-graph.txt"
+# First run the actual compiler/test tool in the ordinary Go dependency workflow.
+# The later exhaustive advisory materialization is retained, but never called a compiled dependency.
 go list -mod=readonly -deps ./cmd/trivy/ > "$out/compiled-packages.txt"
 # Export the actual package/module graph (including test-only dependencies) before running the tests.
 go list -mod=readonly -deps -test -json ./pkg/version/... > "$out/test-packages.json"
@@ -40,6 +46,14 @@ go mod verify
 go build -p 2 -mod=readonly -trimpath -buildvcs=false \
     -ldflags '-s -w -extldflags "-static" -X github.com/aquasecurity/trivy/pkg/version/app.ver=0.77.0' \
     -o /opt/scanner/bin/trivy ./cmd/trivy/
+go mod verify
+# Public file coordinates present at the end of the actual compilation/testing, before the
+# exhaustive audit deliberately fetches the additional selected materials. Cached presence
+# is distinguished from actual compiled/test package participation; never suppress any advisory.
+(cd "$GOMODCACHE/cache/download" && find . -type f -name '*.zip' | LC_ALL=C sort) > "$out/actual-module-zips.txt"
+go mod download -json all > "$out/module-downloads.json"
+go mod verify
+go list -mod=readonly -m -json all > "$out/selected-modules.json"
 cp go.mod go.sum "$out/"
 go version -m /opt/scanner/bin/trivy > "$out/build-info.txt"
 /opt/scanner/bin/trivy --version | grep -Fx 'Version: 0.77.0'

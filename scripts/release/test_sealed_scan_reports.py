@@ -54,6 +54,7 @@ class SealedReportTest(unittest.TestCase):
                 scanner=evidence.scanner_identity.validate_raw(raw,"a"*64,"a"*64)
             audit=clean_advisory_fixture(raw);scanner['moduleAdvisories']=evidence.scanner_module_audit.validate(raw,audit)
             (work/"scanner-module-advisories.json").write_bytes(audit)
+            (work/"scanner-module-roles.json").write_bytes(evidence.scanner_identity.module_roles_bytes(raw))
             for n,data in raw.items(): (work/("scanner-provenance-"+n)).write_bytes(data)
             (work/"scanner-identity.json").write_text(json.dumps(scanner))
             from test_maven_stage_identity import maven_fixture
@@ -71,7 +72,7 @@ class SealedReportTest(unittest.TestCase):
             with synthetic_hashes(raw):
                 result = evidence.unseal(sealed, cert, key, destination, "a"*40, "987", receipt)
             self.assertTrue(result["candidateCoverageVerified"])
-            self.assertEqual(result["files"], 35+len(raw))
+            self.assertEqual(result["files"], 36+len(raw))
             self.assertFalse((destination/"unrelated-private-file").exists())
             wrong = json.loads(json.dumps(receipt))
             wrong["fullScans"]["source"]["reportSHA256"] = "f"*64

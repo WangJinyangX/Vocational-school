@@ -238,7 +238,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: scanner-public-module-advisories
-          path: ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-advisories.json
+          path: |
+            ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-advisories.json
+            ${{ runner.temp }}/vocschool-public-scanner-advisories/scanner-module-roles.json
           if-no-files-found: warn
           overwrite: false
           retention-days: 3
