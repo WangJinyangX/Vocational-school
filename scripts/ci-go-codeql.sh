@@ -12,8 +12,8 @@ mapfile -t bundles < <(find "$RUNNER_TOOL_CACHE/CodeQL" -mindepth 2 -maxdepth 2 
 bundle=${bundles[0]}
 [[ -f "$bundle/pinned-version" && -f "$bundle.complete" && -x "$bundle/codeql/codeql" ]]
 codeql="$bundle/codeql/codeql"
-dest="$RUNNER_TEMP/vocschool-go-codeql-proof"
-mkdir "$dest"
+dest="$RUNNER_TEMP/vocschool-go-codeql-private"
+[[ -d "$dest" && -s "$dest/recipient.pem" ]]
 "$codeql" version --format=json > "$dest/codeql-version.json"
 sha256sum "$codeql" | cut -d ' ' -f 1 > "$dest/codeql-executable.sha256"
 # Use the same public authenticated Go toolchain as the actual maintenance build.
@@ -29,8 +29,8 @@ export GOTOOLCHAIN=local GO111MODULE=off GOOS=linux GOARCH=amd64 CGO_ENABLED=0 G
 go version | grep -Fx 'go version go1.27.5 linux/amd64'
 export GOCACHE="$RUNNER_TEMP/vocschool-codeql-go-cache"
 db="$RUNNER_TEMP/vocschool-go-codeql-db"
-"$codeql" database create --language=go --source-root="$root" --build-mode=manual --command="go build -a -trimpath -o $RUNNER_TEMP/vocschool-codeql-helper deploy/docker/trivy/verify-module.go" "$db"
-"$codeql" database analyze --format=sarifv2.1.0 --sarif-add-baseline-file-info --sarif-category=vocschool-go-pr --output="$dest/go-codeql.sarif" "$db" 'codeql/go-queries:codeql-suites/go-code-scanning.qls'
+"$codeql" database create --language=go --source-root="$root" --build-mode=manual --command="go build -a -trimpath -o $RUNNER_TEMP/vocschool-codeql-helper deploy/docker/trivy/verify-module.go" "$db" > "$dest/database-create.log" 2>&1 || { echo 'Go CodeQL database creation failed; raw diagnostic will be sealed.' >&2; exit 1; }
+"$codeql" database analyze --format=sarifv2.1.0 --sarif-add-baseline-file-info --sarif-category=vocschool-go-pr --output="$dest/go-codeql.sarif" "$db" 'codeql/go-queries:codeql-suites/go-code-scanning.qls' > "$dest/database-analyze.log" 2>&1 || { echo 'Go CodeQL analysis failed; raw diagnostic will be sealed.' >&2; exit 1; }
 python3 - "$root" "$db" "$dest" <<'PY'
 import hashlib,json,os,sys,zipfile
 from pathlib import Path
@@ -41,5 +41,5 @@ with zipfile.ZipFile(db/'src.zip') as zs:
 raw=(dest/'go-codeql.sarif').read_bytes();sarif=json.loads(raw);runs=sarif['runs'];assert sarif['version']=='2.1.0' and runs and all(r['tool']['driver']['name']=='CodeQL' and isinstance(r.get('results'),list) for r in runs)
 assert all(inv.get('executionSuccessful') is not False for r in runs for inv in r.get('invocations',[])), 'CodeQL reported incomplete analysis'
 report={'source':os.environ['GITHUB_SHA'],'prHead':os.environ['PR_HEAD'],'relative':relative,'sourceSHA256':hashlib.sha256(source).hexdigest(),'sarifSHA256':hashlib.sha256(raw).hexdigest(),'goVersion':'go1.27.5','suite':'go-code-scanning.qls','results':sum(len(r['results']) for r in runs),'uploadedToDefaultSetup':False}
-(dest/'receipt.json').write_text(json.dumps(report,sort_keys=True,indent=2)+'\n');print('ACTUAL_GO_CODEQL',json.dumps(report,sort_keys=True));assert report['results']==0,'unresolved independent Go CodeQL findings'
+(dest/'receipt.json').write_text(json.dumps(report,sort_keys=True,indent=2)+'\n');print('ACTUAL_GO_CODEQL',report['source'],report['prHead'],report['sarifSHA256'],report['results']);assert report['results']==0,'unresolved independent Go CodeQL findings'
 PY

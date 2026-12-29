@@ -43,6 +43,7 @@ jobs:
           python3 -B scripts/test_ci_verified_jdk.py
           python3 -B scripts/release/test_candidate.py
           python3 -B scripts/release/test_sealed_scan_reports.py
+          python3 -B scripts/release/test_seal_go_codeql.py
           python3 -B scripts/release/test_input_dispositions.py
           python3 -B scripts/release/test_scanner_identity.py
           python3 -B scripts/release/test_oci_export.py
@@ -263,16 +264,27 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Prepare owner-controlled public recipient for Go source scan originals
+        env:
+          PR_SCAN_RECIPIENT_CERT_DER: ${{ vars.VOCSCHOOL_PR_SCAN_RECIPIENT_DER }}
+        run: python3 -B scripts/release/seal_go_codeql.py prepare
       - name: Analyze the actual Go verifier with the runner's official CodeQL bundle
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: bash scripts/ci-go-codeql.sh
-      - name: Retain Go analysis and exact source binding without replacing Default Setup
+      - name: Seal actual Go scan originals and diagnostics for the project owner
+        if: ${{ always() }}
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B scripts/release/seal_go_codeql.py seal
+      - name: Retain only authenticated-encrypted Go originals and minimal source identity receipt
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: go-source-codeql-evidence
-          path: ${{ runner.temp }}/vocschool-go-codeql-proof/*
+          path: |
+            ${{ runner.temp }}/vocschool-go-codeql-proof/go-codeql-reports.cms
+            ${{ runner.temp }}/vocschool-go-codeql-proof/receipt-public.json
           if-no-files-found: warn
           overwrite: false
           retention-days: 3
