@@ -4,6 +4,7 @@ import base64, csv, datetime, gzip, hashlib, io, json, os, pathlib, re, secrets,
 
 P = pathlib.Path
 import xml.etree.ElementTree as ET
+import input_dispositions
 
 ROOT = P(__file__).resolve().parents[2]
 VERSION = ET.parse(ROOT / "pom.xml").findtext("{*}version")
@@ -76,6 +77,8 @@ STAGES = {
     "web-scan",
     "base-images",
     "aux-images",
+    "input-review",
+    "input-gate",
     "toolchains",
     "browser-setup",
     "fresh-stack",
@@ -570,6 +573,30 @@ def audit_aux_images(source, cache, work):
     return results
 
 
+def review_inputs(source, work, bases, auxiliary, scans, tools):
+    mapping = input_dispositions.consumers(source, graph_layout())
+    reports = {name: json.loads((work / (name+"-scan.json")).read_bytes())
+               for name in [*scans, *tools, *(f"base-{i}" for i in range(len(mapping)))]}
+    records = dict(scans) | dict(tools)
+    comparisons = {}
+    def compare(name, left, right):
+        key = (name, left, right)
+        if key not in comparisons:
+            # Use the current actual Alpine consumer's own version comparator, not an approximation.
+            try:
+                value = run(["docker","run","--rm","--network","none","--read-only","--cap-drop","ALL",
+                    "--security-opt","no-new-privileges:true","--entrypoint","/sbin/apk",
+                    f"{PROJECT}-{name}:latest","version","-t",left,right]).decode().strip()
+                comparisons[key] = value if value in ("<","=",">") else "unknown"
+            except Exception:
+                comparisons[key] = "unknown"
+        return comparisons[key]
+    decision = input_dispositions.review(mapping, bases, auxiliary, reports, records, compare)
+    (work/"input-review.json").write_bytes(js({"consumerMap": mapping, "decision": decision})+b"\n")
+    print("CANDIDATE_INPUT_REVIEW", len(decision["resolved"]), len(decision["unresolved"]), flush=True)
+    return mapping, decision
+
+
 def report_summary(data):
     # Never log source lines, matches or raw file paths, even when a gate fails.
     matches = []
@@ -649,6 +676,7 @@ def scan(cache, work, kind, inputfile, image=None):
             + [
                 "--scanners",
                 "vuln,secret",
+                "--list-all-pkgs",
                 "--output",
                 "/receipts/" + report.name,
                 "--input",
@@ -1393,6 +1421,10 @@ def candidate():
         current = "toolchains"
         stage(current)
         tools = audit_toolchains(source, cache, work, closure, graph)
+        current = "input-review"
+        stage(current)
+        consumer_map, input_review = review_inputs(source, work, inputs, auxiliary, scans, tools)
+        # Complete independent browser and restore work even when an original input finding remains.
         current = "browser-setup"
         stage(current)
         run(["sudo", "apt-get", "update"], output=work / "apt-update.log")
@@ -1572,6 +1604,9 @@ def candidate():
         c(RESTORE, ["down", "-v", "--remove-orphans"])
         c(PROJECT, ["down", "-v", "--remove-orphans"])
         cleanup_ok = True
+        current = "input-gate"
+        stage(current)
+        input_dispositions.validate(consumer_map, inputs, auxiliary, dict(scans)|dict(tools), input_review)
         current = "artifact"
         stage(current)
         req({n: inspect_image(n) for n in SERVICES} == images)
@@ -1602,6 +1637,8 @@ def candidate():
             "archiveIdentity": identities,
             "baseImages": inputs,
             "auxiliaryImages": auxiliary,
+            "inputConsumerMap": consumer_map,
+            "inputReview": input_review,
             "buildGraph": graph,
             "toolchains": tools,
             "fullScans": scans,

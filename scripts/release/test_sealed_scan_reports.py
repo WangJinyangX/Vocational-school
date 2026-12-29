@@ -35,9 +35,12 @@ class SealedReportTest(unittest.TestCase):
                 (work/(name+"-scan.json")).write_bytes(report)
                 (work/(name+"-scan-receipt.json")).write_text(json.dumps(meta))
                 scans[name] = meta
+                if name.startswith(("base-","aux-")):scans[name]["findings"]=[]
             definition = b'{"synthetic": "build definition"}'
             metadata = b'{"synthetic": "build metadata"}'
             graph = {"definitionSHA256": evidence.digest(definition), "metadataSHA256": evidence.digest(metadata)}
+            mapping, decision = {"base":["api"]}, {"resolved":[], "unresolved":[]}
+            (work/"input-review.json").write_text(json.dumps({"consumerMap":mapping,"decision":decision}))
             (work/"build-definition.json").write_bytes(definition)
             (work/"build-metadata.json").write_bytes(metadata)
             (work/"build-graph.json").write_text(json.dumps(graph))
@@ -47,11 +50,12 @@ class SealedReportTest(unittest.TestCase):
             self.assertNotIn(b"private raw evidence", sealed.read_bytes())
             receipt = {"sourceCommit": "a"*40, "runId": "987", "fullScans": {n: scans[n] for n in all_names[:4]},
                        "toolchains": {n: scans[n] for n in all_names[4:8]}, "baseImages": {"base": scans["base-0"]},
-                       "auxiliaryImages": {"aux": scans["aux-0"]}, "buildGraph": graph}
+                       "auxiliaryImages": {"aux": scans["aux-0"]}, "buildGraph": graph,
+                       "inputConsumerMap":mapping,"inputReview":decision}
             destination = root/"verified"
             result = evidence.unseal(sealed, cert, key, destination, "a"*40, "987", receipt)
             self.assertTrue(result["candidateCoverageVerified"])
-            self.assertEqual(result["files"], 23)
+            self.assertEqual(result["files"], 24)
             self.assertFalse((destination/"unrelated-private-file").exists())
             wrong = json.loads(json.dumps(receipt))
             wrong["fullScans"]["source"]["reportSHA256"] = "f"*64

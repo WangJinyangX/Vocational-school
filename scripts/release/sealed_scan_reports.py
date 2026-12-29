@@ -9,13 +9,14 @@ import re
 import subprocess
 import tempfile
 import zipfile
+import input_dispositions
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,60}-scan(?:-receipt)?\.json$")
 SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log"}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json"}
 
 
 def allowed_name(name):
@@ -118,6 +119,11 @@ def verified_members(archive, source, run, receipt):
         bases = receipt["baseImages"]
         auxiliary = receipt["auxiliaryImages"]
         graph = receipt["buildGraph"]
+        mapping, decision = receipt["inputConsumerMap"], receipt["inputReview"]
+        require(json.loads(payloads["input-review.json"]) == {"consumerMap": mapping, "decision": decision}, "input treatment receipt mismatch")
+        input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), decision)
+        raw = {name.removesuffix("-scan.json"): json.loads(data) for name, data in payloads.items() if name.endswith("-scan.json")}
+        input_dispositions.validate_raw(mapping, decision, raw, bases, auxiliary)
         require(json.loads(payloads["build-graph.json"]) == graph, "build graph receipt mismatch")
         require(digest(payloads["build-definition.json"]) == graph["definitionSHA256"], "build definition mismatch")
         require(digest(payloads["build-metadata.json"]) == graph["metadataSHA256"], "build result metadata mismatch")

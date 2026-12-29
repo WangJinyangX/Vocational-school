@@ -4,6 +4,7 @@ from candidate import (
     archive_identity, auxiliary_images, base_images, build_outputs, graph_layout, ROOT, TOOL_STAGES, VERSION, REPO, OWNER, S, SERVICES, scope_allowed
 )
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
+import input_dispositions
 
 P = pathlib.Path
 REPO_ID = 1510230919
@@ -220,6 +221,12 @@ def validate_reports(receipt, closure):
     req(set(auxiliary) == set(auxiliary_images(ROOT)), "test and scanner auxiliary image coverage")
     req(set(tools) == {n for names in TOOL_STAGES.values() for n in names})
     req(set(scans) == {"source", *SERVICES})
+    mapping = input_dispositions.consumers(ROOT, graph_layout())
+    req(receipt["inputConsumerMap"] == mapping, "actual base consumer map differs")
+    try:
+        input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), receipt["inputReview"])
+    except ValueError:
+        raise Blocked("unresolved input findings or unmatched treatment") from None
     graph = receipt["buildGraph"]
     req(graph["sourceCommit"] == receipt["sourceCommit"] and graph["sourceTree"] == receipt["sourceTree"])
     req(SHA.fullmatch(graph["definitionSHA256"]) and SHA.fullmatch(graph["metadataSHA256"]))
