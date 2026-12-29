@@ -22,8 +22,9 @@ RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,s
     && test "$(find target -maxdepth 1 -name '*.jar' -type f)" = target/vocschool.jar \
     && mkdir /opt/vocschool-maven-resolved \
     && printf '%s\n' "$pom" > /opt/vocschool-maven-resolved.pom-sha256 \
-    && cd "$repo" \
-    && find . -type f \( -name '*.jar' -o -name '*.pom' \) -exec sh -c 'for f do d="/opt/vocschool-maven-resolved/${f#./}"; mkdir -p "$(dirname "$d")" && cp "$f" "$d" || exit 1; done' sh {} +
+    && find "$repo" -type f \( -name '*.jar' -o -name '*.pom' \) -exec sh -c 'root=$1; out=$2; shift 2; for f do rel=${f#"$root"/}; test "$rel" != "$f" || exit 1; d="$out/$rel"; mkdir -p "$(dirname "$d")" && cp "$f" "$d" || exit 1; done' sh "$repo" /opt/vocschool-maven-resolved {} + \
+    && test -n "$(find /opt/vocschool-maven-resolved -type f -name '*.jar' -print)" \
+    && test -n "$(find /opt/vocschool-maven-resolved -type f -name '*.pom' -print)"
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-tools
 RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'

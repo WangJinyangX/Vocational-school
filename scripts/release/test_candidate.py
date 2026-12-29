@@ -1,4 +1,4 @@
-import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest
+import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest, subprocess
 
 from unittest.mock import patch
 
@@ -41,6 +41,64 @@ class Contracts(unittest.TestCase):
                     recipe + "\nCOPY .local/private.txt /opt/private.txt\n"):
             with self.assertRaises(c.Blocked):
                 c.api_context_contract(bad, ignore)
+
+    def test_maven_material_export_fixed_root_contract(self):
+        recipe = (c.ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertNotIn('&& cd "$repo"', recipe)
+        self.assertIn('&& find "$repo" -type f', recipe)
+        self.assertIn('rel=${f#"$root"/}; test "$rel" != "$f" || exit 1;', recipe)
+        self.assertIn('sh "$repo" /opt/vocschool-maven-resolved {} +', recipe)
+        for suffix in ("jar", "pom"):
+            self.assertIn(f'test -n "$(find /opt/vocschool-maven-resolved -type f -name \'*.{suffix}\' -print)"', recipe)
+
+    @unittest.skipUnless(os.name == "posix", "execute the exact shell export on Linux Verify")
+    def test_maven_material_export_same_relative_bytes_and_fail_closed(self):
+        recipe = (c.ROOT / "Dockerfile").read_text(encoding="utf-8")
+        lines = recipe.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.strip().startswith('&& find "$repo" -type f'))
+        end = start + 3
+        command = "\n".join(lines[start:end]).lstrip().removeprefix("&&").strip()
+        # Only substitute the one Docker-local output root with our isolated test path.
+        command = command.replace("/opt/vocschool-maven-resolved", '"$dest"')
+        with tempfile.TemporaryDirectory() as root:
+            root = pathlib.Path(root)
+            repo, dest = root / "actual cache", root / "export target"
+            repo.mkdir()
+            dest.mkdir()
+            expected = {"a/b/1/a-1.jar": b"synthetic jar", "a/b/1/a-1.pom": b"synthetic pom",
+                        "another/space name/2/c-2-tests.jar": b"classifier bytes"}
+            for name, data in expected.items():
+                p = repo / name
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+            (repo / "ignored.sha1").write_bytes(b"not a material")
+            (repo / "linked.jar").symlink_to(repo / "a/b/1/a-1.jar")
+            env = os.environ | {"repo": str(repo), "dest": str(dest)}
+            result = subprocess.run(["sh", "-ec", command], env=env, cwd=root, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+            actual = {p.relative_to(dest).as_posix(): p.read_bytes() for p in dest.rglob("*") if p.is_file()}
+            self.assertEqual(actual, expected)
+            # Empty resolver and a destination path blocked by an ordinary file
+            # cannot satisfy the real export gate; no production cache is used.
+            empty, unused = root / "empty", root / "unused"
+            empty.mkdir()
+            unused.mkdir()
+            self.assertNotEqual(subprocess.run(["sh", "-ec", command], env=env | {"repo": str(empty), "dest": str(unused)}, cwd=root, capture_output=True).returncode, 0)
+            blocked = root / "blocked"
+            blocked.mkdir()
+            (blocked / "a").write_bytes(b"ordinary file")
+            self.assertNotEqual(subprocess.run(["sh", "-ec", command], env=env | {"dest": str(blocked)}, cwd=root, capture_output=True).returncode, 0)
+
+    def test_scanner_runtime_healthcheck_is_only_configured_executable_probe(self):
+        expected = {"Test": ["CMD", "/usr/local/bin/trivy", "--version"], "Interval": 30_000_000_000,
+                    "Timeout": 10_000_000_000, "Retries": 2}
+        c.scanner_runtime_executable_probe(expected)
+        for bad in (None, {}, expected | {"Test": ["NONE"]}, expected | {"Test": ["CMD", "true"]},
+                    expected | {"Timeout": 1}, expected | {"Retries": 0}):
+            with self.subTest(config=bad), self.assertRaises(c.Blocked):
+                c.scanner_runtime_executable_probe(bad)
+        recipe = (c.ROOT / "deploy/docker/trivy/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn('HEALTHCHECK --interval=30s --timeout=10s --retries=2 CMD ["/usr/local/bin/trivy", "--version"]', recipe)
 
     def test_scan_strict_all_levels(self):
         os_record = {"Target": "Alpine", "Class": "os-pkgs"}

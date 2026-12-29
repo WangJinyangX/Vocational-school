@@ -22,4 +22,7 @@ RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13'
 COPY --from=scanner-tools /opt/scanner/bin/trivy /usr/local/bin/trivy
 COPY --from=scanner-tools /opt/scanner/provenance/LICENSE /usr/share/licenses/trivy/LICENSE
 USER 10001:10001
+# A real scan may run for eight minutes; verify only that the exact scanner CLI
+# remains executable. This is not a service readiness or scan-success assertion.
+HEALTHCHECK --interval=30s --timeout=10s --retries=2 CMD ["/usr/local/bin/trivy", "--version"]
 ENTRYPOINT ["/usr/local/bin/trivy"]

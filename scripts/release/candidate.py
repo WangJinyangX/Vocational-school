@@ -546,6 +546,14 @@ def build_graph(source, srcdir, work, config, tree, env):
     return summary
 
 
+def scanner_runtime_executable_probe(config):
+    # This exact executable-only probe applies to a multi-minute CLI scan.
+    # It cannot attest to a successful scan or an application service's health.
+    req(isinstance(config, dict) and config.get("Test") == ["CMD", "/usr/local/bin/trivy", "--version"]
+        and config.get("Interval") == 30_000_000_000 and config.get("Timeout") == 10_000_000_000
+        and config.get("Retries") == 2)
+
+
 def capture_scanner(graph, work):
     # Read the exact same linked stage IDs exported by Buildx. Do not rebuild or use an official vulnerable tag.
     builder, runtime = scanner_identity.BUILD, scanner_identity.RUNTIME
@@ -568,7 +576,10 @@ def capture_scanner(graph, work):
     (work/"scanner-module-roles.json").write_bytes(scanner_identity.module_roles_bytes(raw))
     summary["moduleAdvisories"] = scanner_module_audit.collect(raw,work/"scanner-module-advisories.json")
     req(sha(runtime, "/usr/share/licenses/trivy/LICENSE") == summary["files"]["LICENSE"])
-    req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version"))
+    probe = json.loads(run(["docker", "image", "inspect", "--format", "{{json .Config.Healthcheck}}", ids[runtime]]))
+    scanner_runtime_executable_probe(probe)
+    req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version").splitlines())
+    print("CANDIDATE_SCANNER_EXECUTABLE_PROBE", ids[runtime], "Version: 0.77.0", flush=True)
     (work / "scanner-identity.json").write_bytes(js(summary) + b"\n")
     print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"],"module-advisory-inputs",summary["advisoryCoordinateCount"],"known-findings",summary["moduleAdvisories"]["knownFindings"],"exact-out-of-execution-scope",len(summary["moduleAdvisories"]["outOfExecutionScopeFindings"]),"unresolved-findings",summary["moduleAdvisories"]["unresolvedFindings"],"rolesSHA256",summary["moduleRolesSHA256"],flush=True)
     scanner_identity.validate_summary(summary)
