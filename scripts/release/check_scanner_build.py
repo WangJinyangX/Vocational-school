@@ -46,6 +46,16 @@ def main():
                 roles=work/"scanner-module-roles.json"
                 if roles.is_file():
                     with roles.open("rb") as src,(destination/"scanner-module-roles.json").open("xb") as dst:shutil.copyfileobj(src,dst)
+                # These are public upstream Go release metadata only; any absolute paths are
+                # fixed container /mods, /work and /opt paths, not developer/user files.
+                # Retain actual compiler/test input originals separately from derived roles.
+                provenance=Path(os.environ["RUNNER_TEMP"])/"vocschool-public-scanner-provenance"
+                provenance.mkdir(mode=0o700,exist_ok=False)
+                names=["scanner-provenance-"+n for n in c.scanner_identity.PROVENANCE]+["scanner-identity.json"]
+                for name in names:
+                    item=work/name
+                    if item.is_file():
+                        with item.open("rb") as src,(provenance/name).open("xb") as dst:shutil.copyfileobj(src,dst)
         print("SCANNER_SOURCE_REVIEW",json.dumps({"source":source,"run":run,"definitionSHA256":hashlib.sha256(raw).hexdigest(),"metadataSHA256":c.filehash(meta)[0],"targets":graph["targets"],"actualTool":result},sort_keys=True),flush=True)
         # The actual final candidate performs the image, tool, full dependency and original-input scans.
         # This source review intentionally does not claim a clean full-stage scan.

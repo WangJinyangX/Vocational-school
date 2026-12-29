@@ -17,7 +17,29 @@
   <build>
     <finalName>${project.artifactId}</finalName>
     <plugins>
-      <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+      <plugin>
+        <groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
+        <!-- The repackager resolves its own class realm, independent of application BOM mediation.
+             Keep the 4.2.1 Boot tools, upgrade the maintained Commons archive line, and avoid
+             downloading superseded transitive archive descriptors as actual build inputs. -->
+        <dependencies>
+          <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-buildpack-platform</artifactId><version>${project.parent.version}</version><exclusions><exclusion><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId></exclusion></exclusions></dependency>
+          <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-loader-tools</artifactId><version>${project.parent.version}</version><exclusions><exclusion><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId></exclusion></exclusions></dependency>
+          <dependency><groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.6.2</version><exclusions><exclusion><groupId>org.codehaus.plexus</groupId><artifactId>plexus-utils</artifactId></exclusion></exclusions></dependency>
+          <dependency><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId><version>1.28.0</version></dependency>
+          <dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>${commons-lang3.version}</version></dependency>
+          <dependency><groupId>org.codehaus.plexus</groupId><artifactId>plexus-utils</artifactId><version>3.6.4</version></dependency>
+        </dependencies>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId>
+        <!-- The stable Maven Archiver 3.7.0 already selects Plexus Archiver 4.16.1.
+             Align the Jar plugin's direct archiver with this same compatible closure. -->
+        <dependencies>
+          <dependency><groupId>org.apache.maven</groupId><artifactId>maven-archiver</artifactId><version>3.7.0</version></dependency>
+          <dependency><groupId>org.codehaus.plexus</groupId><artifactId>plexus-archiver</artifactId><version>4.16.1</version></dependency>
+        </dependencies>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId>
         <!-- Compiler already uses Commons IO 2.22.0; align its shared-utils descriptor with

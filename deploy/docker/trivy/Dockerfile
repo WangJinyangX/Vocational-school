@@ -7,10 +7,11 @@ RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13'
 ENV PATH="/opt/go/bin:${PATH}" GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOPRIVATE="" GONOPROXY="" GONOSUMDB="" GOMAXPROCS=2 CGO_ENABLED=0 GOOS=linux GOARCH=amd64
 COPY build-scanner.sh /usr/local/bin/build-scanner
 COPY verify-module.go /usr/local/bin/verify-module.go
-RUN --mount=type=cache,id=vocschool-trivy-module-v0770,target=/mods,sharing=locked \
+RUN --mount=type=cache,id=vocschool-trivy-module-v0770-v2,target=/mods,sharing=locked \
     --mount=type=cache,id=vocschool-trivy-build-v0770,target=/go-build-cache,sharing=locked \
     --mount=type=tmpfs,target=/work \
-    GOMODCACHE=/mods GOCACHE=/go-build-cache sh /usr/local/bin/build-scanner
+    recipe=$(sha256sum /usr/local/bin/build-scanner /usr/local/bin/verify-module.go | sha256sum | cut -d ' ' -f 1) \
+    && GOMODCACHE="/mods/actual-$recipe" GOCACHE=/go-build-cache sh /usr/local/bin/build-scanner
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS scanner-runtime
 ARG SOURCE_REVISION=development

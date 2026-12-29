@@ -8,7 +8,7 @@ import maven_stage_identity as m
 import scanner_module_audit as a
 
 
-CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1')]
+CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1'),('org.apache.maven.plugins:maven-jar-plugin','3.5.1'),('org.apache.commons:commons-compress','1.28.0'),('org.apache.commons:commons-lang3','3.21.0'),('org.codehaus.plexus:plexus-utils','3.6.4'),('org.apache.maven.plugins:maven-shade-plugin','3.6.2'),('org.apache.maven:maven-archiver','3.7.0'),('org.codehaus.plexus:plexus-archiver','4.16.1')]
 
 
 def synthetic_physical(root):
@@ -23,8 +23,8 @@ def synthetic_realm():
     def line(plugin,member):
         n,v=member;return 'plugin>'+plugin+'|'+n+':jar:'+v
     rows=[]
-    for n,v in CORE[:4]:rows.append(line(n+':'+v,(n,v)))
-    for p,member in ((CORE[0],CORE[4]),(CORE[0],CORE[5]),(CORE[1],CORE[6])):
+    for n,v in [*CORE[:4],CORE[7]]:rows.append(line(n+':'+v,(n,v)))
+    for p,member in ((CORE[0],CORE[4]),(CORE[0],CORE[5]),(CORE[1],CORE[6]),*[ (CORE[3],m) for m in CORE[8:12]],*[ (CORE[7],m) for m in CORE[12:14]]):
         rows.append(line(p[0]+':'+p[1],member))
     return ('\n'.join(sorted(rows))+'\n').encode()
 
@@ -47,6 +47,7 @@ class MavenStageTests(unittest.TestCase):
             root=Path(folder);rows=synthetic_physical(root)
             self.assertGreater(m.classrealm(synthetic_realm(),rows)['entries'],4)
             with self.assertRaises(ValueError):m.classrealm(synthetic_realm().replace(b'commons-io:jar:2.22.0',b'commons-io:jar:2.11.0'),rows)
+            with self.assertRaises(ValueError):m.classrealm(synthetic_realm().replace(b'commons-lang3:jar:3.21.0',b'commons-lang3:jar:3.16.0'),rows)
             with self.assertRaises(ValueError):m.marker(('a'*64+'\n').encode(),'b'*64)
             p=root/'org/apache/maven/shared/maven-shared-utils/3.5.0/maven-shared-utils-3.5.0.pom';p.unlink()
             with self.assertRaises(ValueError):m.resolver(root,exported=True)
@@ -55,8 +56,8 @@ class MavenStageTests(unittest.TestCase):
 
     def test_complete_physical_coordinates_and_original_advisory_coverage(self):
         summary,raw=maven_fixture('a'*64,'b'*64,'sha256:'+'c'*64)
-        self.assertEqual(summary['resolverCoordinates'],108);self.assertEqual(summary['launcherFiles'],51)
-        self.assertGreater(summary['advisories']['coordinates'],108)
+        self.assertEqual(summary['resolverCoordinates'],len(CORE)+101);self.assertEqual(summary['launcherFiles'],51)
+        self.assertGreater(summary['advisories']['coordinates'],len(CORE)+101)
         missing=json.loads(raw[2]);missing['pages'][0]['queries'].pop()
         with self.assertRaises(ValueError):m.summarize(raw[0],raw[1],a.encode(missing),raw[3],'a'*64,'b'*64,'candidate-java-tools','sha256:'+'c'*64)
         change=summary.copy();change['advisories']=summary['advisories']|{'knownFindings':1}

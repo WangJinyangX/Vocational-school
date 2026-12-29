@@ -244,3 +244,35 @@ jobs:
           if-no-files-found: warn
           overwrite: false
           retention-days: 3
+      - name: Retain actual public scanner compiler and test provenance
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scanner-public-module-provenance
+          path: ${{ runner.temp }}/vocschool-public-scanner-provenance/*
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3
+  # The additional Go source is not visible to GitHub Default Setup until it is on main.
+  # This PR-only official CLI analysis does not upload to or replace the four existing languages.
+  go-source-analysis:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Analyze the actual Go verifier with the runner's official CodeQL bundle
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/ci-go-codeql.sh
+      - name: Retain Go analysis and exact source binding without replacing Default Setup
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: go-source-codeql-evidence
+          path: ${{ runner.temp }}/vocschool-go-codeql-proof/*
+          if-no-files-found: warn
+          overwrite: false
+          retention-days: 3

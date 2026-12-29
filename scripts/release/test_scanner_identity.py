@@ -33,6 +33,12 @@ def test_fixture():
         'build-info.txt':('synthetic-path: go1.27.5\n'+'\n'.join('\tdep\t'+a['Path']+'\t'+a['Version']+'\t'+a['Sum'] for a in compiled)).encode(),
         'LICENSE':b'Synthetic placeholder; never an actual upstream source/license receipt',
     }
+    raw['actual-module-zips-after-audit.txt']=raw['actual-module-zips.txt']
+    actual_paths=raw['actual-module-zips.txt'].decode().splitlines()
+    metadata=['./'+a['Path']+'/@v/'+a['Version']+'.'+ext for a in resolved for ext in ('mod','info')]
+    raw['actual-module-materials.txt']=('\n'.join('b'*64+'  '+p for p in sorted(actual_paths+metadata))+'\n').encode()
+    raw['actual-module-materials-after-audit.txt']=raw['actual-module-materials.txt']
+    raw['openpgp-alternate-modfile-trial.txt']=b'Synthetic trial metadata; not actual upstream result.'
     return raw
 
 
@@ -99,6 +105,10 @@ class ScannerIdentityTests(unittest.TestCase):
             with self.assertRaises(ValueError):s.validate_summary(receipt)
         wrong_zip=raw|{'actual-module-zips.txt':raw['actual-module-zips.txt'].replace(b'./example.invalid/test-only/@v/v3.0.0.zip\n',b'')}
         with synthetic_hashes(raw),self.assertRaises(ValueError):s.validate_raw(wrong_zip,'a'*64,'a'*64)
+        polluted=raw|{'actual-module-zips-after-audit.txt':raw['actual-module-zips.txt']+b'./example.invalid/audit-only/@v/v1.0.0.zip\n'}
+        with synthetic_hashes(raw),self.assertRaises(ValueError):s.validate_raw(polluted,'a'*64,'a'*64)
+        changed_metadata=raw|{'actual-module-materials-after-audit.txt':raw['actual-module-materials.txt'].replace(b'b'*64,b'c'*64,1)}
+        with synthetic_hashes(raw),self.assertRaises(ValueError):s.validate_raw(changed_metadata,'a'*64,'a'*64)
         selected=s.json_stream(raw['selected-modules.json']);next(x for x in selected if x['Path']=='github.com/yuin/goldmark')['Version']='v1.4.13';wrong=raw|{'selected-modules.json':('\n'.join(json.dumps(r) for r in selected)).encode()}
         with synthetic_hashes(raw),self.assertRaises(ValueError):s.validate_raw(wrong,'a'*64,'a'*64)
         test_rows=s.json_stream(raw['test-packages.json']);test_rows[1]['Module']['Version']='v9.0.0';wrong=raw|{'test-packages.json':('\n'.join(json.dumps(r) for r in test_rows)).encode()}

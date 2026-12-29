@@ -26,7 +26,7 @@ PATCHED = {
 BUILD = 'scanner-tools'
 RUNTIME = 'scanner-runtime'
 PROVENANCE = ('source-identity.txt', 'source-archive.json', 'original-go.mod', 'original-go.sum', 'go.mod', 'go.sum',
-              'module-downloads.json', 'selected-modules.json', 'module-graph.txt', 'actual-module-zips.txt', 'compiled-packages.txt', 'test-packages.json', 'build-info.txt', 'LICENSE')
+              'module-downloads.json', 'selected-modules.json', 'module-graph.txt', 'actual-module-zips.txt', 'actual-module-zips-after-audit.txt', 'actual-module-materials.txt', 'actual-module-materials-after-audit.txt', 'openpgp-alternate-modfile-trial.txt', 'compiled-packages.txt', 'test-packages.json', 'build-info.txt', 'LICENSE')
 HEX = re.compile(r'[0-9a-f]{64}')
 ORIGINAL_MOD_SHA = '530e378bcaf0b598f107d39c5b0bbf76f4316617b45964d7f6f9bdab8c1b9d52'
 LICENSE_SHA = 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4'
@@ -172,14 +172,23 @@ def module_roles_bytes(raw):
     def cache_zip(name,version):
         escape=lambda s: ''.join('!'+c.lower() if 'A'<=c<='Z' else c for c in s)
         return './'+escape(name)+'/@v/'+escape(version)+'.zip'
+    require(raw['actual-module-zips-after-audit.txt']==raw['actual-module-zips.txt'],'exhaustive audit changed actual build-cache physical ZIP inputs')
     actual_zips=raw['actual-module-zips.txt'].decode().splitlines()
     require(actual_zips==sorted(set(actual_zips)) and bool(actual_zips) and all(re.fullmatch(r'\./[A-Za-z0-9._!~+/-]+/@v/v[A-Za-z0-9._!+-]+\.zip',p) for p in actual_zips),'actual pre-audit module material inventory absent or malformed')
+    require(raw['actual-module-materials-after-audit.txt']==raw['actual-module-materials.txt'],'exhaustive audit changed actual resolver metadata or content')
+    materials={}
+    for line in raw['actual-module-materials.txt'].decode('ascii').splitlines():
+        match=re.fullmatch(r'([a-f0-9]{64})  (\./[A-Za-z0-9._!~+/-]+/@v/v[A-Za-z0-9._!+-]+\.(?:mod|info|zip))',line)
+        require(match is not None and match[2] not in materials,'invalid actual physical module metadata/content identity')
+        materials[match[2]]=match[1]
+    require(list(materials)==sorted(materials) and {x for x in materials if x.endswith('.zip')}==set(actual_zips),'actual metadata/content ZIP ownership differs')
     root=('github.com/aquasecurity/trivy','v0.77.0'); stdlib=('stdlib','v1.27.5')
     require(cache_zip(*root) in actual_zips and all(cache_zip(*row) in actual_zips for row in set(compiled)|test if row!=stdlib),'actual compiled/test source ZIP missing before audit')
     entries=[]
     for n,v in rows:
-        actual=(n,v); material=cache_zip(n,v) in actual_zips
-        entries.append({'path':n,'version':v,'selected':actual in selected_coords or actual==root,'downloaded':actual in sources or actual==root,'presentBeforeExhaustiveAudit':material,'auditOnlyDownload':actual in sources and not material,'compiled':actual in compiled or actual==root,'tested':actual in test or actual in {root,stdlib},'buildTool':actual==('toolchain','v1.27.5'),'incomingRequirements':[list(i) for i in sorted(set(graph.get(n,[])))]})
+        actual=(n,v); zip_path=cache_zip(n,v); material=zip_path in actual_zips
+        physical={ext:materials.get(zip_path[:-3]+ext) for ext in ('mod','info','zip')}
+        entries.append({'path':n,'version':v,'selected':actual in selected_coords or actual==root,'downloaded':actual in sources or actual==root,'presentBeforeExhaustiveAudit':material,'actualPhysicalMetadataAndContentSHA256':physical,'auditOnlyDownload':actual in sources and not material,'compiled':actual in compiled or actual==root,'tested':actual in test or actual in {root,stdlib},'buildTool':actual==('toolchain','v1.27.5'),'incomingRequirements':[list(i) for i in sorted(set(graph.get(n,[])))]})
     return json.dumps({'coordinates':len(entries),'modules':entries,'preAuditZipCount':len(actual_zips)},sort_keys=True,separators=(',',':')).encode()+b'\n'
 
 
