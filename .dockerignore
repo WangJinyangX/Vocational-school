@@ -4,3 +4,4 @@
 !src/**
 !Dockerfile
 !scripts/ci-maven.sh
+!scripts/maven-classrealm.sh

@@ -198,6 +198,29 @@ def scope_allowed(env):
     )
 
 
+def api_context_contract(recipe, ignore):
+    """The root API context stays a literal allowlist of its actual local COPY inputs."""
+    local = []
+    for raw in recipe.splitlines():
+        if not re.match(r"^\s*(COPY|ADD)\s+", raw, re.IGNORECASE):
+            continue
+        fields = shlex.split(raw.strip(), comments=False)
+        req(fields[0].upper() == "COPY")
+        # Named-stage copies are not host context inputs. The build graph
+        # independently checks both producer/consumer stage identities.
+        if fields[1].startswith("--from="):
+            continue
+        req(len(fields) == 3 and not fields[1].startswith("-"))
+        local.append(fields[1])
+    reviewed = {"pom.xml", "src", "scripts/ci-maven.sh", "scripts/maven-classrealm.sh"}
+    req(len(local) == len(reviewed) and set(local) == reviewed)
+    rules = [row.strip() for row in ignore.splitlines() if row.strip() and not row.lstrip().startswith("#")]
+    expected = {"!Dockerfile", "!src/", "!src/**"} | {"!" + name for name in reviewed if name != "src"}
+    # The leading wildcard excludes private files; no extra negation, broad
+    # scripts directory, or trailing pattern may enlarge the reviewed context.
+    req(rules[:1] == ["*"] and len(rules) == 1 + len(expected) and set(rules[1:]) == expected)
+
+
 def preflight():
     req(scope_allowed(os.environ))
     source = ROOT
@@ -211,6 +234,7 @@ def preflight():
     )
     tree = run(["git", "rev-parse", "HEAD^{tree}"], source).decode().strip()
     tracked = run(["git", "ls-files", "-z"], source).split(b"\0")[:-1]
+    api_context_contract((source / "Dockerfile").read_text(encoding="utf-8"), (source / ".dockerignore").read_text(encoding="utf-8"))
     req(b"AGENTS.md" in tracked and b".env.example" in tracked)
     req(
         not any(

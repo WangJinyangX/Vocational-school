@@ -28,6 +28,20 @@ class Contracts(unittest.TestCase):
             bad = env | {key: "not-authorized"}
             self.assertFalse(c.scope_allowed(bad))
 
+    def test_api_copy_inputs_require_exact_private_context_allowlist(self):
+        recipe = (c.ROOT / "Dockerfile").read_text(encoding="utf-8")
+        ignore = (c.ROOT / ".dockerignore").read_text(encoding="utf-8")
+        c.api_context_contract(recipe, ignore)
+        for bad in (ignore.replace("!scripts/maven-classrealm.sh\n", ""),
+                    ignore.replace("!scripts/maven-classrealm.sh", "!scripts/**"),
+                    ignore + "!.local/**\n", ignore + "!.env\n", ignore.replace("*\n", "", 1)):
+            with self.subTest(ignore=bad), self.assertRaises(c.Blocked):
+                c.api_context_contract(recipe, bad)
+        for bad in (recipe.replace("COPY scripts/maven-classrealm.sh /opt/maven-classrealm.sh", "COPY scripts/other.sh /opt/maven-classrealm.sh"),
+                    recipe + "\nCOPY .local/private.txt /opt/private.txt\n"):
+            with self.assertRaises(c.Blocked):
+                c.api_context_contract(bad, ignore)
+
     def test_scan_strict_all_levels(self):
         os_record = {"Target": "Alpine", "Class": "os-pkgs"}
         jar = {"Target": "Java", "Class": "lang-pkgs", "Type": "jar"}
