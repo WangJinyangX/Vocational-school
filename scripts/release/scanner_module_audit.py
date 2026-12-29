@@ -98,8 +98,9 @@ def validate(raw_inputs,payload):
 
 
 def validate_coordinates(rows,ecosystem,payload):
-    # General callers (including all Maven inputs) retain their original strict
-    # known-findings gate. No global suppression or weakening of any scanner.
+    # General callers retain their complete original raw finding count.
+    # Any exact independently reviewed stage-specific treatment must be validated
+    # separately against physical input evidence, not suppressed in this query.
     return _validated_coordinates(rows,ecosystem,payload)[0]
 
 

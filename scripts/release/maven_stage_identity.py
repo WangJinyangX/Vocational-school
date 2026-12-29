@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 import scanner_identity as identity
 import scanner_module_audit as advisory
 import maven_archive_identity as archive
+import maven_legacy_descriptor_scope as descriptor_scope
 
 SPEC=Path(__file__).with_name('maven-launcher-3.10.3.json')
 SPEC_SHA='03cf2497431ec5d7f1f5cf0414660cd833827a88c08f98654e0dc2d094d9a2de'
@@ -146,7 +147,8 @@ def summarize(resolver_raw,launcher_raw,advisory_raw,realm_raw,archive_raw,pom_s
     records=json.loads(resolver_raw); launch=json.loads(launcher_raw); rows=scope(records,launch)
     require(identity.HEX.fullmatch(pom_sha) and identity.HEX.fullmatch(jar_sha) and stage in ('candidate-java-tools','verify-persistent','verify-browser'),'invalid actual Maven build identity')
     require((stage=='candidate-java-tools' and re.fullmatch(r'sha256:[0-9a-f]{64}',stage_image or '')) or (stage!='candidate-java-tools' and stage_image is None),'invalid actual Maven stage image')
-    return {'stage':stage,'stageImageID':stage_image,'pomSHA256':pom_sha,'appJarSHA256':jar_sha,'resolverFiles':sum(len(r['files']) for r in records),'resolverCoordinates':len(records),'launcherFiles':len(launch),'resolverJars':sum(n.endswith('.jar') for r in records for n in r['files']),'archiveInventory':archive.validate(archive_raw,records,launch,jar_sha),'resolverInventorySHA256':identity.digest(resolver_raw),'launcherInventorySHA256':identity.digest(launcher_raw),'launcherSpecSHA256':SPEC_SHA,'classRealm':classrealm(realm_raw,records),'advisories':advisory.validate_coordinates(rows,'Maven',advisory_raw)}
+    archive_summary=archive.validate(archive_raw,records,launch,jar_sha)
+    return {'stage':stage,'stageImageID':stage_image,'pomSHA256':pom_sha,'appJarSHA256':jar_sha,'resolverFiles':sum(len(r['files']) for r in records),'resolverCoordinates':len(records),'launcherFiles':len(launch),'resolverJars':sum(n.endswith('.jar') for r in records for n in r['files']),'archiveInventory':archive_summary,'resolverInventorySHA256':identity.digest(resolver_raw),'launcherInventorySHA256':identity.digest(launcher_raw),'launcherSpecSHA256':SPEC_SHA,'classRealm':classrealm(realm_raw,records),'advisories':descriptor_scope.classify(rows,advisory_raw,resolver_raw,archive_raw,realm_raw,pom_sha,jar_sha,archive_summary)}
 
 
 def validate_summary(s):
@@ -154,7 +156,8 @@ def validate_summary(s):
     require(type(s['resolverFiles']) is int and type(s['resolverCoordinates']) is int and s['resolverFiles']>=s['resolverCoordinates']>100 and s['launcherFiles']==51,'Maven actual full coverage missing')
     realm=s['classRealm'];require(type(realm['realms']) is int and realm['realms']>=4 and type(realm['entries']) is int and realm['entries']>=4 and identity.HEX.fullmatch(realm['sha256']),'Maven plugin classpath proof incomplete')
     arc=s['archiveInventory'];require(identity.HEX.fullmatch(arc['inventorySHA256']) and arc['actualApplicationSHA256']==s['appJarSHA256'] and type(s['resolverJars']) is int and 0<s['resolverJars']<=s['resolverFiles'] and arc['publicArchiveCount']==s['resolverJars']+s['launcherFiles'] and arc['archives']>arc['publicArchiveCount'] and arc['applicationNestedArchives']>0 and 0<=arc['applicationUnboundNestedArchives']<=arc['applicationNestedArchives'],'actual Java archive proof incomplete')
-    a=s['advisories'];require(a['endpoint']==advisory.ENDPOINT and s['resolverCoordinates']<=a['coordinates']<=s['resolverCoordinates']+s['launcherFiles'] and a['responsePages']>=(a['coordinates']+99)//100 and a['knownFindings']==0 and all(identity.HEX.fullmatch(a[k]) for k in ('rawSHA256','coordinateSHA256')),'Maven full advisory findings or coverage incomplete')
+    a=s['advisories'];require(a['endpoint']==advisory.ENDPOINT and s['resolverCoordinates']<=a['coordinates']<=s['resolverCoordinates']+s['launcherFiles'] and a['responsePages']>=(a['coordinates']+99)//100 and type(a['knownFindings']) is int and a['knownFindings']>=0 and all(identity.HEX.fullmatch(a[k]) for k in ('rawSHA256','coordinateSHA256')),'Maven full advisory coverage incomplete')
+    descriptor_scope.validate_summary(s)
 
 
 def collect(resolved,installed,out,realm_raw,pom_sha,app_jar,stage,stage_image=None,exported=False):

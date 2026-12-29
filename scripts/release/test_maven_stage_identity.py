@@ -1,14 +1,17 @@
 """Synthetic contract tests for actual Maven input ownership and completeness."""
 import base64
+import copy
 import json
 import io
 import zipfile
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import maven_stage_identity as m
 import scanner_module_audit as a
 import maven_archive_identity as archive
+import maven_legacy_descriptor_scope as scoped
 
 
 CORE=[('org.apache.maven.plugins:maven-compiler-plugin','3.16.0'),('org.apache.maven.plugins:maven-resources-plugin','3.5.0'),('org.apache.maven.plugins:maven-surefire-plugin','3.6.1'),('org.springframework.boot:spring-boot-maven-plugin','4.2.1'),('org.apache.maven.shared:maven-shared-utils','3.5.0'),('commons-io:commons-io','2.22.0'),('org.codehaus.plexus:plexus-utils','3.6.1'),('org.apache.maven.plugins:maven-jar-plugin','3.5.1'),('org.apache.commons:commons-compress','1.28.0'),('org.apache.commons:commons-lang3','3.21.0'),('org.codehaus.plexus:plexus-utils','3.6.4'),('org.apache.maven.plugins:maven-shade-plugin','3.6.2'),('org.apache.maven:maven-archiver','3.7.0'),('org.codehaus.plexus:plexus-archiver','4.16.1'),('org.apache.maven.shared:maven-filtering','3.5.1')]
@@ -51,6 +54,75 @@ def maven_fixture(pom_sha,jar_sha,image):
     raw=(a.encode(rows),a.encode(launcher),a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coords),'pages':pages}),synthetic_realm(),synthetic_archive(rows,launcher,jar_sha))
     result=m.summarize(*raw,pom_sha,jar_sha,'candidate-java-tools',image);m.validate_summary(result)
     return result,raw
+
+
+class ReviewedDescriptorScopeTests(unittest.TestCase):
+    def fixture(self):
+        # Synthetic identities exercise the binding rules without embedding any
+        # archive contents, old implementation, real private report or scanner.
+        spec=copy.deepcopy(scoped.reviewed_spec())
+        empty={'entries':1,'classEntries':0,'markers':[],'plexusMetadata':[],'nestedArchives':[]}
+        rows=[{'role':'resolver','path':f'example/{n}/1/lib-{n}.jar','coordinate':f'example:lib-{n}:1',
+               'sha256':scoped.digest(str(n).encode()),'bytes':n+1,'inspection':empty} for n in range(56)]
+        children=[{'memberPathSHA256':scoped.digest(('path-'+str(n)).encode()),'sha256':r['sha256'],
+                   'bytes':r['bytes'],'matchingPublicCoordinates':[r['coordinate']],'inspection':empty}
+                  for n,r in enumerate(rows)]
+        app={'sha256':'a'*64,'bytes':100,'inspection':empty|{'nestedArchives':children}}
+        arcs={'publicArchives':rows,'application':app}
+        spec['approvedPublicArchives']=[scoped.row_identity(r) for r in rows]
+        spec['reviewedApplication']={'sha256':app['sha256'],'bytes':app['bytes'],
+                                     'inspectionSHA256':scoped.object_digest(app['inspection']),
+                                     'runtimeLibraries':scoped.bound_libraries(app)}
+        resolver=[]
+        for d in spec['officialDescriptorInputs']:
+            n,v=d['name'],d['version'];resolver.append({'name':n,'version':v,'files':{n.split(':')[1]+'-'+v+'.pom':d['pomSHA256']}})
+        realm=('\n'.join(spec['actualPlexusClassRealmEntries'])+'\n').encode()
+        return spec,resolver,arcs,realm
+
+    def test_only_exact_original_match_and_reviewed_actual_material_can_be_scoped(self):
+        spec,rows,arcs,realm=self.fixture()
+        self.assertTrue(scoped.prove(spec,rows,arcs,realm,spec['projectPomSHA256'],arcs['application']['sha256']))
+        coordinates=[scoped.FINDING[:2]]
+        def advisory_raw(ids):
+            q=a.queries(coordinates,'Maven')
+            page={'queries':q,'responseBase64':base64.b64encode(json.dumps({'results':[{'vulns':[{'id':i} for i in ids]}]}).encode()).decode()}
+            return a.encode({'endpoint':a.ENDPOINT,'batchSize':a.BATCH,'checkedAt':'2026-01-01T00:00:00+00:00','coordinateSHA256':m.identity.coordinate_digest(coordinates),'pages':[page]})
+        def classify(ids,physical=rows,actual=arcs,actual_realm=realm):
+            archive_summary={'inventorySHA256':scoped.object_digest(actual),'actualApplicationSHA256':actual['application']['sha256'],'publicArchiveCount':len(actual['publicArchives'])}
+            with patch.object(scoped,'reviewed_spec',return_value=spec):
+                return scoped.classify(coordinates,advisory_raw(ids),a.encode(physical),a.encode(actual),actual_realm,spec['projectPomSHA256'],actual['application']['sha256'],archive_summary)
+        report=classify([scoped.FINDING[2]])
+        self.assertEqual(report['knownFindings'],1)
+        self.assertEqual(report['outOfExecutionScopeFindings'],[list(scoped.FINDING)])
+        self.assertEqual(report['unresolvedFindings'],0)
+        self.assertIsNotNone(report['scopeProof'])
+        self.assertEqual(classify([scoped.FINDING[2],'GHSA-synthetic-other'])['unresolvedFindings'],2)
+        self.assertEqual(classify(['GHSA-synthetic-unknown'])['outOfExecutionScopeFindings'],[])
+        self.assertEqual(classify([])['unresolvedFindings'],0)
+        altered=copy.deepcopy(rows)
+        old=next(x for x in altered if (x['name'],x['version'])==scoped.FINDING[:2]);old['files']['plexus-utils-3.6.0.jar']='2'*64
+        self.assertEqual(classify([scoped.FINDING[2]],physical=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(rows)
+        old=next(x for x in altered if (x['name'],x['version'])==scoped.FINDING[:2]);old['files']['plexus-utils-3.6.0.pom']='3'*64
+        self.assertEqual(classify([scoped.FINDING[2]],physical=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(arcs);altered['publicArchives'][0]['sha256']='4'*64
+        self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(arcs);altered['application']['sha256']='5'*64
+        self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(arcs);altered['application']['inspection']['nestedArchives'].pop()
+        self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        altered=copy.deepcopy(arcs);altered['publicArchives'].pop()
+        self.assertEqual(classify([scoped.FINDING[2]],actual=altered)['unresolvedFindings'],1)
+        self.assertEqual(classify([scoped.FINDING[2]],actual_realm=realm.replace(b':jar:4.0.3',b':jar:3.6.0'))['unresolvedFindings'],1)
+
+    def test_scope_summary_cannot_lose_original_finding_or_use_unbound_proof(self):
+        summary,raw=maven_fixture('a'*64,'b'*64,'sha256:'+'c'*64)
+        invalid=copy.deepcopy(summary)
+        invalid['advisories']['knownFindings']=1
+        with self.assertRaises(ValueError):m.validate_summary(invalid)
+        invalid=copy.deepcopy(summary)
+        invalid['advisories']['scopeProof']={'invented':True}
+        with self.assertRaises(ValueError):m.validate_summary(invalid)
 
 
 class MavenStageTests(unittest.TestCase):
