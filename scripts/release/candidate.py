@@ -102,6 +102,36 @@ class Blocked(Exception):
     pass
 
 
+class KnownStaticFindings(Blocked):
+    """Only an otherwise complete, identified ordinary vulnerability/config report."""
+    def __init__(self, summary):
+        super().__init__("unresolved static findings")
+        self.summary = summary
+
+
+class StaticScanCollection:
+    """Capture independent original reports; never let a finding pass the gate."""
+    def __init__(self):
+        self.results = {}
+        self.rejected = set()
+
+    def collect(self, name, operation):
+        req(name not in self.results)
+        try:
+            result = operation()
+        except KnownStaticFindings as rejected:
+            result = rejected.summary
+            self.rejected.add(name)
+            print("CANDIDATE_STATIC_REJECTED", name, flush=True)
+        self.results[name] = result
+        return result
+
+    def require_clean(self, expected):
+        req(set(self.results) == set(expected) and not self.rejected)
+        req(all(value["vulnerabilities"] == value["secrets"] == value["failedMisconfigurations"] == 0
+                for value in self.results.values()))
+
+
 def req(ok):
     if not ok:
         raise Blocked()
@@ -393,6 +423,13 @@ def obtain_db(root, key):
     }
 
 
+def static_scan_log_completed(raw):
+    # Never print raw diagnostics. An explicit execution error is not an
+    # ordinary findings-only exit, even if a report file was emitted.
+    req(isinstance(raw, bytes) and len(raw) <= 32 * 1024**2
+        and not re.search(rb"(?m)(?:^|[ \t])(?:FATAL|ERROR)(?:[ \t]|$)", raw))
+
+
 def scan_count(report, status, kind):
     results = report.get("Results")
     req(isinstance(results, list) and len(results) > 0)
@@ -422,13 +459,30 @@ def scan_count(report, status, kind):
         ]
         req((status == 1) == bool(findings))
         return {"resultRecords": len(results), "findings": findings}
-    req(status == 0 and v + s + m == 0)
-    return {
+    counts = {
         "vulnerabilities": v,
         "secrets": s,
         "failedMisconfigurations": m,
         "resultRecords": len(results),
     }
+    # Continue collection only for a complete, recognized report with a matching
+    # findings exit status. Secrets, missing coverage, mismatched exit status or
+    # unknown/malformed scan errors still stop immediately.
+    if status == 1 and s == 0 and v + m > 0:
+        req(report.get("SchemaVersion") == 2 and report.get("Trivy", {}).get("Version") == "0.77.0"
+            and report.get("ArtifactType") == ("filesystem" if kind == "source" else "container_image"))
+        severities = {"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
+        for row in results:
+            for item in row.get("Vulnerabilities") or []:
+                req(all(isinstance(item.get(key), str) and item[key] for key in
+                        ("VulnerabilityID", "PkgName", "InstalledVersion"))
+                    and item.get("Severity") in severities)
+            for item in row.get("Misconfigurations") or []:
+                req(item.get("Status") in ("PASS", "FAIL") and isinstance(item.get("ID"), str)
+                    and bool(item["ID"]) and item.get("Severity") in severities)
+        raise KnownStaticFindings(counts)
+    req(status == 0 and v + s + m == 0)
+    return counts
 
 
 TOOL_STAGES = {
@@ -546,6 +600,14 @@ def build_graph(source, srcdir, work, config, tree, env):
     return summary
 
 
+def scanner_runtime_executable_probe(config):
+    # This exact executable-only probe applies to a multi-minute CLI scan.
+    # It cannot attest to a successful scan or an application service's health.
+    req(isinstance(config, dict) and config.get("Test") == ["CMD", "/usr/local/bin/trivy", "--version"]
+        and config.get("Interval") == 30_000_000_000 and config.get("Timeout") == 10_000_000_000
+        and config.get("Retries") == 2)
+
+
 def capture_scanner(graph, work):
     # Read the exact same linked stage IDs exported by Buildx. Do not rebuild or use an official vulnerable tag.
     builder, runtime = scanner_identity.BUILD, scanner_identity.RUNTIME
@@ -568,7 +630,10 @@ def capture_scanner(graph, work):
     (work/"scanner-module-roles.json").write_bytes(scanner_identity.module_roles_bytes(raw))
     summary["moduleAdvisories"] = scanner_module_audit.collect(raw,work/"scanner-module-advisories.json")
     req(sha(runtime, "/usr/share/licenses/trivy/LICENSE") == summary["files"]["LICENSE"])
-    req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version"))
+    probe = json.loads(run(["docker", "image", "inspect", "--format", "{{json .Config.Healthcheck}}", ids[runtime]]))
+    scanner_runtime_executable_probe(probe)
+    req(b"Version: 0.77.0" in from_image(runtime, "/usr/local/bin/trivy", "--version").splitlines())
+    print("CANDIDATE_SCANNER_EXECUTABLE_PROBE", ids[runtime], "Version: 0.77.0", flush=True)
     (work / "scanner-identity.json").write_bytes(js(summary) + b"\n")
     print("CANDIDATE_SCANNER", summary["binarySHA256"], summary["compiledModules"],"module-advisory-inputs",summary["advisoryCoordinateCount"],"known-findings",summary["moduleAdvisories"]["knownFindings"],"exact-out-of-execution-scope",len(summary["moduleAdvisories"]["outOfExecutionScopeFindings"]),"unresolved-findings",summary["moduleAdvisories"]["unresolvedFindings"],"rolesSHA256",summary["moduleRolesSHA256"],flush=True)
     scanner_identity.validate_summary(summary)
@@ -622,9 +687,8 @@ def verify_outputs(expected, lines):
         req(HEX.fullmatch(sha) and line.split(maxsplit=1) == [sha, path])
 
 
-def audit_toolchains(source, cache, work, closure, graph):
+def audit_toolchains(source, cache, work, closure, graph, collection):
     expected = build_outputs(closure)
-    blocked = False
     results = {}
     for recipe, stages in TOOL_STAGES.items():
         for name in stages:
@@ -634,8 +698,12 @@ def audit_toolchains(source, cache, work, closure, graph):
             try:
                 # No rebuild: these are the linked targets from the same candidate solve.
                 run(["docker", "image", "save", "--output", str(archive), tag])
-                results[name] = scan(cache, work, name, archive, tag)
+                results[name] = collection.collect(name, lambda: scan(cache, work, name, archive, tag))
                 req(results[name]["imageID"] == graph["targets"][name]["imageID"])
+                if name in collection.rejected:
+                    # Preserve the static original but do not execute a flagged
+                    # tool image to verify exported outputs.
+                    continue
                 outputs = expected[name]
                 actual = run([
                     "docker", "run", "--rm", "--network", "none", "--entrypoint",
@@ -643,14 +711,10 @@ def audit_toolchains(source, cache, work, closure, graph):
                 ]).decode().splitlines()
                 verify_outputs(outputs, actual)
                 results[name]["outputs"] = outputs
-            except Blocked:
-                print("CANDIDATE_TOOL_REJECTED", name, flush=True)
-                blocked = True
             finally:
                 archive.unlink(missing_ok=True)
-    req(not blocked and results.keys() == expected.keys())
+    req(results.keys() == expected.keys())
     return results
-
 
 def audit_inputs(source, cache, work):
     # A pinned upstream image can precede the package upgrades in the final stage.
@@ -805,11 +869,23 @@ def scan(cache, work, kind, inputfile, image=None):
     # Bind the original bytes to the exact target even if the next gate rejects the scan.
     (work / (kind + "-scan-receipt.json")).write_bytes(js(event) + b"\n")
     print("CANDIDATE_REPORT", js(event).decode(), flush=True)
-    summary = scan_count(data,status,kind) | identity
+    rejected = False
+    try:
+        summary = scan_count(data,status,kind) | identity
+    except KnownStaticFindings as findings:
+        # Identity is still required, including the exact compiled scanner
+        # inventory below, before independent collection may continue.
+        log = work / (kind + "-scanner.log")
+        req(log.is_file() and log.stat().st_size <= 32 * 1024**2)
+        static_scan_log_completed(log.read_bytes())
+        summary = findings.summary | identity
+        rejected = True
     if kind in (scanner_identity.BUILD,scanner_identity.RUNTIME):
         raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}
         try: summary["binaryInventory"]=scanner_identity.validate_binary_inventory(data,kind,raw)
         except ValueError: raise Blocked("actual compiled modules absent from scanner stage") from None
+    if rejected:
+        raise KnownStaticFindings(summary)
     return summary
 
 
@@ -1524,17 +1600,18 @@ def candidate():
         cache.mkdir()
         db_receipts = {k: obtain_db(cache, k) for k in DBS}
         req(DIGEST.fullmatch(TRIVY) and TRIVY == graph["targets"][scanner_identity.RUNTIME]["imageID"])
+        collection = StaticScanCollection()
         scans = {}
         current = "source-scan"
         stage(current)
-        scans["source"] = scan(cache, work, "source", srcdir)
+        scans["source"] = collection.collect("source", lambda: scan(cache, work, "source", srcdir))
         for n in SERVICES:
             current = n + "-scan"
             stage(current)
             archive = work / (n + ".tar")
             run(["docker", "image", "save", "--output", str(archive), images[n]["tag"]])
             identities.update(archive_identity(archive, [images[n]]))
-            scans[n] = scan(cache, work, n, archive, images[n]["tag"])
+            scans[n] = collection.collect(n, lambda: scan(cache, work, n, archive, images[n]["tag"]))
             req(scans[n]["imageID"] == images[n]["id"])
             archive.unlink()
         current = "base-images"
@@ -1545,11 +1622,16 @@ def candidate():
         auxiliary = audit_aux_images(source, cache, work)
         current = "toolchains"
         stage(current)
-        tools = audit_toolchains(source, cache, work, closure, graph)
+        tools = audit_toolchains(source, cache, work, closure, graph, collection)
+        current = "static-scan-gate"
+        stage(current)
+        collection.require_clean({"source", *SERVICES, *(name for names in TOOL_STAGES.values() for name in names)})
         current = "input-review"
         stage(current)
         consumer_map, input_review = review_inputs(source, work, inputs, auxiliary, scans, tools)
-        # Complete independent browser and restore work even when an original input finding remains.
+        # All independent originals have been collected, but neither an unresolved
+        # derived scan nor an untreated original input permits running the business.
+        input_dispositions.validate(consumer_map, inputs, auxiliary, dict(scans)|dict(tools), input_review)
         current = "browser-setup"
         stage(current)
         run(["sudo", "apt-get", "update"], output=work / "apt-update.log")
