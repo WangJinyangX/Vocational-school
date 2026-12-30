@@ -146,11 +146,31 @@ def vendor_rows(manifests):
     return rows,groups
 
 
+def tool_role_paths(name, paths):
+    # Go 1.27.5 cmd/go/internal/load/pkg.go Package.Desc (ForMain), and
+    # cmd/go/internal/list/list.go rewrite the import path for PGO-specific
+    # main-package variants. The actual compiler graph contains the exact
+    # " [cmd/compile]" suffix. Keep that raw graph in the receipt; strip
+    # only this supported variant when attributing the physical module.
+    need(name in TOOLS and isinstance(paths,list) and len(paths)>10 and all(isinstance(p,str) for p in paths) and paths==sorted(set(paths)),"invalid actual Go tool source dependency graph")
+    normalized=[]
+    for path in paths:
+        if IMPORT.fullmatch(path):
+            normalized.append(path)
+            continue
+        suffix=" [cmd/compile]"
+        need(name=="cmd/compile" and path.endswith(suffix),"unexpected actual Go tool dependency variant")
+        base=path.removesuffix(suffix)
+        need(bool(IMPORT.fullmatch(base)),"unexpected actual compiler dependency base path")
+        normalized.append(base)
+    need(len(normalized)==len(set(normalized)),"ambiguous repeated actual Go tool dependency identity")
+    return normalized
+
+
 def roles(manifests, graphs, raw):
     rows,groups=vendor_rows(manifests)
     need(set(graphs)==set(TOOLS),"actual Go tool source graphs missing")
-    for paths in graphs.values():
-        need(isinstance(paths,list) and len(paths)>10 and paths==sorted(set(paths)) and all(IMPORT.fullmatch(p) for p in paths),"invalid actual Go tool source dependency graph")
+    normalized={name:tool_role_paths(name,paths) for name,paths in graphs.items()}
     def own(paths):
         found=set()
         for package in paths:
@@ -163,7 +183,7 @@ def roles(manifests, graphs, raw):
         return found
     compiled=own(raw["compiled-packages.txt"].decode().splitlines())
     tested=own([p["ImportPath"].split(" ",1)[0] for p in ident.json_stream(raw["test-packages.json"])])
-    tools={name:own(paths) for name,paths in graphs.items()}
+    tools={name:own(paths) for name,paths in normalized.items()}
     return [{"module":p,"version":v,"physicalVendorManifests":[k for k,r in groups.items() if (p,v) in r],"actualToolSourceGraph":[k for k,r in sorted(tools.items()) if (p,v) in r],"scannerCompilePackages":(p,v) in compiled,"scannerTestPackages":(p,v) in tested} for p,v in rows]
 
 

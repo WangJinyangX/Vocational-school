@@ -1,6 +1,7 @@
 import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest, subprocess
 
 from unittest.mock import patch, MagicMock
+from contextlib import redirect_stdout
 
 P = pathlib.Path(__file__).parent
 sp = importlib.util.spec_from_file_location("candidate", P / "candidate.py")
@@ -237,6 +238,48 @@ class Contracts(unittest.TestCase):
             self.assertEqual(actual,material);self.assertEqual(vendor["knownFindings"],vendor["unresolvedFindings"]);self.assertEqual(vendor["knownFindings"],1)
             self.assertEqual((work/"scanner-tool-materials.json").read_bytes(),tm.encode(material))
             self.assertFalse(any(cmd=="cat" and tm.FIXTURE in args for cmd,args in calls))
+
+    def test_tool_subgate_never_emits_exception_text_or_unknown_label(self):
+        out=io.StringIO()
+        with redirect_stdout(out):
+            with self.assertRaises(ValueError):
+                with c.tool_check("core-fixture"):raise ValueError("SYNTHETIC PRIVATE TEXT")
+            with self.assertRaises(c.Blocked):
+                with c.tool_check("unexpected-private-label"):pass
+        self.assertEqual(out.getvalue().splitlines(),["CANDIDATE_TOOL_CHECK core-fixture begin","CANDIDATE_TOOL_CHECK core-fixture blocked validation"])
+        self.assertNotIn("SYNTHETIC PRIVATE TEXT",out.getvalue())
+
+    def test_source_review_physical_error_never_prints_arbitrary_exception(self):
+        import check_scanner_build as review
+        with patch.object(review.c,"scanner_tool_shell_contract",side_effect=ValueError("SYNTHETIC PRIVATE MESSAGE")),patch.object(review.c,"capture_go_tool_core") as next_step:
+            with self.assertRaises(SystemExit) as caught:review.physical_review({},None)
+            self.assertEqual(str(caught.exception),"SCANNER_PHYSICAL_REVIEW_BLOCKED")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            next_step.assert_not_called()
+
+    def test_real_shell_contract_requires_setup_positive_bytes_and_actual_link_rejection(self):
+        tm=c.tool_materials;image="sha256:"+"a"*64
+        graph={"targets":{c.scanner_identity.BUILD:{"imageID":image}}}
+        rows=[(".","dir","755","0",""),("sub","dir","755","0",""),("modules.txt","file","644","19",tm.digest(b"synthetic manifest\n")),("sub/sample.go","file","644","18",tm.digest(b"package synthetic\n"))]
+        raw=("\0".join(v for row in rows for v in row)+"\0").encode()
+        def invoke(mode):
+            history=[]
+            def mock(args,**kwargs):
+                history.append(args[-1]);self.assertIn("--read-only",args);self.assertIn("--rm",args)
+                self.assertEqual(args[args.index("--network")+1],"none")
+                self.assertEqual(args[args.index("--entrypoint")+2],image)
+                self.assertEqual(args[-2],c.GO_TREE_SCRIPT)
+                if args[-1]=="positive":return subprocess.CompletedProcess(args,0,raw if mode!="wrong_positive" else b"",b"")
+                if mode=="daemon_failure":return subprocess.CompletedProcess(args,125,b"",b"")
+                if mode=="setup_failure":return subprocess.CompletedProcess(args,1,b"",b"")
+                if mode=="link_accepted":return subprocess.CompletedProcess(args,0,raw,b"SYNTHETIC_LINK_READY\n")
+                return subprocess.CompletedProcess(args,1,b"",b"SYNTHETIC_LINK_READY\n")
+            with patch.object(c.subprocess,"run",mock):
+                if mode=="good":c.scanner_tool_shell_contract(graph);self.assertEqual(history,["positive","hardlink","symlink"])
+                else:
+                    with self.assertRaises((c.Blocked,ValueError)):c.scanner_tool_shell_contract(graph)
+        for mode in ("good","wrong_positive","daemon_failure","setup_failure","link_accepted"):invoke(mode)
 
     def test_runtime_absence_export_never_starts_and_checks_exact_scope(self):
         image="sha256:"+"a"*64;cid="b"*64
