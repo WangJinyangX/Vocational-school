@@ -856,7 +856,7 @@ def capture_go_tool_core(graph,work):
         lines=image("/opt/go/bin/go","list","-f",'{{.ImportPath}}|{{join .Deps ","}}',*sorted(tool_materials.TOOLS),temp=True).decode().splitlines()
         deps={}
         for line in lines:
-            name,sep,paths=line.partition("|");req(sep and name in tool_materials.TOOLS and name not in deps);deps[name]=sorted(set(paths.split(",")))
+            name,sep,paths=line.partition("|");req(sep and paths and name in tool_materials.TOOLS and name not in deps);deps[name]=paths.split(",")
         req(set(deps)==set(tool_materials.TOOLS))
     with tool_check("core-roles"):
         raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}

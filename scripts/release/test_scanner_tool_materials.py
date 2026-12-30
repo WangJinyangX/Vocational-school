@@ -84,6 +84,34 @@ class Materials(unittest.TestCase):
         wrong=dict(self.m);wrong["absentIn"]={**self.m["absentIn"],"api":{"imageID":self.image,"absent":True}}
         with self.assertRaises(ValueError):tm.fixture_disposition(self.report,wrong)
 
+    def test_exact_compiler_for_main_variant_preserves_raw_graph_and_roles(self):
+        # Actual official cross-target observation: cmd/compile reports 230
+        # specialized imports with the ForMain display suffix. This fixture
+        # models that shape, not the official graph or a Linux candidate.
+        suffix=" [cmd/compile]"
+        target="cmd/vendor/golang.org/x/f0/sub"
+        plain=sorted([target]+["internal/public_fixture"+str(i).zfill(3) for i in range(229)])
+        variants=[path+suffix for path in plain]
+        self.assertEqual(tm.tool_role_paths("cmd/compile",variants),plain)
+        graphs={**self.m["toolGraphs"],"cmd/compile":variants}
+        with patch.dict(tm.VENDORS,self.pins,clear=True):
+            before=tm.encode(graphs)
+            role=tm.roles(self.m["vendorManifests"],graphs,self.raw)
+            self.assertEqual(tm.encode(graphs),before)
+            self.assertIn("cmd/compile",next(x for x in role if x["module"]=="golang.org/x/f0")["actualToolSourceGraph"])
+            self.assertEqual(len(role),14)
+        for name,paths in (
+            ("cmd/asm",variants),
+            ("cmd/compile",sorted(variants[:-1]+[plain[-1]+" [cmd/go]"])),
+            ("cmd/compile",sorted(variants[:-1]+[plain[-1]+" [cmd/compile.test]"])),
+            ("cmd/compile",sorted(variants[:-1]+[" [cmd/compile]"])),
+            ("cmd/compile",sorted(variants[:-1]+[plain[-1]+"  [cmd/compile]"])),
+            ("cmd/compile",sorted(variants+[plain[0]])),
+            ("cmd/compile",sorted(variants+[variants[0]])),
+            ("cmd/compile",list(reversed(variants))),
+        ):
+            with self.subTest(tool=name),self.assertRaises(ValueError):tm.tool_role_paths(name,paths)
+
     def test_runtime_header_only_proof_rejects_present_alias_duplicate_and_orphans(self):
         def archive(rows):
             buf=io.BytesIO()
