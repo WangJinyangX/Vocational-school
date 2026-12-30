@@ -37,6 +37,12 @@ def main():
         # build logs, secret matches, user data, credentials or private paths are uploaded here.
         try:
             result=c.capture_scanner(graph,work)
+            # Reuse this exact already-built scanner pair. No additional image/pull,
+            # raw upload, candidate, business service or paid call is needed.
+            c.scanner_tool_shell_contract(graph)
+            core=c.capture_go_tool_core(graph,work)
+            absence=c.runtime_absence(graph["targets"][c.scanner_identity.RUNTIME]["imageID"],"review-runtime")
+            print("SCANNER_PHYSICAL_REVIEW",len(core["toolTreeCommitments"]),len(core["toolBinarySHA256"]),len(core["roles"]),absence["rootfsEntries"],flush=True)
         finally:
             report=work/"scanner-module-advisories.json"
             if report.is_file():
