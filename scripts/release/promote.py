@@ -6,6 +6,7 @@ from candidate import (
 import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, sys, tarfile, tempfile, urllib.error, urllib.parse, urllib.request, zipfile
 import input_dispositions
 import scanner_identity
+import scanner_tool_materials
 import maven_stage_identity
 
 P = pathlib.Path
@@ -267,7 +268,7 @@ def validate_reports(receipt, closure):
             if group is bases or group is auxiliary:
                 req(isinstance(item["findings"], list))
             else:
-                req(item["vulnerabilities"] == item["secrets"] == item["failedMisconfigurations"] == 0)
+                req(scanner_tool_materials.clean_summary(name,item))
     for name, files in build_outputs(closure).items():
         req(files and tools[name]["outputs"] == files and all(SHA.fullmatch(h) for h in files.values()))
     for name in SERVICES:

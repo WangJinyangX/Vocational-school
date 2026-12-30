@@ -167,20 +167,24 @@ class Contracts(unittest.TestCase):
             if args[1] == "run":
                 executed.append(args[-2])
                 return ("a" * 64 + "  /compiled").encode()
-        def check(cache, work, name, archive, tag):
+        def check(cache, work, name, archive, tag, tool_evidence=None):
             self.assertTrue(archive.is_file())
             inspected.append(name)
             summary = {"imageID": name+"-config", "vulnerabilities": 0, "secrets": 0, "failedMisconfigurations": 0}
             if name == "java-tools":
                 raise c.KnownStaticFindings(summary | {"vulnerabilities": 1})
+            if name == c.scanner_identity.BUILD:
+                raise c.KnownStaticFindings(summary | {"secrets": 1, "goToolVendorAdvisories": {"knownFindings":1,"unresolvedFindings":1}})
             return summary
         with tempfile.TemporaryDirectory() as folder, patch.object(c, "run", docker), \
-                patch.object(c, "scan", check), patch.object(c, "build_outputs", return_value=outputs):
+                patch.object(c, "scan", check), patch.object(c, "build_outputs", return_value=outputs), patch.object(c,"capture_go_tool_materials",return_value=({},{})):
             collection = c.StaticScanCollection()
             work = pathlib.Path(folder)
             result = c.audit_toolchains(c.ROOT, None, work, {}, graph, collection)
             self.assertCountEqual(inspected, names)
-            self.assertEqual(len(executed),len(names)-1)
+            self.assertEqual(len(executed),len(names)-2)
+            self.assertNotIn("outputs",result[c.scanner_identity.BUILD])
+            self.assertIn("outputs",result[c.scanner_identity.RUNTIME])
             self.assertNotIn("outputs",result["java-tools"])
             self.assertRaises(c.Blocked, collection.require_clean, names)
             self.assertEqual(list(work.iterdir()), [])
@@ -194,6 +198,55 @@ class Contracts(unittest.TestCase):
                 patch.object(c,"scan",unknown), patch.object(c,"build_outputs",return_value=outputs):
             self.assertRaises(c.Blocked,c.audit_toolchains,c.ROOT,None,pathlib.Path(folder),{},graph,c.StaticScanCollection())
             self.assertEqual(inspected,["java-tools"])
+
+    def test_tool_material_collection_reads_only_exact_public_hash_and_vendor_inputs(self):
+        from test_scanner_identity import test_fixture
+        from test_scanner_tool_materials import material_fixture, vendor_response
+        import base64
+        tm=c.tool_materials;raw=test_fixture();image="sha256:"+"a"*64
+        graph={"sourceCommit":"a"*40,"definitionSHA256":"a"*64,"metadataSHA256":"b"*64,"targets":{k:{"imageID":image} for k in tm.ABSENT|{c.scanner_identity.BUILD}}}
+        material,pins,rows=material_fixture(graph,raw);calls=[]
+        by_path={tm.FIXTURE:material["fixture"],tm.TEST:material["testSource"],**{v:{"bytes":42,"sha256":"a"*64} for v in tm.TOOLS.values()}}
+        manifests={v[0]:base64.b64decode(material["vendorManifests"][k]) for k,v in pins.items()}
+        def fake_run(args,**kw):
+            self.assertIn("--read-only",args);self.assertEqual(args[args.index("--network")+1],"none");self.assertIn("--pull",args)
+            program=args[args.index("--entrypoint")+1];tail=args[args.index("--entrypoint")+3:];calls.append((program,tail))
+            if program=="/bin/sh":
+                if tail[-1]==tm.TEST and "test ! -e" in tail[1]:return b""
+                path=tail[-1];info=by_path[path];return (str(info["bytes"])+"\n"+info["sha256"]+"  "+path+"\n").encode()
+            if program=="cat":
+                self.assertIn(tail[0],manifests);return manifests[tail[0]]
+            if program=="/opt/go/bin/go" and tail==["version"]:return b"go version go1.27.5 linux/amd64\n"
+            if program=="/opt/go/bin/go" and tail[0]=="list":return "\n".join(k+"|"+",".join(v) for k,v in sorted(material["toolGraphs"].items())).encode()
+            raise AssertionError("Unexpected command")
+        def fake_osv(actual,ecosystem,path):
+            self.assertEqual(actual,rows);self.assertEqual(ecosystem,"Go");path.write_bytes(vendor_response(rows,True))
+        with tempfile.TemporaryDirectory() as folder,patch.dict(tm.VENDORS,pins,clear=True),patch.object(c,"run",fake_run),patch.object(c.scanner_module_audit,"collect_coordinates",fake_osv):
+            work=pathlib.Path(folder)
+            for name,b in raw.items():(work/("scanner-provenance-"+name)).write_bytes(b)
+            actual,vendor=c.capture_go_tool_materials(graph,work)
+            self.assertEqual(actual,material);self.assertEqual(vendor["knownFindings"],vendor["unresolvedFindings"]);self.assertEqual(vendor["knownFindings"],1)
+            self.assertEqual((work/"scanner-tool-materials.json").read_bytes(),tm.encode(material))
+            self.assertFalse(any(cmd=="cat" and tm.FIXTURE in args for cmd,args in calls))
+
+    def test_public_go_fixture_raw_one_is_preserved_and_other_secret_fails_closed(self):
+        from test_scanner_identity import test_fixture, scanner_report_fixture
+        from test_scanner_tool_materials import material_fixture
+        tm=c.tool_materials;raw=test_fixture();image="sha256:"+"a"*64
+        graph={"sourceCommit":"a"*40,"definitionSHA256":"a"*64,"metadataSHA256":"b"*64,"targets":{k:{"imageID":image} for k in tm.ABSENT|{c.scanner_identity.BUILD}}}
+        material,_,_=material_fixture(graph,raw)
+        report=scanner_report_fixture(raw,c.scanner_identity.BUILD)
+        report.update(Metadata={"ImageID":image},SchemaVersion=2,Trivy={"Version":"0.77.0"},ArtifactType="container_image")
+        report["Results"].append({"Target":tm.FIXTURE,"Class":"secret","Secrets":[{"RuleID":"private-key","Category":"AsymmetricPrivateKey","Severity":"HIGH"}]})
+        summary=c.scan_count(report,1,c.scanner_identity.BUILD,material)
+        self.assertEqual(summary["secrets"],1)
+        self.assertEqual(summary["publicTestFixtureDisposition"]["unresolvedSecrets"],0)
+        for proof in (None,dict(material,fixture={**material["fixture"],"sha256":"f"*64})):
+            with self.assertRaises(c.Blocked) as failed:c.scan_count(report,1,c.scanner_identity.BUILD,proof)
+            self.assertNotIsInstance(failed.exception,c.KnownStaticFindings)
+        report["Results"][-1]["Secrets"].append({"RuleID":"unrelated"})
+        with self.assertRaises(c.Blocked) as failed:c.scan_count(report,1,c.scanner_identity.BUILD,material)
+        self.assertNotIsInstance(failed.exception,c.KnownStaticFindings)
 
     def test_only_identified_static_report_is_deferrable_and_complete_clean_set_required(self):
         good={"vulnerabilities":0,"secrets":0,"failedMisconfigurations":0}

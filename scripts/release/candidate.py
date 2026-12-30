@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import input_dispositions
 import scanner_identity
 import scanner_module_audit
+import scanner_tool_materials as tool_materials
 import oci_export
 import maven_stage_identity
 
@@ -128,8 +129,7 @@ class StaticScanCollection:
 
     def require_clean(self, expected):
         req(set(self.results) == set(expected) and not self.rejected)
-        req(all(value["vulnerabilities"] == value["secrets"] == value["failedMisconfigurations"] == 0
-                for value in self.results.values()))
+        req(all(tool_materials.clean_summary(name,value) for name,value in self.results.items()))
 
 
 def req(ok):
@@ -430,7 +430,7 @@ def static_scan_log_completed(raw):
         and not re.search(rb"(?m)(?:^|[ \t])(?:FATAL|ERROR)(?:[ \t]|$)", raw))
 
 
-def scan_count(report, status, kind):
+def scan_count(report, status, kind, material=None):
     results = report.get("Results")
     req(isinstance(results, list) and len(results) > 0)
     req(all(x.get("Target") and x.get("Class") for x in results))
@@ -459,6 +459,11 @@ def scan_count(report, status, kind):
         ]
         req((status == 1) == bool(findings))
         return {"resultRecords": len(results), "findings": findings}
+    disposition = None
+    if kind == scanner_identity.BUILD and material is not None:
+        try: disposition = tool_materials.fixture_disposition(report,material)
+        except ValueError: raise Blocked("unexpected secret or public fixture identity differs") from None
+    active_secrets = s - int(disposition is not None)
     counts = {
         "vulnerabilities": v,
         "secrets": s,
@@ -468,7 +473,10 @@ def scan_count(report, status, kind):
     # Continue collection only for a complete, recognized report with a matching
     # findings exit status. Secrets, missing coverage, mismatched exit status or
     # unknown/malformed scan errors still stop immediately.
-    if status == 1 and s == 0 and v + m > 0:
+    if disposition is not None:
+        req(status==1 and report.get("SchemaVersion")==2 and report.get("Trivy",{}).get("Version")=="0.77.0" and report.get("ArtifactType")=="container_image")
+        counts["publicTestFixtureDisposition"]=disposition
+    if status == 1 and active_secrets == 0 and v + m > 0:
         req(report.get("SchemaVersion") == 2 and report.get("Trivy", {}).get("Version") == "0.77.0"
             and report.get("ArtifactType") == ("filesystem" if kind == "source" else "container_image"))
         severities = {"UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
@@ -481,7 +489,7 @@ def scan_count(report, status, kind):
                 req(item.get("Status") in ("PASS", "FAIL") and isinstance(item.get("ID"), str)
                     and bool(item["ID"]) and item.get("Severity") in severities)
         raise KnownStaticFindings(counts)
-    req(status == 0 and v + s + m == 0)
+    req(status == int(disposition is not None) and v + active_secrets + m == 0)
     return counts
 
 
@@ -687,6 +695,42 @@ def verify_outputs(expected, lines):
         req(HEX.fullmatch(sha) and line.split(maxsplit=1) == [sha, path])
 
 
+def capture_go_tool_materials(graph,work):
+    """Exact actual same graph, no key contents, no network, no business service."""
+    stage=graph["targets"][scanner_identity.BUILD]["imageID"]
+    def image(name, program, *args, temp=False):
+        opts=["docker","run","--rm","--network","none","--pull","never","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges:true"]
+        if temp:opts += ["--tmpfs","/tmp:rw,nosuid,nodev","-e","GOCACHE=/tmp/go-cache","-e","GOMODCACHE=/tmp/go-mod","-e","GOENV=off","-e","GOWORK=off","-e","GOPROXY=off"]
+        return run(opts+["--entrypoint",program,graph["targets"][name]["imageID"],*args])
+    def public_hash(path):
+        # Fixed public file identity only, never output or extract key material.
+        raw=image(scanner_identity.BUILD,"/bin/sh","-ec",'test -f "$1" && test ! -L "$1" && stat -c %s "$1" && sha256sum "$1"',"sh",path).decode().splitlines()
+        req(len(raw)==2 and raw[0].isdigit())
+        pieces=raw[1].split(maxsplit=1);req(len(pieces)==2 and HEX.fullmatch(pieces[0]) and pieces[1].strip()==path)
+        return {"path":path,"bytes":int(raw[0]),"sha256":pieces[0]}
+    absent={}
+    for name in sorted(tool_materials.ABSENT):
+        image(name,"/bin/sh","-ec",'test ! -e "$1" && test ! -L "$1" && test ! -e "$2" && test ! -L "$2"',"sh",tool_materials.FIXTURE,tool_materials.TEST)
+        absent[name]={"imageID":graph["targets"][name]["imageID"],"absent":True}
+    manifests={kind:base64.b64encode(image(scanner_identity.BUILD,"cat",path)).decode("ascii") for kind,(path,_,_) in tool_materials.VENDORS.items()}
+    binaries={n:public_hash(p)["sha256"] for n,p in tool_materials.TOOLS.items()}
+    # Official installed Go binaries plus their corresponding exact public source dependency graph.
+    # This is source role evidence, not a claim to have reconstructed the upstream binary build trace.
+    lines=image(scanner_identity.BUILD,"/opt/go/bin/go","list","-f",'{{.ImportPath}}|{{join .Deps ","}}',*sorted(tool_materials.TOOLS),temp=True).decode().splitlines()
+    deps={}
+    for line in lines:
+        name,sep,paths=line.partition("|");req(sep and name in tool_materials.TOOLS and name not in deps);deps[name]=sorted(set(paths.split(",")))
+    raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}
+    material={"source":graph["sourceCommit"],"definitionSHA256":graph["definitionSHA256"],"metadataSHA256":graph["metadataSHA256"],"builderImageID":stage,
+              "officialDistributionSHA256":tool_materials.GO_SHA,"officialGoTag":tool_materials.GO_TAG,"goVersion":image(scanner_identity.BUILD,"/opt/go/bin/go","version").decode().strip(),
+              "fixture":public_hash(tool_materials.FIXTURE),"testSource":public_hash(tool_materials.TEST),"absentIn":absent,"vendorManifests":manifests,"toolGraphs":deps,"toolBinarySHA256":binaries,"roles":tool_materials.roles(manifests,deps,raw)}
+    rows=tool_materials.validate_materials(material,graph,raw);path=work/"scanner-tool-materials.json"
+    with path.open("xb") as f:f.write(tool_materials.encode(material))
+    ap=work/"scanner-tool-vendor-advisories.json";scanner_module_audit.collect_coordinates(rows,"Go",ap);vendor=tool_materials.vendor_advisory(rows,ap.read_bytes())
+    print("CANDIDATE_GO_TOOL_VENDOR",vendor["coordinates"],vendor["knownFindings"],vendor["unresolvedFindings"],flush=True)
+    return material,vendor
+
+
 def audit_toolchains(source, cache, work, closure, graph, collection):
     expected = build_outputs(closure)
     results = {}
@@ -698,7 +742,8 @@ def audit_toolchains(source, cache, work, closure, graph, collection):
             try:
                 # No rebuild: these are the linked targets from the same candidate solve.
                 run(["docker", "image", "save", "--output", str(archive), tag])
-                results[name] = collection.collect(name, lambda: scan(cache, work, name, archive, tag))
+                material = capture_go_tool_materials(graph,work) if name==scanner_identity.BUILD else None
+                results[name] = collection.collect(name, lambda: scan(cache, work, name, archive, tag, material))
                 req(results[name]["imageID"] == graph["targets"][name]["imageID"])
                 if name in collection.rejected:
                     # Preserve the static original but do not execute a flagged
@@ -787,7 +832,7 @@ def report_summary(data):
     return matches
 
 
-def scan(cache, work, kind, inputfile, image=None):
+def scan(cache, work, kind, inputfile, image=None, tool_evidence=None):
     for n in ("db", "java-db"):
         metadata_ok(json.loads((cache / n / "metadata.json").read_text()))
     report = work / (kind + "-scan.json")
@@ -871,7 +916,7 @@ def scan(cache, work, kind, inputfile, image=None):
     print("CANDIDATE_REPORT", js(event).decode(), flush=True)
     rejected = False
     try:
-        summary = scan_count(data,status,kind) | identity
+        summary = scan_count(data,status,kind,tool_evidence[0] if tool_evidence else None) | identity
     except KnownStaticFindings as findings:
         # Identity is still required, including the exact compiled scanner
         # inventory below, before independent collection may continue.
@@ -884,6 +929,16 @@ def scan(cache, work, kind, inputfile, image=None):
         raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}
         try: summary["binaryInventory"]=scanner_identity.validate_binary_inventory(data,kind,raw)
         except ValueError: raise Blocked("actual compiled modules absent from scanner stage") from None
+    if kind == scanner_identity.BUILD:
+        req(tool_evidence is not None)
+        material,vendor=tool_evidence
+        req(summary["imageID"]==material["builderImageID"] and data.get("Metadata",{}).get("ImageID")==summary["imageID"])
+        tool_materials.verify_tool_binary_scan(data)
+        if summary.get("publicTestFixtureDisposition") is not None:
+            static_scan_log_completed((work/(kind+"-scanner.log")).read_bytes())
+        summary["goToolMaterialSHA256"]=tool_materials.digest(tool_materials.encode(material))
+        summary["goToolVendorAdvisories"]=vendor
+        if vendor["unresolvedFindings"]:rejected=True
     if rejected:
         raise KnownStaticFindings(summary)
     return summary

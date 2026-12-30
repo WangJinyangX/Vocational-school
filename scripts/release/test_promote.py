@@ -62,6 +62,7 @@ class PublicationTests(unittest.TestCase):
             archiveIdentity={n: dict(configSHA256=image) for n in p.SERVICES})
         for kind,path in ((p.scanner_identity.BUILD,"opt/scanner/bin/trivy"),(p.scanner_identity.RUNTIME,"usr/local/bin/trivy")):
             receipt['toolchains'][kind]['binaryInventory']=dict(target=path,packages=380,packageCoordinatesSHA256=sha)
+        receipt["toolchains"][p.scanner_identity.BUILD].update(goToolMaterialSHA256=sha,goToolVendorAdvisories={"coordinates":14,"knownFindings":0,"unresolvedFindings":0,"rawFindingCoordinates":[],"rawSHA256":sha})
         with patch.object(p, "SOURCE_RECEIPT_AT", "2026-01-01T00:01:00Z", create=True):
             p.validate_reports(receipt, closure)
             for target, change in (
@@ -76,6 +77,7 @@ class PublicationTests(unittest.TestCase):
                 (receipt["fullScans"]["api"], dict(checkedAt="2026-01-02T00:00:00Z")),
                 (receipt["archiveIdentity"]["web"], dict(configSHA256="sha256:" + "b"*64)),
                 (receipt["toolchains"]["media-tools"], dict(secrets=1)),
+                (receipt["toolchains"][p.scanner_identity.BUILD],dict(goToolVendorAdvisories={"coordinates":14,"knownFindings":1,"unresolvedFindings":1})),
                 (receipt["scannerAuxiliary"], dict(binarySHA256="b"*64)),
                 (receipt["toolchains"][p.scanner_identity.RUNTIME], dict(outputs={})),
                 (receipt["buildGraph"]["targets"][p.scanner_identity.RUNTIME], dict(dependsOn=[])),

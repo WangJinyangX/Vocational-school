@@ -12,6 +12,7 @@ import zipfile
 import input_dispositions
 import scanner_identity
 import scanner_module_audit
+import scanner_tool_materials
 import oci_export
 import maven_stage_identity
 
@@ -20,7 +21,7 @@ SHA = re.compile(r"^[a-f0-9]{40}$")
 RUN = re.compile(r"^[0-9]{1,24}$")
 FILE_LIMIT = 64 * 1024 * 1024
 TOTAL_LIMIT = 512 * 1024 * 1024
-GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json", "scanner-module-roles.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
+GRAPH_FILES = {"build-graph.json", "build-definition.json", "build-metadata.json", "build-graph.log", "input-review.json", "scanner-identity.json", "scanner-module-advisories.json", "scanner-module-roles.json", "scanner-tool-materials.json", "scanner-tool-vendor-advisories.json"} | {"scanner-provenance-"+n for n in scanner_identity.PROVENANCE} | set(maven_stage_identity.RAW_FILES) | {"maven-stage-identity.json"}
 
 
 def allowed_name(name):
@@ -149,8 +150,16 @@ def verified_members(archive, source, run, receipt):
         require(set(scans) == {"source", "api", "web", "db"} and
                 set(tools) == {"java-tools", "media-tools", "postgres-tools", "web-tools", scanner_identity.BUILD, scanner_identity.RUNTIME}
                 and bool(bases), "incomplete candidate coverage")
+        material=json.loads(payloads["scanner-tool-materials.json"])
+        rows=scanner_tool_materials.validate_materials(material,graph,provenance)
+        vendor=scanner_tool_materials.vendor_advisory(rows,payloads["scanner-tool-vendor-advisories.json"])
+        tool=tools[scanner_identity.BUILD];raw_tool=json.loads(payloads[scanner_identity.BUILD+"-scan.json"])
+        scanner_tool_materials.verify_tool_binary_scan(raw_tool)
+        disposition=scanner_tool_materials.fixture_disposition(raw_tool,material)
+        require(payloads["scanner-tool-materials.json"]==scanner_tool_materials.encode(material) and tool["goToolMaterialSHA256"]==digest(payloads["scanner-tool-materials.json"]) and tool["goToolVendorAdvisories"]==vendor and tool.get("publicTestFixtureDisposition")==disposition and tool["secrets"]==sum(len(r.get("Secrets") or []) for r in raw_tool["Results"]),"actual same-stage Go vendor or public test fixture report differs")
         expected = dict(scans) | dict(tools)
         for name, report in expected.items():
+            require(scanner_tool_materials.clean_summary(name,report),"candidate full scan gate not clean")
             require(name + "-scan.json" in payloads, "candidate report absent")
             require(digest(payloads[name+"-scan.json"]) == report["reportSHA256"], "candidate report hash differs")
             event = json.loads(payloads[name+"-scan-receipt.json"])
