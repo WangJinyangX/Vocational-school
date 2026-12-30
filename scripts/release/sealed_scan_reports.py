@@ -13,6 +13,7 @@ import input_dispositions
 import scanner_identity
 import scanner_module_audit
 import scanner_tool_materials
+import scanner_tool_vendor_scope
 import oci_export
 import maven_stage_identity
 
@@ -152,11 +153,13 @@ def verified_members(archive, source, run, receipt):
                 and bool(bases), "incomplete candidate coverage")
         material=json.loads(payloads["scanner-tool-materials.json"])
         rows=scanner_tool_materials.validate_materials(material,graph,provenance)
-        vendor=scanner_tool_materials.vendor_advisory(rows,payloads["scanner-tool-vendor-advisories.json"])
+        formal={n:(payloads[n+"-scan.json"],payloads[n+"-scan-receipt.json"]) for n in scanner_tool_vendor_scope.FORMAL}
+        vendor=scanner_tool_vendor_scope.review(material,graph,provenance,actual_scanner,payloads["scanner-tool-vendor-advisories.json"],formal)
         tool=tools[scanner_identity.BUILD];raw_tool=json.loads(payloads[scanner_identity.BUILD+"-scan.json"])
         scanner_tool_materials.verify_tool_binary_scan(raw_tool)
         disposition=scanner_tool_materials.fixture_disposition(raw_tool,material)
         require(payloads["scanner-tool-materials.json"]==scanner_tool_materials.encode(material) and tool["goToolMaterialSHA256"]==digest(payloads["scanner-tool-materials.json"]) and tool["goToolVendorAdvisories"]==vendor and tool.get("publicTestFixtureDisposition")==disposition and tool["secrets"]==sum(len(r.get("Secrets") or []) for r in raw_tool["Results"]),"actual same-stage Go vendor or public test fixture report differs")
+        scanner_tool_vendor_scope.validate_delivery(vendor,graph,scans,tools)
         expected = dict(scans) | dict(tools)
         for name, report in expected.items():
             require(scanner_tool_materials.clean_summary(name,report),"candidate full scan gate not clean")

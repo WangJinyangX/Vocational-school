@@ -5,6 +5,8 @@ import unittest
 from unittest.mock import patch
 
 import promote as p
+from test_scanner_tool_materials import scope_summary_fixture
+import scanner_tool_vendor_scope as scope
 
 
 class PublicationTests(unittest.TestCase):
@@ -27,7 +29,7 @@ class PublicationTests(unittest.TestCase):
                        nativeSourceBuildEvidence={
                            "api": {"/opt/vocmedia/bin/ffmpeg": sha},
                            "db": {"/opt/postgresql/bin/postgres": sha}})
-        scanner=dict(identity=p.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=sha,
+        scanner=dict(identity=p.scanner_identity.ORIGINAL,goVersion="go1.27.5",binarySHA256=scope.policy()["scannerBinarySHA256"],
                      selectedModules=400,compiledModules=380,compiledPackages=1200,testPackages=20,testModules=3,advisoryCoordinateCount=402,advisoryCoordinatesSHA256=sha,compiledCoordinatesSHA256=sha,moduleAdvisories=dict(endpoint="https://api.osv.dev/v1/querybatch",coordinates=402,coordinateSHA256=sha,knownFindings=0,rawSHA256=sha,responsePages=5,checkedAt="2026-01-01T00:00:00+00:00"),
                      files={n:sha for n in p.scanner_identity.PROVENANCE})
         scanner["fixedModuleInputs"]={n:{"version":v,"sum":h} for n,(v,h) in sorted(p.scanner_identity.PATCHED.items())}
@@ -61,8 +63,8 @@ class PublicationTests(unittest.TestCase):
             images={n: dict(id=image, tag=n) for n in p.SERVICES},
             archiveIdentity={n: dict(configSHA256=image) for n in p.SERVICES})
         for kind,path in ((p.scanner_identity.BUILD,"opt/scanner/bin/trivy"),(p.scanner_identity.RUNTIME,"usr/local/bin/trivy")):
-            receipt['toolchains'][kind]['binaryInventory']=dict(target=path,packages=380,packageCoordinatesSHA256=sha)
-        receipt["toolchains"][p.scanner_identity.BUILD].update(goToolMaterialSHA256=sha,goToolVendorAdvisories={"coordinates":14,"knownFindings":0,"unresolvedFindings":0,"rawFindingCoordinates":[],"rawSHA256":sha})
+            receipt['toolchains'][kind]['binaryInventory']=dict(target=path,**scope.policy()["scannerBinaryInventory"])
+        receipt["toolchains"][p.scanner_identity.BUILD].update(goToolMaterialSHA256=sha,goToolVendorAdvisories=scope_summary_fixture(sha,image,receipt["fullScans"]))
         with patch.object(p, "SOURCE_RECEIPT_AT", "2026-01-01T00:01:00Z", create=True):
             p.validate_reports(receipt, closure)
             for target, change in (

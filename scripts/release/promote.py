@@ -7,6 +7,7 @@ import base64, datetime, gzip, hashlib, io, json, os, pathlib, re, subprocess, s
 import input_dispositions
 import scanner_identity
 import scanner_tool_materials
+import scanner_tool_vendor_scope
 import maven_stage_identity
 
 P = pathlib.Path
@@ -240,6 +241,10 @@ def validate_reports(receipt, closure):
         inventory=tools[kind].get("binaryInventory",{})
         req(inventory.get("target")=={scanner_identity.BUILD:"opt/scanner/bin/trivy",scanner_identity.RUNTIME:"usr/local/bin/trivy"}[kind] and type(inventory.get("packages")) is int and inventory["packages"]>100 and SHA.fullmatch(inventory.get("packageCoordinatesSHA256","")),"exact scanner binary inventory missing")
     graph = receipt["buildGraph"]
+    try:scanner_tool_vendor_scope.validate_delivery(tools[scanner_identity.BUILD]["goToolVendorAdvisories"],graph,scans,tools)
+    except (KeyError,TypeError,ValueError,AttributeError):raise Blocked("exact internal tool risk scope missing or changed") from None
+    req(tools[scanner_identity.BUILD]["goToolVendorAdvisories"]["scannerBinarySHA256"]==receipt["scannerAuxiliary"]["binarySHA256"],"actual scanner binary differs from risk scope")
+    req(instant(tools[scanner_identity.BUILD]["goToolVendorAdvisories"]["checkedAt"])<=instant(SOURCE_RECEIPT_AT),"Go tool advisory timing differs")
     maven=receipt["mavenBuild"]
     try:maven_stage_identity.validate_summary(maven)
     except (KeyError,TypeError,ValueError):raise Blocked("Maven stage dependency and classpath proof missing or unresolved") from None

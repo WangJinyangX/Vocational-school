@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import scanner_tool_materials as tm
-from test_scanner_tool_materials import material_fixture, vendor_response
+from test_scanner_tool_materials import material_fixture, vendor_response, scope_summary_fixture
+import scanner_tool_vendor_scope as scope
 
 import sealed_scan_reports as evidence
 from test_scanner_identity import test_fixture, synthetic_hashes, clean_advisory_fixture, scanner_report_fixture
@@ -43,7 +44,7 @@ class SealedReportTest(unittest.TestCase):
                 report=json.dumps(contents).encode()
                 meta = {"target": name, "reportSHA256": evidence.digest(report), "checkedAt": "synthetic"}
                 if name != "source":
-                    meta |= {"imageID": image if name==evidence.scanner_identity.BUILD else name+"-image", "archiveSHA256": name+"-archive"}
+                    meta |= {"imageID": image, "archiveSHA256": "a"*64}
                 (work/(name+"-scan.json")).write_bytes(report)
                 (work/(name+"-scan-receipt.json")).write_text(json.dumps(meta))
                 scans[name] = meta
@@ -53,7 +54,7 @@ class SealedReportTest(unittest.TestCase):
             definition = b'{"synthetic": "build definition"}'
             image='sha256:'+'b'*64;target_names=all_names[1:10]
             metadata=json.dumps({n:{'containerimage.config.digest':image} for n in target_names}).encode()
-            graph={"sourceCommit":"a"*40,"definitionSHA256":evidence.digest(definition),"metadataSHA256":evidence.digest(metadata),"targets":{n:{"imageID":image,"exportBinding":{"kind":"direct-config","config":image,"engineID":image}} for n in target_names}}
+            graph={"sourceCommit":"a"*40,"definitionSHA256":evidence.digest(definition),"metadataSHA256":evidence.digest(metadata),"targets":{n:{"imageID":image,"exportBinding":{"kind":"direct-config","config":image,"engineID":image}, **scope.policy()["graph"][n]} for n in target_names}}
             mapping, decision = {"base":["api"]}, {"resolved":[], "unresolved":[]}
             (work/"input-review.json").write_text(json.dumps({"consumerMap":mapping,"decision":decision}))
             (work/"build-definition.json").write_bytes(definition)
@@ -61,7 +62,7 @@ class SealedReportTest(unittest.TestCase):
             (work/"build-graph.json").write_text(json.dumps(graph))
             (work/"unrelated-private-file").write_text("not to be exported")
             with synthetic_hashes(raw):
-                scanner=evidence.scanner_identity.validate_raw(raw,"a"*64,"a"*64)
+                scanner=evidence.scanner_identity.validate_raw(raw,scope.policy()["scannerBinarySHA256"],scope.policy()["scannerBinarySHA256"])
             audit=clean_advisory_fixture(raw);scanner['moduleAdvisories']=evidence.scanner_module_audit.validate(raw,audit)
             (work/"scanner-module-advisories.json").write_bytes(audit)
             (work/"scanner-module-roles.json").write_bytes(evidence.scanner_identity.module_roles_bytes(raw))
@@ -71,7 +72,7 @@ class SealedReportTest(unittest.TestCase):
             vendor=vendor_response(rows)
             (work/"scanner-tool-materials.json").write_bytes(tm.encode(material))
             (work/"scanner-tool-vendor-advisories.json").write_bytes(vendor)
-            scans[evidence.scanner_identity.BUILD].update(goToolMaterialSHA256=tm.digest(tm.encode(material)),goToolVendorAdvisories=tm.vendor_advisory(rows,vendor),publicTestFixtureDisposition=tm.fixture_disposition(scanner_report,material))
+            scans[evidence.scanner_identity.BUILD].update(goToolMaterialSHA256=tm.digest(tm.encode(material)),goToolVendorAdvisories=scope_summary_fixture(tm.digest(tm.encode(material)),image,scans),publicTestFixtureDisposition=tm.fixture_disposition(scanner_report,material))
             from test_maven_stage_identity import maven_fixture
             maven,maven_raw=maven_fixture("a"*64,"a"*64,image)
             for n,data in zip(evidence.maven_stage_identity.RAW_FILES,maven_raw,strict=True):(work/n).write_bytes(data)
@@ -83,8 +84,17 @@ class SealedReportTest(unittest.TestCase):
                        "toolchains": {n: scans[n] for n in all_names[4:10]}, "baseImages": {"base": scans["base-0"]},
                        "auxiliaryImages": {"aux": scans["aux-0"]}, "buildGraph": graph,
                        "inputConsumerMap":mapping,"inputReview":decision,"scannerAuxiliary":scanner,"mavenBuild":maven}
+            # This older encryption/round-trip fixture is deliberately synthetic.
+            # Its unrelated toy module coordinates are not a real Go scope proof.
+            # The actual exact classification/negative tests run in Materials.
+            synthetic_policy=scope.policy(); inv=scans[evidence.scanner_identity.BUILD]["binaryInventory"]
+            synthetic_policy["scannerBinaryInventory"]={k:inv[k] for k in ("packages","packageCoordinatesSHA256")}
+            expected_scope=scans[evidence.scanner_identity.BUILD]["goToolVendorAdvisories"]
+            def synthetic_review(m,g,pr,sc,payload,formal):
+                self.assertEqual(m,material);self.assertEqual(g,graph);self.assertEqual(pr,raw);self.assertEqual(sc,scanner);self.assertEqual(payload,vendor);self.assertEqual(set(formal),scope.FORMAL)
+                return expected_scope
             destination = root/"verified"
-            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True):
+            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True),patch.object(scope,"policy",return_value=synthetic_policy),patch.object(scope,"review",side_effect=synthetic_review):
                 result = evidence.unseal(sealed, cert, key, destination, "a"*40, "987", receipt)
             self.assertTrue(result["candidateCoverageVerified"])
             self.assertEqual(result["files"], 39+len(raw))
@@ -92,11 +102,11 @@ class SealedReportTest(unittest.TestCase):
             self.assertFalse((destination/"unrelated-private-file").exists())
             wrong = json.loads(json.dumps(receipt))
             wrong["fullScans"]["source"]["reportSHA256"] = "f"*64
-            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True), self.assertRaises(ValueError):
+            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True),patch.object(scope,"policy",return_value=synthetic_policy),patch.object(scope,"review",side_effect=synthetic_review), self.assertRaises(ValueError):
                 evidence.unseal(sealed, cert, key, root/"wrong", "a"*40, "987", wrong)
             self.assertFalse((root/"wrong").exists())
             wrong=json.loads(json.dumps(receipt));wrong["toolchains"][evidence.scanner_identity.BUILD]["secrets"]=0
-            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True),self.assertRaises(ValueError):
+            with synthetic_hashes(raw),patch.dict(tm.VENDORS,pins,clear=True),patch.object(scope,"policy",return_value=synthetic_policy),patch.object(scope,"review",side_effect=synthetic_review),self.assertRaises(ValueError):
                 evidence.unseal(sealed,cert,key,root/"wrong-raw-count","a"*40,"987",wrong)
             self.assertFalse((root/"wrong-raw-count").exists())
             damaged = root/"damaged.cms"
