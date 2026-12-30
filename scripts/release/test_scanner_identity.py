@@ -2,6 +2,10 @@
 import base64
 import copy
 import json
+import io
+import os
+from contextlib import redirect_stdout
+from urllib.error import HTTPError
 import unittest
 from unittest.mock import patch
 import scanner_identity as s
@@ -273,6 +277,29 @@ class ScannerIdentityTests(unittest.TestCase):
             selected=s.json_stream(raw['module-downloads.json']);next(x for x in selected if x['Path']==s.OTEL_TRACE_COORD[0])['GoModSum']='h1:'+'A'*43+'='
             bad=dict(raw,**{'module-downloads.json':('\n'.join(json.dumps(x) for x in selected)).encode()})
             with self.assertRaises(ValueError):s.validate_raw(bad,'a'*64,'a'*64)
+
+    def test_official_public_advisory_workflow_authentication_isolated(self):
+        token='synthetic-short-lived-read-context'
+        env={'GITHUB_ACTIONS':'true','GITHUB_REPOSITORY_ID':'1510230919','GITHUB_API_URL':'https://api.github.com',
+             audit.PUBLIC_ADVISORY_TOKEN_ENV:token}
+        self.assertEqual(audit.pop_public_advisory_token(env),token)
+        self.assertNotIn(audit.PUBLIC_ADVISORY_TOKEN_ENV,env)
+        req=audit.official_otel_request(env,token)
+        self.assertEqual(req.full_url,s.OTEL_TRACE_ADVISORY_URL)
+        self.assertEqual(req.get_method(),'GET')
+        self.assertEqual(req.get_header('Authorization'),'Bearer '+token)
+        self.assertIsNone(audit.official_otel_request({},None).get_header('Authorization'))
+        for bad,secret in ((env,None),({**env,'GITHUB_API_URL':'https://example.invalid'},token),({},token)):
+            with self.assertRaises(ValueError):audit.official_otel_request(bad,secret)
+        with self.assertRaises(ValueError):audit.NoRedirect().redirect_request(req,None,302,'redirect',{},'https://example.invalid')
+        error=HTTPError(s.OTEL_TRACE_ADVISORY_URL,403,'synthetic forbidden',
+            {'X-RateLimit-Remaining':'0','X-RateLimit-Reset':'1761000000','Retry-After':'120','X-Other':token},io.BytesIO(b'private synthetic body'))
+        class Failure:
+            def open(self,*args,**kwargs):raise error
+        with patch.dict(os.environ,env,clear=True),patch.object(audit,'_PUBLIC_ADVISORY_TOKEN',token),patch.object(audit,'build_opener',return_value=Failure()):
+            output=io.StringIO()
+            with redirect_stdout(output),self.assertRaisesRegex(ValueError,'no identity fallback or retry'):audit.collect_official_otel_proof()
+            recorded=output.getvalue();self.assertNotIn(token,recorded);self.assertNotIn('private synthetic body',recorded);self.assertIn('"status": 403',recorded);self.assertIn('"X-RateLimit-Remaining": 0',recorded)
 
     def test_real_target_and_compiled_module_inventory(self):
         raw=test_fixture()

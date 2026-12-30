@@ -6,7 +6,10 @@ Record the exact unmodified response bytes (including pagination) for independen
 import base64
 import datetime
 import json
+import os
 import re
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 import scanner_identity as identity
@@ -14,6 +17,17 @@ import scanner_identity as identity
 ENDPOINT='https://api.osv.dev/v1/querybatch'
 LIMIT=4*1024*1024
 BATCH=100
+PUBLIC_ADVISORY_TOKEN_ENV='VOCSCHOOL_PUBLIC_ADVISORY_TOKEN'
+
+
+def pop_public_advisory_token(environment):
+    # This is the existing short-lived, repository-scoped, read-only workflow
+    # context. Remove it at import, before the candidate launches subprocesses
+    # or copies its environment for the actual Docker and business fixtures.
+    return environment.pop(PUBLIC_ADVISORY_TOKEN_ENV,None)
+
+
+_PUBLIC_ADVISORY_TOKEN=pop_public_advisory_token(os.environ)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -83,13 +97,48 @@ def official_otel_proof_from_bytes(raw):
     return {'endpoint':identity.OTEL_TRACE_ADVISORY_URL,'responseSHA256':identity.digest(raw),'scope':expected}
 
 
+def official_otel_request(environment,token):
+    headers={'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',
+             'User-Agent':'vocschool-maintenance'}
+    if environment.get('GITHUB_ACTIONS')=='true':
+        require(environment.get('GITHUB_REPOSITORY_ID')=='1510230919' and
+                environment.get('GITHUB_API_URL')=='https://api.github.com' and
+                isinstance(token,str) and 16<=len(token)<=1024 and not re.search(r'\s',token),
+                'existing official read-only workflow authentication unavailable')
+        headers['Authorization']='Bearer '+token
+    else:
+        require(token is None,'workflow advisory token not permitted outside repository CI')
+    # This request is always a single GET to the exact official public advisory.
+    # The existing NoRedirect handler forbids forwarding the authorization.
+    return Request(identity.OTEL_TRACE_ADVISORY_URL,headers=headers,method='GET')
+
+
+def official_http_failure(error):
+    # Do not read the response body or print the exception/request headers.
+    # Respect rate-limit and Retry-After information; a failed request stops,
+    # never retries with another identity or falls back to anonymous access.
+    safe={'status':error.code}
+    for key in ('X-RateLimit-Remaining','X-RateLimit-Reset','Retry-After'):
+        value=error.headers.get(key,'') if error.headers is not None else ''
+        if re.fullmatch(r'[0-9]{1,15}',value):safe[key]=int(value)
+        elif key=='Retry-After' and value:
+            try:
+                date=parsedate_to_datetime(value)
+                if date.tzinfo is not None:safe[key]=date.astimezone(datetime.timezone.utc).isoformat()
+            except (ValueError,TypeError,OverflowError):pass
+    return safe
+
+
 def collect_official_otel_proof():
-    opener=build_opener(NoRedirect())
-    req=Request(identity.OTEL_TRACE_ADVISORY_URL,headers={'Accept':'application/vnd.github+json',
-        'X-GitHub-Api-Version':'2022-11-28','User-Agent':'vocschool-maintenance'},method='GET')
-    with opener.open(req,timeout=90) as response:
-        require(response.status==200 and response.geturl()==identity.OTEL_TRACE_ADVISORY_URL,'unexpected official advisory endpoint')
-        raw=response.read(LIMIT+1)
+    opener=build_opener(NoRedirect());req=official_otel_request(os.environ,_PUBLIC_ADVISORY_TOKEN)
+    try:
+        with opener.open(req,timeout=90) as response:
+            require(response.status==200 and response.geturl()==identity.OTEL_TRACE_ADVISORY_URL,'unexpected official advisory endpoint')
+            raw=response.read(LIMIT+1)
+    except HTTPError as error:
+        safe=official_http_failure(error);error.close()
+        print('OFFICIAL_ADVISORY_HTTP_FAILURE',json.dumps(safe,sort_keys=True),flush=True)
+        raise ValueError('official public advisory HTTP failure; no identity fallback or retry') from None
     require(0<len(raw)<=LIMIT,'official advisory response too large')
     return official_otel_proof_from_bytes(raw),raw
 

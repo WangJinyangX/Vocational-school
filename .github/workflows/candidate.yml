@@ -52,6 +52,8 @@ jobs:
           python3 -B scripts/release/test_maven_stage_identity.py
           python3 -B scripts/release/sealed_scan_reports.py prepare
       - name: Actual fixed source candidate, full scans, browser and synthetic recovery
+        env:
+          VOCSCHOOL_PUBLIC_ADVISORY_TOKEN: ${{ github.token }}
         run: python3 -B scripts/release/candidate.py candidate
       - name: Seal exact scanner originals for authorized local review
         if: ${{ always() && steps.recipient.outcome == 'success' }}

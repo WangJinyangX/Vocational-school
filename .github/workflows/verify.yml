@@ -235,6 +235,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Build and verify the real pinned maintenance scanner source
+        env:
+          VOCSCHOOL_PUBLIC_ADVISORY_TOKEN: ${{ github.token }}
         run: python3 -B scripts/release/check_scanner_build.py
       - name: Retain original public scanner module advisory responses only
         if: ${{ always() }}
