@@ -10,6 +10,81 @@ sp.loader.exec_module(c)
 
 
 class Contracts(unittest.TestCase):
+    def test_stage_enumeration_covers_actual_source_and_rejects_unknown(self):
+        # Audit the actual candidate's own call sites, including each concrete
+        # dynamically named service stage. An unrecognized dynamic form must
+        # itself fail the contract, not silently escape a coverage check.
+        import ast
+        tree=ast.parse((P/"candidate.py").read_text(encoding="utf-8"))
+        candidate,= [n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="candidate"]
+        parents={child:parent for parent in ast.walk(candidate) for child in ast.iter_child_nodes(parent)}
+        required=set()
+        def values(assignment,var):
+            parent=parents.get(assignment)
+            while parent is not None:
+                if isinstance(parent,ast.For):
+                    target=parent.target
+                    names=([target.id] if isinstance(target,ast.Name) else
+                           [n.id for n in target.elts if isinstance(n,ast.Name)] if isinstance(target,ast.Tuple) else [])
+                    if var in names:
+                        if isinstance(target,ast.Name) and isinstance(parent.iter,ast.Name) and parent.iter.id=="SERVICES":
+                            domain=tuple(c.SERVICES)
+                        else:
+                            self.assertIsInstance(target,ast.Tuple)
+                            self.assertEqual(len(names),len(target.elts))
+                            self.assertIsInstance(parent.iter,(ast.Tuple,ast.List))
+                            i=names.index(var);domain=[]
+                            for row in parent.iter.elts:
+                                self.assertIsInstance(row,(ast.Tuple,ast.List))
+                                self.assertEqual(len(row.elts),len(names))
+                                self.assertIsInstance(row.elts[i],ast.Constant)
+                                domain.append(row.elts[i].value)
+                        self.assertTrue(domain and all(isinstance(v,str) and v for v in domain))
+                        self.assertEqual(len(domain),len(set(domain)))
+                        return domain
+                parent=parents.get(parent)
+            self.fail("dynamic candidate stage lacks a concrete enclosing service domain")
+        assignments=[n for n in ast.walk(candidate) if isinstance(n,ast.Assign) and
+                     any(isinstance(t,ast.Name) and t.id=="current" for t in n.targets)]
+        self.assertTrue(assignments)
+        for assignment in assignments:
+            v=assignment.value
+            if isinstance(v,ast.Constant):
+                self.assertIsInstance(v.value,str);required.add(v.value)
+                continue
+            self.assertIsInstance(v,ast.BinOp)
+            self.assertIsInstance(v.op,ast.Add)
+            if isinstance(v.left,ast.Constant) and isinstance(v.right,ast.Name):
+                self.assertIsInstance(v.left.value,str)
+                required.update(v.left.value+n for n in values(assignment,v.right.id))
+            elif isinstance(v.left,ast.Name) and isinstance(v.right,ast.Constant):
+                self.assertIsInstance(v.right.value,str)
+                required.update(n+v.right.value for n in values(assignment,v.left.id))
+            else:self.fail("unrecognized dynamic candidate stage expression")
+        for call in ast.walk(candidate):
+            if not (isinstance(call,ast.Call) and isinstance(call.func,ast.Name) and call.func.id=="stage"):continue
+            self.assertEqual(len(call.args),1);self.assertFalse(call.keywords)
+            arg=call.args[0]
+            if isinstance(arg,ast.Constant):
+                self.assertIsInstance(arg.value,str);required.add(arg.value)
+            else:
+                self.assertIsInstance(arg,ast.Name);self.assertEqual(arg.id,"current")
+                expr=parents[call];parent=parents[expr]
+                preceding=None
+                for _,field in ast.iter_fields(parent):
+                    if isinstance(field,list) and expr in field:
+                        idx=field.index(expr)
+                        if idx>0:preceding=field[idx-1]
+                        break
+                self.assertIn(preceding,assignments,"stage(current) must follow its actual assignment")
+        self.assertIn("static-scan-gate",required)
+        self.assertEqual(required-c.STAGES,set(),"unregistered candidate stages")
+        out=io.StringIO()
+        with redirect_stdout(out):
+            for name in sorted(required):c.stage(name)
+            with self.assertRaises(c.Blocked):c.stage("synthetic-unknown-stage")
+        self.assertEqual(out.getvalue().splitlines(),["CANDIDATE_STAGE "+name for name in sorted(required)])
+
     def test_scope_exact_owner_and_attempt(self):
         env = {
             "GITHUB_ACTIONS": "true",
