@@ -962,14 +962,18 @@ def review_inputs(source, work, bases, auxiliary, scans, tools):
         if key not in comparisons:
             # Use the current actual Alpine consumer's own version comparator, not an approximation.
             try:
-                value = run(["docker","run","--rm","--network","none","--read-only","--cap-drop","ALL",
+                image_id = records[name]["imageID"]
+                req(DIGEST.fullmatch(image_id))
+                value = run(["docker","run","--rm","--pull=never","--network","none","--read-only","--cap-drop","ALL",
                     "--security-opt","no-new-privileges:true","--entrypoint","/sbin/apk",
-                    f"{PROJECT}-{name}:latest","version","-t",left,right]).decode().strip()
+                    image_id,"version","-t",left,right]).decode().strip()
                 comparisons[key] = value if value in ("<","=",">") else "unknown"
             except Exception:
                 comparisons[key] = "unknown"
         return comparisons[key]
-    decision = input_dispositions.review(mapping, bases, auxiliary, reports, records, compare)
+    decision = input_dispositions.review(mapping, bases, auxiliary, reports, records, compare,
+        scanner_material=json.loads((work/"scanner-tool-materials.json").read_bytes()),
+        scanner_report_bytes=(work/(scanner_identity.BUILD+"-scan.json")).read_bytes())
     (work/"input-review.json").write_bytes(js({"consumerMap": mapping, "decision": decision})+b"\n")
     print("CANDIDATE_INPUT_REVIEW", len(decision["resolved"]), len(decision["unresolved"]), flush=True)
     return mapping, decision
