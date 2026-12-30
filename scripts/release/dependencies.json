@@ -185,20 +185,20 @@
       "version": "1.4.2-r0"
     },
     {
-      "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac",
+      "commit": "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7",
       "image": "api",
       "license": "MIT",
       "origin": "musl",
       "package": "musl",
-      "version": "1.2.6-r7"
+      "version": "1.2.6-r9"
     },
     {
-      "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac",
+      "commit": "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7",
       "image": "api",
       "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
       "origin": "musl",
       "package": "musl-utils",
-      "version": "1.2.6-r7"
+      "version": "1.2.6-r9"
     },
     {
       "commit": "f1de02360edd4c640f0661262a930f4cad6c2c2f",
@@ -409,20 +409,20 @@
       "version": "15.2.0-r9"
     },
     {
-      "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac",
+      "commit": "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7",
       "image": "db",
       "license": "MIT",
       "origin": "musl",
       "package": "musl",
-      "version": "1.2.6-r7"
+      "version": "1.2.6-r9"
     },
     {
-      "commit": "68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac",
+      "commit": "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7",
       "image": "db",
       "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
       "origin": "musl",
       "package": "musl-utils",
-      "version": "1.2.6-r7"
+      "version": "1.2.6-r9"
     },
     {
       "commit": "ab3642382454a22a21319ef99ee271d18233b069",
@@ -577,20 +577,20 @@
       "version": "3.5.10-r0"
     },
     {
-      "commit": "8f79d39391b46d6dbf1800fb68b8212a21d5ee2e",
+      "commit": "440576dfec0247bbf8648a7403ee55780f5d821d",
       "image": "web",
       "license": "MIT",
       "origin": "musl",
       "package": "musl",
-      "version": "1.2.6-r3"
+      "version": "1.2.6-r5"
     },
     {
-      "commit": "8f79d39391b46d6dbf1800fb68b8212a21d5ee2e",
+      "commit": "440576dfec0247bbf8648a7403ee55780f5d821d",
       "image": "web",
       "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
       "origin": "musl",
       "package": "musl-utils",
-      "version": "1.2.6-r3"
+      "version": "1.2.6-r5"
     },
     {
       "commit": null,

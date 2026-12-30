@@ -1,5 +1,5 @@
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS web-tools
-RUN apk add --no-cache --upgrade 'busybox=1.37.0-r35' 'busybox-binsh=1.37.0-r35' 'ssl_client=1.37.0-r35' \
+RUN apk add --no-cache --upgrade 'busybox=1.37.0-r35' 'busybox-binsh=1.37.0-r35' 'ssl_client=1.37.0-r35' 'musl=1.2.6-r5' 'musl-utils=1.2.6-r5' \
         'zlib=1.4-r0' 'curl=8.23.0-r0' 'ca-certificates=20261020-r0' 'nodejs=24.24.0-r0'
 WORKDIR /work
 COPY package.json package-lock.json install-locked.sh ./
@@ -16,7 +16,7 @@ LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.imag
 ARG BUSYBOX_VERSION=1.37.0-r35
 ARG ZLIB_VERSION=1.4-r0
 # Only signed maintenance updates from Alpine 3.24 main; no community additions.
-RUN apk add --no-cache --upgrade "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}"
+RUN apk add --no-cache --upgrade "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "musl=1.2.6-r5" "musl-utils=1.2.6-r5" "zlib=${ZLIB_VERSION}"
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=web-tools /work/dist /usr/share/nginx/html
 USER nginx

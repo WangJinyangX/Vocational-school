@@ -1,5 +1,5 @@
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS java-tools
-RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' \
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' 'musl=1.2.6-r9' 'musl-utils=1.2.6-r9' \
     'openjdk21-jdk=21.0.13.1_p2-r0' 'curl=8.24.0-r0' 'ca-certificates=20261020-r0' 'zlib=1.4-r0'
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=vocschool-independent-m2,target=/root/.m2/repository,s
     && test -n "$(find /opt/vocschool-maven-resolved -type f -name '*.pom' -print)"
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS media-tools
-RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' 'musl=1.2.6-r9' 'musl-utils=1.2.6-r9'
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/community' > /etc/apk/repositories \
     && apk add --no-cache 'build-base=0.5-r4' 'linux-headers=7.2.1-r0' 'nasm=3.01-r0' 'pkgconf=3.0.11-r0' 'xz=5.8.5-r0' \
         'curl=8.24.0-r0' 'ca-certificates=20261020-r0' 'zlib-dev=1.4-r0' 'x264-dev=0.164.3108-r1' \
@@ -91,7 +91,7 @@ ARG BUSYBOX_VERSION=1.38.0-r13
 ARG ZLIB_VERSION=1.4-r0
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/community' > /etc/apk/repositories \
     && apk add --no-cache --upgrade "openjdk21-jre-headless=${JAVA_VERSION}" "x264-libs=${X264_VERSION}" "curl=${CURL_VERSION}" \
-        "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "zlib=${ZLIB_VERSION}" \
+        "busybox=${BUSYBOX_VERSION}" "busybox-binsh=${BUSYBOX_VERSION}" "ssl_client=${BUSYBOX_VERSION}" "musl=1.2.6-r9" "musl-utils=1.2.6-r9" "zlib=${ZLIB_VERSION}" \
     && addgroup -S -g 10001 voc && adduser -S -D -H -u 10001 -G voc -s /sbin/nologin voc \
     && mkdir -p /app /var/lib/vocschool/media && chown -R 10001:10001 /app /var/lib/vocschool
 COPY --from=java-tools --chown=10001:10001 /work/target/vocschool.jar /app/vocschool.jar
