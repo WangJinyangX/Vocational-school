@@ -91,6 +91,7 @@ STAGES = {
     "input-review",
     "input-gate",
     "toolchains",
+    "static-scan-gate",
     "browser-setup",
     "fresh-stack",
     "browser",
