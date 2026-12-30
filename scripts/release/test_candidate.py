@@ -234,8 +234,18 @@ class Contracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder,patch.dict(tm.VENDORS,pins,clear=True),patch.dict(tm.TREE_COMMITMENTS,trees,clear=True),patch.object(c,"runtime_absence",return_value=material["absentIn"]["api"]),patch.object(c,"run",fake_run),patch.object(c.scanner_module_audit,"collect_coordinates",fake_osv):
             work=pathlib.Path(folder)
             for name,b in raw.items():(work/("scanner-provenance-"+name)).write_bytes(b)
-            actual,vendor=c.capture_go_tool_materials(graph,work)
-            self.assertEqual(actual,material);self.assertEqual(vendor["knownFindings"],vendor["unresolvedFindings"]);self.assertEqual(vendor["knownFindings"],1)
+            # The older toy one-alert source graph is deliberately NOT the
+            # reviewed nineteen-record Go tool identity. Material and original
+            # advisory evidence must still be preserved, and the final gate must
+            # reject it rather than manufacture a new accepted risk.
+            for n in c.tool_scope.FORMAL:
+                (work/(n+"-scan.json")).write_text("{}")
+                (work/(n+"-scan-receipt.json")).write_text("{}")
+            (work/"scanner-identity.json").write_text("{}")
+            with self.assertRaises((ValueError,KeyError)):
+                c.capture_go_tool_materials(graph,work)
+            vendor=tm.vendor_advisory(rows,(work/"scanner-tool-vendor-advisories.json").read_bytes())
+            self.assertEqual(vendor["knownFindings"],vendor["unresolvedFindings"]);self.assertEqual(vendor["knownFindings"],1)
             self.assertEqual((work/"scanner-tool-materials.json").read_bytes(),tm.encode(material))
             self.assertFalse(any(cmd=="cat" and tm.FIXTURE in args for cmd,args in calls))
 

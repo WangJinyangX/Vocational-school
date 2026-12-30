@@ -50,6 +50,8 @@ OFFICIAL_BINARY_PATHS = {'/opt/go/bin/go': '309fc42328fbde1e2e57f9f464c0114f7c2a
 OFFICIAL_BINARIES = {name: OFFICIAL_BINARY_PATHS[path] for name,path in TOOLS.items()}
 ABSENCE_METHOD = "immutable-stopped-container-export-metadata"
 ABSENT = {"api", "db", "web", ident.RUNTIME}
+FORMAL = ABSENT - {ident.RUNTIME}
+FORMAL_TOOL_PATHS = ("opt/go", "opt/scanner", "usr/local/go", "usr/local/bin/trivy", "usr/bin/go", "usr/bin/trivy")
 HEX = re.compile(r"[a-f0-9]{64}\Z")
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}\Z")
 IMPORT = re.compile(r"[A-Za-z0-9._~+/-]{1,500}\Z")
@@ -92,7 +94,7 @@ def validate_tree_identity(trees,binaries):
     need(binaries==OFFICIAL_BINARIES,"actual Go tool executables differ from verified official archive")
 
 
-def rootfs_absence(archive):
+def rootfs_absence(archive, *, formal=False):
     """Examine tar headers only, never extract or return file payloads."""
     headers={}
     for member in archive:
@@ -106,7 +108,8 @@ def rootfs_absence(archive):
         need(name not in headers,"duplicate rootfs header")
         headers[name]={"path":name,"kind":member.type.hex(),"dir":member.isdir(),"mode":member.mode&0o7777,"bytes":member.size}
     need(any(k!="." for k in headers),"empty exported rootfs")
-    for target in (FIXTURE.lstrip("/"),TEST.lstrip("/")):
+    targets=(FIXTURE.lstrip("/"),TEST.lstrip("/"))+(FORMAL_TOOL_PATHS if formal else ())
+    for target in targets:
         need(target not in headers,"public test source exists in runtime image")
         components=target.split("/")
         missing=False
@@ -118,13 +121,18 @@ def rootfs_absence(archive):
                 missing=True
             else:need(not missing and entry["dir"],"runtime target ancestry is not an actual directory")
         need(not any(k.startswith(target+"/") for k in headers),"runtime target has descendant headers")
-    return {"method":ABSENCE_METHOD,"rootfsEntries":len(headers),"rootfsMetadataSHA256":digest(encode([headers[k] for k in sorted(headers)]))}
+    proof={"method":ABSENCE_METHOD,"rootfsEntries":len(headers),"rootfsMetadataSHA256":digest(encode([headers[k] for k in sorted(headers)]))}
+    if formal:proof["formalToolPathsAbsent"]=True
+    return proof
 
 
 def validate_absence(absent,graph=None):
     need(set(absent)==ABSENT,"actual runtime absence scope differs")
     for name,entry in absent.items():
-        need(set(entry)=={"imageID","absent","method","rootfsEntries","rootfsMetadataSHA256"} and entry["absent"] is True and entry["method"]==ABSENCE_METHOD and type(entry["rootfsEntries"]) is int and entry["rootfsEntries"]>0 and HEX.fullmatch(entry["rootfsMetadataSHA256"]) and DIGEST.fullmatch(entry["imageID"]),"actual runtime nonexistence not proven")
+        keys={"imageID","absent","method","rootfsEntries","rootfsMetadataSHA256"}
+        # Older failure originals may be inspected, but only the new reviewed
+        # scope accepts a current formalToolPathsAbsent proof for every formal image.
+        need((set(entry)==keys or (name in FORMAL and set(entry)==keys|{"formalToolPathsAbsent"} and entry["formalToolPathsAbsent"] is True)) and entry["absent"] is True and entry["method"]==ABSENCE_METHOD and type(entry["rootfsEntries"]) is int and entry["rootfsEntries"]>0 and HEX.fullmatch(entry["rootfsMetadataSHA256"]) and DIGEST.fullmatch(entry["imageID"]),"actual runtime nonexistence not proven")
         if graph is not None:need(entry["imageID"]==graph["targets"][name]["imageID"],"runtime absence image differs")
 
 
@@ -233,7 +241,10 @@ def clean_summary(name,value):
     extra=("publicTestFixtureDisposition","goToolVendorAdvisories","goToolMaterialSHA256")
     if name!=ident.BUILD:return value.get("secrets")==0 and not any(k in value for k in extra)
     v=value.get("goToolVendorAdvisories",{});h=value.get("goToolMaterialSHA256","");secret=value.get("secrets");proof=value.get("publicTestFixtureDisposition")
-    if not (isinstance(h,str) and HEX.fullmatch(h) and v.get("coordinates")==14 and v.get("knownFindings")==0 and v.get("unresolvedFindings")==0 and v.get("rawFindingCoordinates")==[] and HEX.fullmatch(v.get("rawSHA256",""))):return False
+    # No count-only or blanket zero shortcut for this known Go distribution.
+    from scanner_tool_vendor_scope import validate_summary
+    try:validate_summary(v,h,value.get("imageID",""))
+    except (KeyError,TypeError,ValueError,AttributeError):return False
     if secret==0:return proof is None
     image=value.get("imageID","")
     return secret==1 and bool(DIGEST.fullmatch(image)) and proof==fixture_summary(image,h)

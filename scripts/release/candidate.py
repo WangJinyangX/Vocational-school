@@ -10,6 +10,7 @@ import input_dispositions
 import scanner_identity
 import scanner_module_audit
 import scanner_tool_materials as tool_materials
+import scanner_tool_vendor_scope as tool_scope
 import oci_export
 import maven_stage_identity
 
@@ -742,7 +743,7 @@ def runtime_absence(image_id,name="synthetic"):
             try:
                 with tool_check(prefix+"headers"):
                     archive=tarfile.open(fileobj=process.stdout,mode="r|")
-                    try:proof=tool_materials.rootfs_absence(archive)
+                    try:proof=tool_materials.rootfs_absence(archive,formal=name in tool_materials.FORMAL)
                     except BaseException:
                         archive.close()
                         raise
@@ -883,8 +884,11 @@ def capture_go_tool_materials(graph,work):
         rows=tool_materials.validate_materials(material,graph,raw);path=work/"scanner-tool-materials.json"
         with path.open("xb") as f:f.write(tool_materials.encode(material))
     with tool_check("candidate-vendor-advisories"):
-        ap=work/"scanner-tool-vendor-advisories.json";scanner_module_audit.collect_coordinates(rows,"Go",ap);vendor=tool_materials.vendor_advisory(rows,ap.read_bytes())
+        ap=work/"scanner-tool-vendor-advisories.json";scanner_module_audit.collect_coordinates(rows,"Go",ap)
+        formal={n:((work/(n+"-scan.json")).read_bytes(),(work/(n+"-scan-receipt.json")).read_bytes()) for n in tool_scope.FORMAL}
+        vendor=tool_scope.review(material,graph,raw,json.loads((work/"scanner-identity.json").read_bytes()),ap.read_bytes(),formal)
     print("CANDIDATE_GO_TOOL_VENDOR",vendor["coordinates"],vendor["knownFindings"],vendor["unresolvedFindings"],flush=True)
+    print("CANDIDATE_GO_TOOL_SCOPE",vendor["resolvedOrNotApplicableFindings"],vendor["unremediatedFindings"],vendor["acceptedRiskFindings"],flush=True)
     return material,vendor
 
 

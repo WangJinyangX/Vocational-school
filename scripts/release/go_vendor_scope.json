@@ -1,0 +1,1315 @@
+{
+  "archiveSHA256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
+  "entries": [
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http",
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.25.13"
+                },
+                {
+                  "introduced": "1.26.0-0"
+                },
+                {
+                  "fixed": "1.26.6"
+                },
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.0-rc.3"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/idna"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.57.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-go-unicode17-actual-selection",
+      "id": "GO-2026-5026",
+      "idna17SHA256": "c1a0162f154cb63bab4de125817927c1d1d8a19326ad7c6adbb69d9d249b9cf3",
+      "modified": "2026-12-21T09:27:57.451873Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "a9fa762f87551937f1cd2651925b10d9a1ff8b246d2de2e8298217efed96a3d4",
+      "officialFixedGoVersion": "1.27.0-rc.3",
+      "officialGoCommit": "807332339cb25bb64a177951f0f3b072e2db2021",
+      "officialXNetCommit": "8c4c965e028475082408749b50ed7a686df0d265",
+      "unicodeTableSHA256": "ac0e5d5d1b58ed4b02d7cb4a0085bdefbdb4f7aae6fadddbc9477f8463da8bd8",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/crypto/openpgp",
+            "golang.org/x/crypto/openpgp/packet",
+            "golang.org/x/crypto/openpgp/armor",
+            "golang.org/x/crypto/openpgp/clearsign",
+            "golang.org/x/crypto/openpgp/errors",
+            "golang.org/x/crypto/openpgp/elgamal",
+            "golang.org/x/crypto/openpgp/s2k"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/crypto"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.58.1-0.20261009181718-2f1f834330b2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/crypto/openpgp",
+            "golang.org/x/crypto/openpgp/packet",
+            "golang.org/x/crypto/openpgp/armor",
+            "golang.org/x/crypto/openpgp/clearsign",
+            "golang.org/x/crypto/openpgp/errors",
+            "golang.org/x/crypto/openpgp/elgamal",
+            "golang.org/x/crypto/openpgp/s2k"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/crypto/openpgp"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-5932",
+      "missingPackage": "golang.org/x/crypto/openpgp",
+      "modified": "2026-11-02T22:15:06.677088Z",
+      "module": "golang.org/x/crypto",
+      "officialDetailSHA256": "bd14adfebb433aa5d6f0dfd183f5bd4c42b150813986a38f62893df230088db0",
+      "version": "v0.52.1-0.20260526024921-9beb694f9766"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.26.0-0"
+                },
+                {
+                  "fixed": "1.26.6"
+                },
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.0-rc.3"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/dns/dnsmessage"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.56.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-go-backport",
+      "id": "GO-2026-5942",
+      "modified": "2026-08-17T12:25:32.471119Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "dbef3b4628295f79892bfd2c67c5a9c538f8ce79b73b05d19abfaf75ba957237",
+      "officialFixedGoVersion": "1.27.0-rc.3",
+      "officialGoCommit": "c498b9fa2223244c57dfb0656bf89f7513c8f26a",
+      "sourceGitBlob": "cbe94a38f567c5e318bf73422082f1c0fdb27c5b",
+      "sourceMember": "src/vendor/golang.org/x/net/dns/dnsmessage/message.go",
+      "sourceSHA256": "a3c6296242f4a3b0ea376ce05cab3d800f5977355196b609a4293c816a670ae4",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/text/unicode/norm"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/text"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.39.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "accepted-risk-not-fixed",
+      "decisionDate": "2026-12-30",
+      "externalModuleFixedVersion": "v0.39.0",
+      "id": "GO-2026-5970",
+      "modified": "2026-12-19T13:12:48.073289Z",
+      "module": "golang.org/x/text",
+      "officialDetailSHA256": "95752dc5099d331ff845b70318e9de7f3397641ef89ec1e7aa17a7a15e35d7a7",
+      "officialGoFixStatus": "no released supported Go toolchain vendor fix",
+      "officialGoIssue": 80142,
+      "scope": "Vocational-school internal build and release-verification scanner only; never formal business runtime images",
+      "version": "v0.37.0"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "cmd/go"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "toolchain"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.25.13"
+                },
+                {
+                  "introduced": "1.26.0-0"
+                },
+                {
+                  "fixed": "1.26.6"
+                },
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.0-rc.3"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/mod/sumdb/tlog"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/mod"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.40.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-go-backport",
+      "id": "GO-2026-6179",
+      "modified": "2026-08-19T12:25:40.780492Z",
+      "module": "golang.org/x/mod",
+      "officialDetailSHA256": "c55f8f6ca4158561f74c59cfbd092cda5f64488fa19ed53b052e485cfc90d0e9",
+      "officialFixedGoVersion": "1.27.0-rc.3",
+      "officialGoCommit": "b0365c1777662ae45534c0e728a12a8b19874759",
+      "sourceGitBlob": "7aa242e8ae412644486837907e0b5c82e59afba3",
+      "sourceMember": "src/cmd/vendor/golang.org/x/mod/sumdb/tlog/tile.go",
+      "sourceSHA256": "2eb6a68b3e9f39a2926b201c0813cf2c67a1465aabc4bd88fcb310437e16bc6a",
+      "version": "v0.36.1-0.20261204171627-32bf2f0c693c"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "cmd/go"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "toolchain"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.25.13"
+                },
+                {
+                  "introduced": "1.26.0-0"
+                },
+                {
+                  "fixed": "1.26.6"
+                },
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.0-rc.3"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/mod/sumdb"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/mod"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.40.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-go-backport",
+      "id": "GO-2026-6180",
+      "modified": "2026-08-19T12:25:49.995487Z",
+      "module": "golang.org/x/mod",
+      "officialDetailSHA256": "f75344366e873cf8807460aa99d2e03504ce805ddbd37bbd11e8c46575beda89",
+      "officialFixedGoVersion": "1.27.0-rc.3",
+      "officialGoCommit": "a3876703796b5d3db7a7c6f2193e8663399f2339",
+      "sourceGitBlob": "823f412023fb7ff28fed2723881cc071eaa763b6",
+      "sourceMember": "src/cmd/vendor/golang.org/x/mod/sumdb/client.go",
+      "sourceSHA256": "ef2e76d302bfaee7ab1dd8240600090e5fb691b0d9914e5a748c375019e07163",
+      "version": "v0.36.1-0.20261204171627-32bf2f0c693c"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/crypto/ssh"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/crypto"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.55.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6303",
+      "missingPackage": "golang.org/x/crypto/ssh",
+      "modified": "2026-12-19T01:12:49.349425Z",
+      "module": "golang.org/x/crypto",
+      "officialDetailSHA256": "117742320ff35e5b86c44f354d319199e7698108206fe1a59462d38502818c7b",
+      "version": "v0.52.1-0.20260526024921-9beb694f9766"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/crypto/ssh"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/crypto"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.56.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6354",
+      "missingPackage": "golang.org/x/crypto/ssh",
+      "modified": "2026-09-03T10:10:55.147673Z",
+      "module": "golang.org/x/crypto",
+      "officialDetailSHA256": "35246443decf4cb4265606e92422ccfcab5304a88b7db179547e6fdc601953af",
+      "version": "v0.52.1-0.20260526024921-9beb694f9766"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/crypto/ssh"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/crypto"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.56.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6355",
+      "missingPackage": "golang.org/x/crypto/ssh",
+      "modified": "2026-11-23T21:12:30.007987Z",
+      "module": "golang.org/x/crypto",
+      "officialDetailSHA256": "a7da8f4a91e5a851bd35c5b93d45641235e8c61bfadce77662e2d89bd9164c14",
+      "version": "v0.52.1-0.20260526024921-9beb694f9766"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.9"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.60.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-6603",
+      "modified": "2026-12-21T09:27:57.559131Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "1979da88e5feeeec2d8b0b6aa6cfe52a31e8784f2f7f63a298ba5ea27e1f7cd4",
+      "officialFixedGoVersion": "1.27.2",
+      "officialGoCommit": "cbb0fb8b51cba866018b8a0fb4b5458f16c5c80b",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.9"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.60.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-6610",
+      "modified": "2026-12-09T03:42:34.931314Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "3592ff0f87756ffb4ddab475f2496165095f63bc60e1755af6d8a19ff537ac2d",
+      "officialFixedGoVersion": "1.27.2",
+      "officialGoCommit": "072779d81582543bf2872c259e0c6cceea728de4",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.9"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.60.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-6611",
+      "modified": "2026-12-21T15:27:37.052416Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "1b3421ffd253b68fa856d4cb35b4f203cbe0455d158eed489bbb1a74ae2782a7",
+      "officialFixedGoVersion": "1.27.2",
+      "officialGoCommit": "1d58cdaa1069e259b60c324ec77472f09f23d92e",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.9"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.60.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-6612",
+      "modified": "2026-11-23T21:12:28.295006Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "95a913aaa27b16748bee4e19da0feb3ef12a921bf4d9bf16f3bdc4f925e68fff",
+      "officialFixedGoVersion": "1.27.2",
+      "officialGoCommit": "31dc9e2449e394439498142451627af52626d7c4",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.9"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.2"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.60.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-6617",
+      "modified": "2026-11-23T21:12:28.960393Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "3bcdae584885df689cdb771753d60ae43f2e222ad3bd942d3d68bed93222a766",
+      "officialFixedGoVersion": "1.27.2",
+      "officialGoCommit": "12acaf3086437e140e2dd3b7d2c30fdd633c5fe0",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/text/secure/precis"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/text"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.41.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6629",
+      "missingPackage": "golang.org/x/text/secure/precis",
+      "modified": "2026-12-21T18:40:51.491559Z",
+      "module": "golang.org/x/text",
+      "officialDetailSHA256": "f68972733742d6242cad96bce69377fb3b638262cbdeb1e6f9a0214eff8c2ccf",
+      "version": "v0.37.0"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/html"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.62.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6860",
+      "missingPackage": "golang.org/x/net/html",
+      "modified": "2026-12-21T18:41:01.000836Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "e614e9c86a00e7092936fbc9e181b84ae3f9f099c7fa401cd94798b7d27d2bb4",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/html"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.62.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "not-materialized-old-vendor-package",
+      "id": "GO-2026-6866",
+      "missingPackage": "golang.org/x/net/html",
+      "modified": "2026-10-27T21:45:08.978077Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "b1f3bb87aef858b61fb345700d0f637291712835bcc45431d6a30a84bbfa51c5",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http",
+            "net/http/internal/httpcommon"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.12"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http",
+            "net/http/internal/http2",
+            "net/http/internal/httpcommon"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.5"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/idna"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.64.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-go-backport",
+      "id": "GO-2026-7051",
+      "modified": "2026-12-21T06:40:54.146002Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "13a59815dfa3b18aa9772b21b5f618c43fe7891295d5136f5cade462973e6110",
+      "officialFixedGoVersion": "1.27.5",
+      "officialGoCommit": "024d24088d9fe9b57563027b11315d9d7eaf57bf",
+      "sourceGitBlob": "22767125bf3e888227f31c236d9a0d7f6bd0309f",
+      "sourceMember": "src/vendor/golang.org/x/net/idna/idna.go",
+      "sourceSHA256": "c5aeb4b73731634a6f88502afd61d6fc30c391ab3cdfc170596375f039f6b06c",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    },
+    {
+      "affected": [
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http",
+            "net/http/httputil"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "1.26.12"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "net/http/httputil",
+            "net/http/internal/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "stdlib"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "1.27.0-0"
+                },
+                {
+                  "fixed": "1.27.5"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        },
+        {
+          "explicitVersions": [],
+          "importPaths": [
+            "golang.org/x/net/http2"
+          ],
+          "package": {
+            "ecosystem": "Go",
+            "name": "golang.org/x/net"
+          },
+          "ranges": [
+            {
+              "events": [
+                {
+                  "introduced": "0"
+                },
+                {
+                  "fixed": "0.64.0"
+                }
+              ],
+              "type": "SEMVER"
+            }
+          ]
+        }
+      ],
+      "decision": "official-stdlib-backport-no-old-http2-root",
+      "id": "GO-2026-7052",
+      "modified": "2026-12-21T06:40:43.651981Z",
+      "module": "golang.org/x/net",
+      "officialDetailSHA256": "d905ab99fe76ac5a7bce6c2915c14e4b4f7cd0b20ea745097f899f345e2de347",
+      "officialFixedGoVersion": "1.27.5",
+      "officialGoCommit": "70aa2e61abad649d558c948c63147ba04f2b26c5",
+      "stdlibMigrationCommit": "080aa8e9647e5211650f34f3a93fb493afbe396d",
+      "version": "v0.55.1-0.20261201025511-4a8894ccf416"
+    }
+  ],
+  "externalVersions": {
+    "golang.org/x/crypto": "v0.60.0",
+    "golang.org/x/mod": "v0.43.0",
+    "golang.org/x/net": "v0.64.0",
+    "golang.org/x/text": "v0.44.0"
+  },
+  "formalRootfs": {
+    "api": {
+      "rootfsEntries": 1572,
+      "rootfsMetadataSHA256": "e4701700356ec81a476aede33da2a23e052967177902f600e1ff6678c383032f"
+    },
+    "db": {
+      "rootfsEntries": 2683,
+      "rootfsMetadataSHA256": "af4bc366276f7f4728374d231c1cf960ea9f54ef968c9e2d2e28e1464cd117eb"
+    },
+    "web": {
+      "rootfsEntries": 1198,
+      "rootfsMetadataSHA256": "54d93ed06cd3d5a77960f7bf62f3ba037ea3e03766bfe80a01e6022b659647d4"
+    }
+  },
+  "graph": {
+    "api": {
+      "dependsOn": [
+        "java-tools",
+        "media-tools"
+      ],
+      "recipeSHA256": "325bad973de06d3e65f4bade10bbf0b77f308145d9e4852119dd331350fb3c2b"
+    },
+    "db": {
+      "dependsOn": [
+        "postgres-tools"
+      ],
+      "recipeSHA256": "104827c45a1caa1ce8b41b6c7cbb3100a96f1dca7bb44b37d3568c1b582328dc"
+    },
+    "java-tools": {
+      "dependsOn": [],
+      "recipeSHA256": "325bad973de06d3e65f4bade10bbf0b77f308145d9e4852119dd331350fb3c2b"
+    },
+    "media-tools": {
+      "dependsOn": [],
+      "recipeSHA256": "325bad973de06d3e65f4bade10bbf0b77f308145d9e4852119dd331350fb3c2b"
+    },
+    "postgres-tools": {
+      "dependsOn": [],
+      "recipeSHA256": "104827c45a1caa1ce8b41b6c7cbb3100a96f1dca7bb44b37d3568c1b582328dc"
+    },
+    "scanner-runtime": {
+      "dependsOn": [
+        "scanner-tools"
+      ],
+      "recipeSHA256": "b352cbed469d82813b86506c6985dd5cf415f0b6366871a01981e124b558442a"
+    },
+    "scanner-tools": {
+      "dependsOn": [],
+      "recipeSHA256": "b352cbed469d82813b86506c6985dd5cf415f0b6366871a01981e124b558442a"
+    },
+    "web": {
+      "dependsOn": [
+        "web-tools"
+      ],
+      "recipeSHA256": "565cc8d41dbcd809e9a12fdcdcab93abd60e386821dfacc814902e95a35557f3"
+    },
+    "web-tools": {
+      "dependsOn": [],
+      "recipeSHA256": "565cc8d41dbcd809e9a12fdcdcab93abd60e386821dfacc814902e95a35557f3"
+    }
+  },
+  "officialExternalHttp2Files": [
+    "hpack/encode.go",
+    "hpack/hpack.go",
+    "hpack/huffman.go",
+    "hpack/static_table.go",
+    "hpack/tables.go"
+  ],
+  "officialGoTag": "f5502b774a978526436e7e00b1ddcdd37467d183",
+  "officialVendorPackageFileCounts": {
+    "golang.org/x/crypto/openpgp": [
+      0,
+      0
+    ],
+    "golang.org/x/crypto/ssh": [
+      0,
+      0
+    ],
+    "golang.org/x/mod/sumdb": [
+      0,
+      11
+    ],
+    "golang.org/x/mod/sumdb/tlog": [
+      0,
+      3
+    ],
+    "golang.org/x/net/dns/dnsmessage": [
+      2,
+      0
+    ],
+    "golang.org/x/net/html": [
+      0,
+      0
+    ],
+    "golang.org/x/net/http2": [
+      5,
+      0
+    ],
+    "golang.org/x/net/idna": [
+      6,
+      0
+    ],
+    "golang.org/x/text/secure/precis": [
+      0,
+      0
+    ],
+    "golang.org/x/text/unicode/norm": [
+      10,
+      10
+    ]
+  },
+  "provenanceSHA256": {
+    "build-info.txt": "4c28716e2cf086eae019b845d26782d59e95db1824081641b9fa0601d75368c3",
+    "compiled-packages.txt": "ea2f509a466d6703757cc002778407b41ec8ef33d0ed1b28afafdacb8610319d",
+    "go.mod": "6fc063fdb85a54ca6e780455e38cc6a8df094f4683ea2d1eb8d76cc133f11232",
+    "go.sum": "2cae04c53e4f6efb6e59a30fc1e54a9660ce1c2c9a7dd88edc60096bcfc718d4",
+    "test-packages.json": "e1bcf07869bbae8b000f7c03cb7235be4ec85d4a2cdac15aab7ad05a8b3a2def"
+  },
+  "scannerBinaryInventory": {
+    "packageCoordinatesSHA256": "3c0a041397fef25e53af380b755804600966d87fd528e192de76b0a16ce4b23b",
+    "packages": 380
+  },
+  "scannerBinarySHA256": "46af8d7b0ecfcd274103e29e90a935e862bf9707159f8faee8219e4763021e52",
+  "schema": 1,
+  "scope": "Exact Vocational-school internal Go1.27.5 tool and scanner material only; no broad module waiver. Raw advisory results remain separate.",
+  "toolGraphSHA256": "eabcd39ee3ef156de0c34cf81799d1546d8c3a0c889d756a09d58ec39f617222",
+  "toolRolesSHA256": "85c515a84c653f9e72b36582a52367d8037b20e3030b0d227fece94d2d772e36",
+  "vendorCoordinateSHA256": "156c203ba534b6f43ed39ed030621396aeb6d76d2d687ee5dc9ac3894c27f5b6"
+}
