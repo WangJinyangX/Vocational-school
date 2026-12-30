@@ -249,6 +249,15 @@ class Contracts(unittest.TestCase):
         self.assertEqual(out.getvalue().splitlines(),["CANDIDATE_TOOL_CHECK core-fixture begin","CANDIDATE_TOOL_CHECK core-fixture blocked validation"])
         self.assertNotIn("SYNTHETIC PRIVATE TEXT",out.getvalue())
 
+    def test_source_review_physical_error_never_prints_arbitrary_exception(self):
+        import check_scanner_build as review
+        with patch.object(review.c,"scanner_tool_shell_contract",side_effect=ValueError("SYNTHETIC PRIVATE MESSAGE")),patch.object(review.c,"capture_go_tool_core") as next_step:
+            with self.assertRaises(SystemExit) as caught:review.physical_review({},None)
+            self.assertEqual(str(caught.exception),"SCANNER_PHYSICAL_REVIEW_BLOCKED")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            next_step.assert_not_called()
+
     def test_real_shell_contract_requires_setup_positive_bytes_and_actual_link_rejection(self):
         tm=c.tool_materials;image="sha256:"+"a"*64
         graph={"targets":{c.scanner_identity.BUILD:{"imageID":image}}}
