@@ -2,6 +2,8 @@
 import base64
 import hashlib
 import json
+import io
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -10,12 +12,16 @@ import scanner_identity as ident
 import scanner_module_audit as audit
 
 
+def absence_fixture(image):
+    return {"imageID":image,"absent":True,"method":tm.ABSENCE_METHOD,"rootfsEntries":2,"rootfsMetadataSHA256":"b"*64}
+
+
 def material_fixture(graph,raw):
     names=["golang.org/x/f"+str(i) for i in range(14)]
     lists={"stdlib":names[:4],"cmd":names[:2]+names[4:]}
     payloads={k:("\n".join("# "+name+" v1.0.0" for name in v)+"\n").encode() for k,v in lists.items()}
     pins={k:(tm.VENDORS[k][0],len(raw),tm.digest(raw)) for k,raw in payloads.items()}
-    m={"source":graph["sourceCommit"],"definitionSHA256":graph["definitionSHA256"],"metadataSHA256":graph["metadataSHA256"],"builderImageID":graph["targets"][ident.BUILD]["imageID"],"officialDistributionSHA256":tm.GO_SHA,"officialGoTag":tm.GO_TAG,"goVersion":"go version go1.27.5 linux/amd64","fixture":{"path":tm.FIXTURE,"bytes":227,"sha256":tm.FIXTURE_SHA},"testSource":{"path":tm.TEST,"bytes":7405,"sha256":tm.TEST_SHA},"absentIn":{k:{"imageID":graph["targets"][k]["imageID"],"absent":True} for k in tm.ABSENT},"vendorManifests":{k:base64.b64encode(v).decode() for k,v in payloads.items()},"toolGraphs":{k:sorted(["internal/fixture"+str(i) for i in range(18)]+["cmd/vendor/"+names[0]+"/sub"]) for k in tm.TOOLS},"toolBinarySHA256":{k:"a"*64 for k in tm.TOOLS}}
+    m={"source":graph["sourceCommit"],"definitionSHA256":graph["definitionSHA256"],"metadataSHA256":graph["metadataSHA256"],"builderImageID":graph["targets"][ident.BUILD]["imageID"],"officialDistributionSHA256":tm.GO_SHA,"officialGoTag":tm.GO_TAG,"goVersion":"go version go1.27.5 linux/amd64","fixture":{"path":tm.FIXTURE,"bytes":227,"sha256":tm.FIXTURE_SHA},"testSource":{"path":tm.TEST,"bytes":7405,"sha256":tm.TEST_SHA},"absentIn":{k:absence_fixture(graph["targets"][k]["imageID"]) for k in tm.ABSENT},"vendorManifests":{k:base64.b64encode(v).decode() for k,v in payloads.items()},"toolGraphs":{k:sorted(["internal/fixture"+str(i) for i in range(18)]+["cmd/vendor/"+names[0]+"/sub"]) for k in tm.TOOLS},"toolBinarySHA256":dict(tm.OFFICIAL_BINARIES),"toolTreeCommitments":tm.TREE_COMMITMENTS.copy()}
     with patch.dict(tm.VENDORS,pins,clear=True):m["roles"]=tm.roles(m["vendorManifests"],m["toolGraphs"],raw);rows=tm.validate_materials(m,graph,raw)
     return m,pins,rows
 
@@ -52,6 +58,55 @@ class Materials(unittest.TestCase):
         self.assertEqual(len(self.rows),14)
         self.assertEqual(tm.vendor_advisory(self.rows,vendor_response(self.rows))["unresolvedFindings"],0)
         v=tm.vendor_advisory(self.rows,vendor_response(self.rows,True));self.assertEqual((v["knownFindings"],v["unresolvedFindings"]),(1,1));self.assertEqual(len(v["rawFindingCoordinates"]),1)
+    def test_actual_complete_tree_not_just_manifest_or_binary_digest_shape(self):
+        def packet(rows):return ("\0".join(v for row in rows for v in row)+"\0").encode()
+        original=[(".","dir","755","0",""),("modules.txt","file","644","10","a"*64),("impl.go","file","644","20","b"*64)]
+        expected,files=tm.canonical_tree(packet(original))
+        self.assertEqual(files["modules.txt"],"a"*64)
+        for changed in (
+            original+[("extra.go","file","644","1","c"*64)],
+            original[:-1],
+            original[:-1]+[("impl.go","file","644","20","f"*64)],
+            original[:-1]+[("impl.go","file","755","20","b"*64)],
+        ):
+            actual,_=tm.canonical_tree(packet(changed))
+            self.assertNotEqual(actual,expected)
+            with patch.dict(tm.TREE_COMMITMENTS,{"src/vendor":expected},clear=True),self.assertRaises(ValueError):
+                tm.validate_tree_identity({"src/vendor":actual},tm.OFFICIAL_BINARIES)
+        for invalid in (
+            original+[original[1]],
+            original+[("../outside","file","644","1","a"*64)],
+            original+[("missing/child","file","644","1","a"*64)],
+            original+[("link","symlink","777","0","")],
+        ):
+            with self.assertRaises(ValueError):tm.canonical_tree(packet(invalid))
+        with self.assertRaises(ValueError):tm.validate_tree_identity(tm.TREE_COMMITMENTS,{**tm.OFFICIAL_BINARIES,"cmd/go":"f"*64})
+        wrong=dict(self.m);wrong["absentIn"]={**self.m["absentIn"],"api":{"imageID":self.image,"absent":True}}
+        with self.assertRaises(ValueError):tm.fixture_disposition(self.report,wrong)
+
+    def test_runtime_header_only_proof_rejects_present_alias_duplicate_and_orphans(self):
+        def archive(rows):
+            buf=io.BytesIO()
+            with tarfile.open(fileobj=buf,mode="w") as t:
+                for name,kind in rows:
+                    item=tarfile.TarInfo(name);item.type=kind
+                    if kind==tarfile.SYMTYPE:item.linkname="/synthetic"
+                    t.addfile(item)
+            buf.seek(0)
+            with tarfile.open(fileobj=buf,mode="r|") as t:return tm.rootfs_absence(t)
+        d=tarfile.DIRTYPE;f=tarfile.REGTYPE;l=tarfile.SYMTYPE
+        self.assertEqual(archive([("opt",d),("etc",d),("etc/other",f)])["rootfsEntries"],3)
+        self.assertEqual(archive([("opt",d),("opt/go",d),("opt/go/src",d)])["method"],tm.ABSENCE_METHOD)
+        for rows in (
+            [], [("opt",l)], [("opt",f)], [("opt",d),("./opt",d)],
+            [("opt",d),("opt/go/src",d)], [("opt",d),("opt/go/other",f)],
+            [("opt",d),(tm.FIXTURE.lstrip("/"),f)],
+            [("opt",d),(tm.TEST.lstrip("/"),l)],
+            [("opt",d),(tm.TEST.lstrip("/")+"/child",f)],
+            [("../outside",f)], [("/opt",d)],
+        ):
+            with self.subTest(rows=rows),self.assertRaises(ValueError):archive(rows)
+
     def test_strict_final_gate_and_actual_go_binary_targets(self):
         r={"Results":[{"Target":p.lstrip("/"),"Class":"lang-pkgs","Type":"gobinary","Packages":[{"Name":"stdlib","Version":"v1.27.5"}]} for p in tm.TOOLS.values()]}
         tm.verify_tool_binary_scan(r)

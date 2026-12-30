@@ -1,6 +1,6 @@
 import gzip, hashlib, importlib.util, io, json, os, pathlib, tarfile, tempfile, unittest, subprocess
 
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 P = pathlib.Path(__file__).parent
 sp = importlib.util.spec_from_file_location("candidate", P / "candidate.py")
@@ -205,14 +205,23 @@ class Contracts(unittest.TestCase):
         import base64
         tm=c.tool_materials;raw=test_fixture();image="sha256:"+"a"*64
         graph={"sourceCommit":"a"*40,"definitionSHA256":"a"*64,"metadataSHA256":"b"*64,"targets":{k:{"imageID":image} for k in tm.ABSENT|{c.scanner_identity.BUILD}}}
-        material,pins,rows=material_fixture(graph,raw);calls=[]
-        by_path={tm.FIXTURE:material["fixture"],tm.TEST:material["testSource"],**{v:{"bytes":42,"sha256":"a"*64} for v in tm.TOOLS.values()}}
+        tree_payload={}
+        for name in tm.TREE_COMMITMENTS:
+            prefix="/opt/go/"+name+"/"
+            files={p.removeprefix(prefix):sha for p,sha in tm.OFFICIAL_BINARY_PATHS.items() if p.startswith(prefix)}
+            if not files:files={"modules.txt":"a"*64,"fixture.go":"b"*64}
+            tree_payload[name]=("\0".join(x for row in [(".","dir","755","0","")]+[(p,"file","644","42",sha) for p,sha in files.items()] for x in row)+"\0").encode()
+        trees={k:tm.canonical_tree(v)[0] for k,v in tree_payload.items()}
+        with patch.dict(tm.TREE_COMMITMENTS,trees,clear=True):
+            material,pins,rows=material_fixture(graph,raw)
+        calls=[]
+        by_path={tm.FIXTURE:material["fixture"],tm.TEST:material["testSource"]}
         manifests={v[0]:base64.b64decode(material["vendorManifests"][k]) for k,v in pins.items()}
         def fake_run(args,**kw):
             self.assertIn("--read-only",args);self.assertEqual(args[args.index("--network")+1],"none");self.assertIn("--pull",args)
             program=args[args.index("--entrypoint")+1];tail=args[args.index("--entrypoint")+3:];calls.append((program,tail))
             if program=="/bin/sh":
-                if tail[-1]==tm.TEST and "test ! -e" in tail[1]:return b""
+                if tail[1]==c.GO_TREE_SCRIPT:return tree_payload[tail[-1].removeprefix("/opt/go/")]
                 path=tail[-1];info=by_path[path];return (str(info["bytes"])+"\n"+info["sha256"]+"  "+path+"\n").encode()
             if program=="cat":
                 self.assertIn(tail[0],manifests);return manifests[tail[0]]
@@ -221,13 +230,52 @@ class Contracts(unittest.TestCase):
             raise AssertionError("Unexpected command")
         def fake_osv(actual,ecosystem,path):
             self.assertEqual(actual,rows);self.assertEqual(ecosystem,"Go");path.write_bytes(vendor_response(rows,True))
-        with tempfile.TemporaryDirectory() as folder,patch.dict(tm.VENDORS,pins,clear=True),patch.object(c,"run",fake_run),patch.object(c.scanner_module_audit,"collect_coordinates",fake_osv):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(tm.VENDORS,pins,clear=True),patch.dict(tm.TREE_COMMITMENTS,trees,clear=True),patch.object(c,"runtime_absence",return_value=material["absentIn"]["api"]),patch.object(c,"run",fake_run),patch.object(c.scanner_module_audit,"collect_coordinates",fake_osv):
             work=pathlib.Path(folder)
             for name,b in raw.items():(work/("scanner-provenance-"+name)).write_bytes(b)
             actual,vendor=c.capture_go_tool_materials(graph,work)
             self.assertEqual(actual,material);self.assertEqual(vendor["knownFindings"],vendor["unresolvedFindings"]);self.assertEqual(vendor["knownFindings"],1)
             self.assertEqual((work/"scanner-tool-materials.json").read_bytes(),tm.encode(material))
             self.assertFalse(any(cmd=="cat" and tm.FIXTURE in args for cmd,args in calls))
+
+    def test_runtime_absence_export_never_starts_and_checks_exact_scope(self):
+        image="sha256:"+"a"*64;cid="b"*64
+        def exercise(volumes,identity,rc,archive_state="full"):
+            history=[]
+            def fake_run(args,**kwargs):
+                history.append(args)
+                if args[:3]==["docker","image","inspect"]:return json.dumps(volumes).encode()
+                if args[:2]==["docker","create"]:return cid.encode()
+                if args[:2]==["docker","inspect"]:return identity.encode()
+                if args[:2]==["docker","rm"]:return cid.encode()
+                raise AssertionError("unexpected container command")
+            data=io.BytesIO()
+            with tarfile.open(fileobj=data,mode="w") as t:
+                member=tarfile.TarInfo("opt");member.type=tarfile.DIRTYPE;t.addfile(member)
+            if archive_state=="truncated":data=io.BytesIO(data.getvalue()[:1024])
+            if archive_state=="extra":data=io.BytesIO(data.getvalue()+b"not a zero trailer".ljust(512,b" "))
+            data.seek(0)
+            process=MagicMock();process.__enter__.return_value=process;process.stdout=data;process.wait.return_value=rc
+            with patch.object(c,"run",fake_run),patch.object(c.subprocess,"Popen",return_value=process) as launch:
+                if volumes or identity!=image+"|created|[]" or rc or archive_state!="full":
+                    with self.assertRaises(c.Blocked):c.runtime_absence(image)
+                else:
+                    proof=c.runtime_absence(image);self.assertTrue(proof["absent"]);self.assertEqual(proof["imageID"],image)
+                self.assertFalse(any("start" in x or "run" in x for x in history))
+                if volumes:
+                    self.assertEqual(len(history),1);launch.assert_not_called()
+                else:
+                    self.assertEqual(history[-1],["docker","rm","-v",cid])
+                    if identity!=image+"|created|[]":launch.assert_not_called()
+                    else:self.assertEqual(launch.call_args.args[0],["docker","export",cid])
+        exercise(None,image+"|created|[]",0)
+        exercise({"/opt":{}},image+"|created|[]",0)
+        exercise(None,image+"|created|[{}]",0)
+        exercise(None,"sha256:"+"c"*64+"|created|[]",0)
+        exercise(None,image+"|running|[]",0)
+        exercise(None,image+"|created|[]",1)
+        exercise(None,image+"|created|[]",0,"truncated")
+        exercise(None,image+"|created|[]",0,"extra")
 
     def test_public_go_fixture_raw_one_is_preserved_and_other_secret_fails_closed(self):
         from test_scanner_identity import test_fixture, scanner_report_fixture

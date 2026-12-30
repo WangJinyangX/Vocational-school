@@ -695,6 +695,65 @@ def verify_outputs(expected, lines):
         req(HEX.fullmatch(sha) and line.split(maxsplit=1) == [sha, path])
 
 
+def runtime_absence(image_id):
+    """Export the same immutable image from a fresh, never started, unmounted container."""
+    req(DIGEST.fullmatch(image_id))
+    volumes=json.loads(run(["docker","image","inspect","--format","{{json .Config.Volumes}}",image_id]))
+    req(volumes in (None,{}))
+    cid=run(["docker","create","--network","none","--pull","never","--read-only","--entrypoint","/bin/true",image_id]).decode("ascii").strip()
+    req(HEX.fullmatch(cid))
+    try:
+        # Inspect only identity, mounts and state; never inspect Env or user content.
+        identity=run(["docker","inspect","--format","{{.Image}}|{{.State.Status}}|{{json .Mounts}}",cid]).decode("ascii").strip()
+        actual,status,mounts=identity.split("|")
+        req(actual==image_id and status=="created" and json.loads(mounts)==[])
+        with subprocess.Popen(["docker","export",cid],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as process:
+            try:
+                with tarfile.open(fileobj=process.stdout,mode="r|") as archive:
+                    proof=tool_materials.rootfs_absence(archive)
+                    # Tar iteration ended at its first zero record. Drain the buffered
+                    # archive stream and require the remaining zero trailer, not an
+                    # early EOF or a second archive hiding additional headers.
+                    terminal=0
+                    while block:=archive.fileobj.read(1024*1024):
+                        req(not any(block))
+                        terminal+=len(block)
+                    req(terminal>=512 and terminal%512==0)
+            except BaseException:
+                if process.poll() is None:process.terminate()
+                process.wait()
+                raise
+            req(process.wait()==0)
+        return {"imageID":image_id,"absent":True,**proof}
+    finally:
+        # This exact new stopped container must have no user mounts. Retire any
+        # unexpected anonymous volume created with it, never an existing named resource.
+        req(run(["docker","rm","-v",cid]).decode("ascii").strip()==cid)
+
+
+# Fixed public subtree only; each record has path/type/mode/size/digest.
+# Check ancestor symlinks, non-regular files and multiply linked files before hashing.
+GO_TREE_SCRIPT = r"""
+base=$1
+d=$base
+while [ "$d" != / ]; do test -d "$d" && test ! -L "$d" || exit 1; d=$(dirname "$d"); done
+find "$base" -exec sh -ec '
+base=$1; shift
+for p do
+  test ! -L "$p" || exit 1
+  if [ "$p" = "$base" ]; then rel=.; else rel=${p#"$base"/}; test "$p" != "$rel" || exit 1; fi
+  mode=$(stat -c %a "$p")
+  if [ -d "$p" ]; then typ=dir; sz=0; sha=
+  elif [ -f "$p" ]; then
+    test "$(stat -c %h "$p")" = 1 || exit 1
+    typ=file; sz=$(stat -c %s "$p"); sum=$(sha256sum "$p"); sha=${sum%% *}
+  else exit 1
+  fi
+  printf "%s\0%s\0%s\0%s\0%s\0" "$rel" "$typ" "$mode" "$sz" "$sha"
+done
+' sh "$base" {} +
+"""
+
 def capture_go_tool_materials(graph,work):
     """Exact actual same graph, no key contents, no network, no business service."""
     stage=graph["targets"][scanner_identity.BUILD]["imageID"]
@@ -704,16 +763,21 @@ def capture_go_tool_materials(graph,work):
         return run(opts+["--entrypoint",program,graph["targets"][name]["imageID"],*args])
     def public_hash(path):
         # Fixed public file identity only, never output or extract key material.
-        raw=image(scanner_identity.BUILD,"/bin/sh","-ec",'test -f "$1" && test ! -L "$1" && stat -c %s "$1" && sha256sum "$1"',"sh",path).decode().splitlines()
+        raw=image(scanner_identity.BUILD,"/bin/sh","-ec",'d=$(dirname "$1"); while [ "$d" != / ]; do test -d "$d" && test ! -L "$d" || exit 1; d=$(dirname "$d"); done; test -f "$1" && test ! -L "$1" && test "$(stat -c %h "$1")" = 1 && stat -c %s "$1" && sha256sum "$1"',"sh",path).decode().splitlines()
         req(len(raw)==2 and raw[0].isdigit())
         pieces=raw[1].split(maxsplit=1);req(len(pieces)==2 and HEX.fullmatch(pieces[0]) and pieces[1].strip()==path)
         return {"path":path,"bytes":int(raw[0]),"sha256":pieces[0]}
-    absent={}
-    for name in sorted(tool_materials.ABSENT):
-        image(name,"/bin/sh","-ec",'test ! -e "$1" && test ! -L "$1" && test ! -e "$2" && test ! -L "$2"',"sh",tool_materials.FIXTURE,tool_materials.TEST)
-        absent[name]={"imageID":graph["targets"][name]["imageID"],"absent":True}
+    absent={name:runtime_absence(graph["targets"][name]["imageID"]) for name in sorted(tool_materials.ABSENT)}
     manifests={kind:base64.b64encode(image(scanner_identity.BUILD,"cat",path)).decode("ascii") for kind,(path,_,_) in tool_materials.VENDORS.items()}
-    binaries={n:public_hash(p)["sha256"] for n,p in tool_materials.TOOLS.items()}
+    trees={};by_path={}
+    for root in tool_materials.TREE_COMMITMENTS:
+        output=image(scanner_identity.BUILD,"/bin/sh","-ec",GO_TREE_SCRIPT,"sh","/opt/go/"+root)
+        trees[root],files=tool_materials.canonical_tree(output)
+        if root in {"bin","pkg/tool/linux_amd64"}:
+            by_path.update({"/opt/go/"+root+"/"+path:sha for path,sha in files.items()})
+    req(set(by_path)==set(tool_materials.TOOLS.values()))
+    binaries={name:by_path[path] for name,path in tool_materials.TOOLS.items()}
+    tool_materials.validate_tree_identity(trees,binaries)
     # Official installed Go binaries plus their corresponding exact public source dependency graph.
     # This is source role evidence, not a claim to have reconstructed the upstream binary build trace.
     lines=image(scanner_identity.BUILD,"/opt/go/bin/go","list","-f",'{{.ImportPath}}|{{join .Deps ","}}',*sorted(tool_materials.TOOLS),temp=True).decode().splitlines()
@@ -723,7 +787,7 @@ def capture_go_tool_materials(graph,work):
     raw={n:(work/("scanner-provenance-"+n)).read_bytes() for n in scanner_identity.PROVENANCE}
     material={"source":graph["sourceCommit"],"definitionSHA256":graph["definitionSHA256"],"metadataSHA256":graph["metadataSHA256"],"builderImageID":stage,
               "officialDistributionSHA256":tool_materials.GO_SHA,"officialGoTag":tool_materials.GO_TAG,"goVersion":image(scanner_identity.BUILD,"/opt/go/bin/go","version").decode().strip(),
-              "fixture":public_hash(tool_materials.FIXTURE),"testSource":public_hash(tool_materials.TEST),"absentIn":absent,"vendorManifests":manifests,"toolGraphs":deps,"toolBinarySHA256":binaries,"roles":tool_materials.roles(manifests,deps,raw)}
+              "fixture":public_hash(tool_materials.FIXTURE),"testSource":public_hash(tool_materials.TEST),"absentIn":absent,"vendorManifests":manifests,"toolGraphs":deps,"toolBinarySHA256":binaries,"toolTreeCommitments":trees,"roles":tool_materials.roles(manifests,deps,raw)}
     rows=tool_materials.validate_materials(material,graph,raw);path=work/"scanner-tool-materials.json"
     with path.open("xb") as f:f.write(tool_materials.encode(material))
     ap=work/"scanner-tool-vendor-advisories.json";scanner_module_audit.collect_coordinates(rows,"Go",ap);vendor=tool_materials.vendor_advisory(rows,ap.read_bytes())
