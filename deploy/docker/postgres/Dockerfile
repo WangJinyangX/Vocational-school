@@ -1,5 +1,5 @@
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS postgres-tools
-RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13'
+RUN apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' 'musl=1.2.6-r9' 'musl-utils=1.2.6-r9'
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' > /etc/apk/repositories \
     && apk add --no-cache 'build-base=0.5-r4' 'linux-headers=7.2.1-r0' 'pkgconf=3.0.11-r0' 'bison=3.8.2-r3' 'flex=2.6.4-r8' \
         'perl=5.44.0-r0' 'bzip2=1.0.8-r6' 'curl=8.24.0-r0' 'ca-certificates=20261020-r0' \
@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.revision=$SOURCE_REVISION org.opencontainers.imag
 # source-built PostgreSQL identity must supplement the complete image scan.
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.25/main' > /etc/apk/repositories \
     && apk add --no-cache --upgrade 'busybox=1.38.0-r13' 'busybox-binsh=1.38.0-r13' 'ssl_client=1.38.0-r13' \
-        'musl=1.2.6-r7' 'readline=8.3.3-r1' 'zlib=1.4-r0' 'libcrypto3=3.5.10-r0' 'libssl3=3.5.10-r0' \
+        'musl=1.2.6-r9' 'musl-utils=1.2.6-r9' 'readline=8.3.3-r1' 'zlib=1.4-r0' 'libcrypto3=3.5.10-r0' 'libssl3=3.5.10-r0' \
         'icu-libs=78.3-r0' 'icu-data-full=78.3-r0' 'tzdata=2026f-r0' 'ca-certificates=20261020-r0' \
     && addgroup -S -g 70 postgres && adduser -S -D -H -u 70 -G postgres -h /var/lib/postgresql postgres \
     && mkdir -p /var/lib/postgresql/data /usr/share/licenses/postgresql /usr/share/doc/postgresql /usr/local/lib/vocschool \

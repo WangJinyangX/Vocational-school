@@ -550,6 +550,44 @@ class Contracts(unittest.TestCase):
         )
         self.assertRaises(c.Blocked, c.postgres_config_tokens, pconf + " --without-ssl")
 
+    def test_native_maintenance_pairs_match_each_actual_docker_stage_and_public_closure(self):
+        root = P.parents[1]
+        for name, version, stages in (("Dockerfile", "1.2.6-r9", 3),
+                                       ("deploy/docker/postgres/Dockerfile", "1.2.6-r9", 2),
+                                       ("deploy/docker/trivy/Dockerfile", "1.2.6-r9", 2),
+                                       ("web/Dockerfile", "1.2.6-r5", 2)):
+            source = (root / name).read_text()
+            from re import split, MULTILINE
+            sections = split(r"^FROM ", source, flags=MULTILINE)[1:]
+            self.assertEqual(len(sections), stages)
+            for section in sections:
+                self.assertEqual(section.count("musl=" + version), 1)
+                self.assertEqual(section.count("musl-utils=" + version), 1)
+        native = json.loads((P / "dependencies.json").read_text())["native"]
+        expected = {"api": ("1.2.6-r9", "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7"),
+                    "db": ("1.2.6-r9", "f38c79623bcab99467ca6e99bc76a85f6bdd0ba7"),
+                    "web": ("1.2.6-r5", "440576dfec0247bbf8648a7403ee55780f5d821d")}
+        for image, lock in expected.items():
+            rows = [x for x in native if x["image"] == image and x["origin"] == "musl"]
+            self.assertEqual({x["package"] for x in rows}, {"musl", "musl-utils"})
+            self.assertEqual({(x["version"], x["commit"]) for x in rows}, {lock})
+
+    def test_native_difference_only_known_public_package_identity_and_no_private_text(self):
+        original = {"image": "api", "package": "musl", "version": "1.2.6-r7",
+                    "origin": "musl", "commit": "a"*40, "license": "MIT"}
+        drift = original | {"version": "1.2.6-r9", "commit": "b"*40}
+        result = c.native_delta([drift], [original])
+        self.assertEqual(result["knownChanges"], [{"image": "api", "package": "musl", "changed": ["version", "commit"],
+                                                  "actualVersion": "1.2.6-r9", "actualCommit": "b"*40}])
+        injection = original | {"version": "1.2-private-text-r9", "commit": "private-path", "license": "/home/private/license",
+                                "origin": "private-origin"}
+        unknown = original | {"package": "private-package"}
+        result = c.native_delta([injection, unknown, injection], [original])
+        self.assertEqual(result["unknownPackages"], 1); self.assertEqual(result["duplicatePackages"], 1)
+        self.assertEqual(result["actualSHA256"], hashlib.sha256(c.js([injection, unknown, injection])).hexdigest())
+        self.assertNotIn("private", json.dumps(result)); self.assertNotIn("actualVersion", result["knownChanges"][0])
+        self.assertEqual(c.native_delta([], [original])["missingPackages"], 1)
+
     def test_expected_closure(self):
         j = json.loads((P / "dependencies.json").read_text())
         self.assertEqual(set(j), {"native", "maven", "npm"})

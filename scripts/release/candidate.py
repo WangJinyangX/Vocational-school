@@ -918,6 +918,42 @@ def apk_inventory(data, image):
     return out
 
 
+def native_delta(actual, expected):
+    """Only already reviewed public package identities; no arbitrary APK DB text."""
+    fields = ("version", "origin", "commit", "license")
+    wanted = {(row["image"], row["package"]): row for row in expected}
+    req(len(wanted) == len(expected))
+    seen = set()
+    changes = []
+    unknown = duplicates = 0
+    for row in actual:
+        key = (row["image"], row["package"])
+        old = wanted.get(key)
+        if old is None:
+            unknown += 1
+            continue
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        updated = [field for field in fields if row[field] != old[field]]
+        if not updated:
+            continue
+        item = {"image": old["image"], "package": old["package"], "changed": updated}
+        # Version and aports commit are public from the signed installed package
+        # under its already known origin. Do not print a license, unknown name,
+        # unexpected origin, or arbitrary text that resembles a path/diagnostic.
+        v, co = row["version"], row["commit"]
+        if (row["origin"] == old["origin"] and isinstance(v, str)
+                and re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,10}){0,5}(?:_p[0-9]{1,10}|[a-z])?-r[0-9]{1,6}", v)
+                and isinstance(co, str) and re.fullmatch(r"[a-f0-9]{40}", co)):
+            item.update(actualVersion=v, actualCommit=co)
+        changes.append(item)
+    return {"actualSHA256": hashlib.sha256(js(actual)).hexdigest(), "actualCount": len(actual),
+            "expectedCount": len(expected), "knownChanges": changes, "unknownPackages": unknown,
+            "duplicatePackages": duplicates, "missingPackages": len(wanted.keys() - seen)}
+
+
 def nested_inventory(path):
     with zipfile.ZipFile(path) as z:
         req(z.testzip() is None)
@@ -1408,6 +1444,8 @@ def candidate():
         native.sort(key=lambda x: (x["image"], x["package"]))
         origins = len({(x["origin"], x["commit"]) for x in native})
         print("CANDIDATE_NATIVE_TOTALS", len(native), origins, flush=True)
+        if native != expected["native"] or origins != 43:
+            print("CANDIDATE_NATIVE_DIFFERENCE", js(native_delta(native, expected["native"])).decode(), flush=True)
         req(native == expected["native"] and origins == 43)
         current = "closure-maven"
         stage(current)
