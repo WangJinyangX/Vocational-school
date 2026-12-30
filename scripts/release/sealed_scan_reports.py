@@ -140,7 +140,6 @@ def verified_members(archive, source, run, receipt):
         require(json.loads(payloads["input-review.json"]) == {"consumerMap": mapping, "decision": decision}, "input treatment receipt mismatch")
         input_dispositions.validate(mapping, bases, auxiliary, dict(scans)|dict(tools), decision)
         raw = {name.removesuffix("-scan.json"): json.loads(data) for name, data in payloads.items() if name.endswith("-scan.json")}
-        input_dispositions.validate_raw(mapping, decision, raw, bases, auxiliary)
         for kind in (scanner_identity.BUILD, scanner_identity.RUNTIME):
             require(scanner_identity.validate_binary_inventory(raw[kind],kind,provenance)==tools[kind]["binaryInventory"],"exact scanner inventory differs")
         require(json.loads(payloads["build-graph.json"]) == graph, "build graph receipt mismatch")
@@ -160,6 +159,9 @@ def verified_members(archive, source, run, receipt):
         disposition=scanner_tool_materials.fixture_disposition(raw_tool,material)
         require(payloads["scanner-tool-materials.json"]==scanner_tool_materials.encode(material) and tool["goToolMaterialSHA256"]==digest(payloads["scanner-tool-materials.json"]) and tool["goToolVendorAdvisories"]==vendor and tool.get("publicTestFixtureDisposition")==disposition and tool["secrets"]==sum(len(r.get("Secrets") or []) for r in raw_tool["Results"]),"actual same-stage Go vendor or public test fixture report differs")
         scanner_tool_vendor_scope.validate_delivery(vendor,graph,scans,tools)
+        input_dispositions.validate_raw(mapping, decision, raw, bases, auxiliary,
+            records=dict(scans)|dict(tools), scanner_material=material,
+            scanner_report_bytes=payloads[scanner_identity.BUILD+"-scan.json"])
         expected = dict(scans) | dict(tools)
         for name, report in expected.items():
             require(scanner_tool_materials.clean_summary(name,report),"candidate full scan gate not clean")
