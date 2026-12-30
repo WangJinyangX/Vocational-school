@@ -1,19 +1,19 @@
 # 从正式镜像快速开始
 
-适用于从零体验已验收的 v1.0.3。需要 Git、PowerShell 7、Docker Engine 和 Compose，已验证平台为 Windows Docker Desktop 上的 Linux/amd64 容器。首次需要访问 GitHub 与 GHCR。三个正式组件均可匿名拉取，无须登录，也无需在宿主安装 Java、Maven、PostgreSQL、Node 或 FFmpeg。
+适用于从零体验已实际验证全新安装的 v1.1.0；正式发行分类以版本页为准。已有日常环境虽然已在本轮真实保护升级中验证，仍不能用本独立演示项目替代其他已有数据的升级。v1.0.3 的历史摘要与验收见[该版记录](releases/v1.0.3.md#actual-published-images)。需要 Git、PowerShell 7、Docker Engine 和 Compose，已验证平台为 Windows Docker Desktop 上的 Linux/amd64 容器。首次需要访问 GitHub 与 GHCR。三个正式组件均可匿名拉取，无须登录，也无需在宿主安装 Java、Maven、PostgreSQL、Node 或 FFmpeg。
 
 以下示例为独立演示项目 `vocschool-release-demo`，使用端口 `28174`，不连接已有数据库或媒体卷。确认端口和项目名可用。
 
 ### 1. 获取同版源码并配置
 
-正式标签固定的是源码快照；其中的 README 早于镜像发布。请沿用本页或 [v1.0.3 交付记录](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.0.3) 给出的新版镜像摘要，不要沿用旧版示例。
+正式标签固定的是源码快照；其中的 README 早于镜像发布。请沿用本页或 [v1.1.0 交付记录](https://github.com/WangJinyangX/Vocational-school/releases/tag/v1.1.0) 给出的实际已发布镜像摘要，不要沿用旧版示例。
 
 在新的父目录执行：
 
 ```powershell
-git clone --depth 1 --branch v1.0.3 https://github.com/WangJinyangX/Vocational-school.git Vocational-school-v1.0.3-demo
+git clone --depth 1 --branch v1.1.0 https://github.com/WangJinyangX/Vocational-school.git Vocational-school-v1.1.0-demo
 if ($LASTEXITCODE -ne 0) { throw '无法取得正式版本源码。' }
-Set-Location Vocational-school-v1.0.3-demo
+Set-Location Vocational-school-v1.1.0-demo
 if (Test-Path -LiteralPath .env) { throw '配置已存在，请保留原配置。' }
 Copy-Item .env.example .env -ErrorAction Stop
 ```
@@ -22,19 +22,19 @@ Copy-Item .env.example .env -ErrorAction Stop
 
 ### 2. 固定实际发布的三个镜像
 
-以下三个不可变摘要来自 [v1.0.3 正式验收及 Release](releases/v1.0.3.md#actual-published-images)，从 `v1.0.3` 源码检出根目录创建仅供本地使用的覆盖文件：
+以下三个不可变摘要来自 [v1.1.0 实际发布及全新安装记录](releases/v1.1.0.md#actual-published-images)，为 GHCR 实际 Linux/amd64 manifest digest，而不是候选 config/image ID。从 `v1.1.0` 源码检出根目录创建仅供本地使用的覆盖文件：
 
 ```powershell
 $override = @'
 services:
   api:
-    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:9d4d1c6f2abac0731f988f021ba17e7a5257316db4c972a8a2e6f5d8245dbbed
+    image: ghcr.io/wangjinyangx/vocational-school-api@sha256:e4c659449950da70839ffe9f28c01d1f38581fb0cada18b9ea4b9ae0218fa57e
     pull_policy: never
   web:
-    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:4226c8d4e54332307f81711f4b9c14de35f527a3106601722567cae7014a2561
+    image: ghcr.io/wangjinyangx/vocational-school-web@sha256:70c8af3c6789ee850997206e3db0c161a06d3908ae5fd9e92db6b39593bb0363
     pull_policy: never
   db:
-    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:e9833e67b092a85ea58ea2d27accf30364ed931383757094497fd88e59f4a78e
+    image: ghcr.io/wangjinyangx/vocational-school-db@sha256:0dee630d479c580cf5cd40282608915bbb0a6ab795eb75ce128f4713689fd787
     pull_policy: never
 '@
 if (Test-Path -LiteralPath .local/compose.release.yaml) { throw '覆盖文件已存在，请沿用已核实的原配置。' }
