@@ -46,6 +46,7 @@ jobs:
           python3 -B scripts/release/test_seal_go_codeql.py
           python3 -B scripts/release/test_input_dispositions.py
           python3 -B scripts/release/test_scanner_identity.py
+          python3 -B scripts/release/test_scanner_tool_materials.py
           python3 -B scripts/release/test_oci_export.py
           python3 -B scripts/release/test_maven_stage_identity.py
           python3 -B scripts/release/test_promote.py

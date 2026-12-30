@@ -7,6 +7,7 @@ automatically recognized. Anything else is retained as an unresolved finding.
 import json
 from pathlib import Path
 import re
+import scanner_tool_materials
 
 VERSION = re.compile(r"^[A-Za-z0-9+_.:~-]{1,120}$")
 FINDING_KEYS = ("VulnerabilityID", "PkgName", "InstalledVersion", "Severity")
@@ -152,7 +153,7 @@ def validate(origin_map, bases, auxiliary, records, decision):
             require(proof["comparison"] == "apk-original<fixed<=installed" and
                     proof["comparisonBefore"] == "<" and proof["comparisonAfter"] in ("=",">") and
                     proof["imageID"] == record["imageID"] and proof["reportSHA256"] == record["reportSHA256"], "consumer proof identity mismatch")
-            require(not (record["vulnerabilities"] or record["secrets"] or record["failedMisconfigurations"]), "consumer scan not clean")
+            require(scanner_tool_materials.clean_summary(proof["target"],record), "consumer scan not clean")
         actual[key] = resolution
     require(actual.keys() == expected.keys(), "some base findings lack complete disposition")
 
